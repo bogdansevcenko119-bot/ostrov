@@ -1193,7 +1193,8 @@ function update(dt) {
   // клавиатура
   let mx = inp.mx, my = inp.my;
   if (keys.KeyW || keys.ArrowUp) my = 1; if (keys.KeyS || keys.ArrowDown) my = -1; if (keys.KeyA || keys.ArrowLeft) mx = -1; if (keys.KeyD || keys.ArrowRight) mx = 1;
-  const jumpHeld = keys.Space || btns.jump, jumpDown = jumpHeld && !inp.jumpPrev; inp.jumpPrev = jumpHeld;
+  const jumpHeld = keys.Space || btns.jump; let jumpDown = jumpHeld && !inp.jumpPrev; inp.jumpPrev = jumpHeld;
+  if (SK.riding) { const jh = btns.run || keys.Space; jumpDown = jh && !inp.skJPrev; inp.skJPrev = jh; } // на скейте прыжок — кнопка «Бег»
   const jet = keys.KeyF || btns.jet, run = keys.ShiftLeft || keys.ShiftRight || btns.run || (!riding() && Math.hypot(inp.mx, inp.my) > 0.97);
   if (P.busyT > 0) { mx = 0; my = 0; } // заправка, ремонт
   P.camTouched = looks.size > 0;
@@ -1217,7 +1218,7 @@ function update(dt) {
   const dvx = tx - P.vel.x, dvz = tz - P.vel.z, dl = Math.hypot(dvx, dvz);
   const rb = riding();
   if (rb && !P.swimming) { const v = bikeDrive(rb, mx, btns.gas ? 1 : btns.brake ? -1 : my, run || btns.gas, dt); P.vel.x = Math.sin(heroYaw) * v; P.vel.z = Math.cos(heroYaw) * v; } // байк едет сам по себе
-  else if (SK.riding && !P.swimming) skateDrive(wx, wz, wl, dt, run, jet);
+  else if (SK.riding && !P.swimming) skateDrive(mx, my, btns.jump || keys.KeyW || keys.ArrowUp, jet, dt);
   else if (dl <= acc) { P.vel.x = tx; P.vel.z = tz; } else { P.vel.x += dvx / dl * acc; P.vel.z += dvz / dl * acc; }
 
   P.jetting = false;
@@ -1233,7 +1234,7 @@ function update(dt) {
   }
   const vehHold = carry && (carry.kind === 'truck' || carry.kind === 'bike');
   if (jet && vehHold && !P.swimming && !P.indoors) { if (!P.jetWarn) { P.jetWarn = true; toast(carry.kind === 'bike' ? 'На байке джетпак не работает' : 'С тележкой джетпак не работает'); } } else if (!jet) P.jetWarn = false;
-  if (jet && !vehHold && !(SK.riding && SHOP.nitro) && P.fuel > 0 && !P.swimming && !P.indoors) { P.jetting = true; P.gliding = false; P.fuel = P.inf ? 100 : Math.max(0, P.fuel - JET_BURN * dt); P.vel.y = Math.min(Math.max(P.vel.y, 1) + 30 * dt, 10); P.grounded = false; }
+  if (jet && !vehHold && !SK.riding && P.fuel > 0 && !P.swimming && !P.indoors) { P.jetting = true; P.gliding = false; P.fuel = P.inf ? 100 : Math.max(0, P.fuel - JET_BURN * dt); P.vel.y = Math.min(Math.max(P.vel.y, 1) + 30 * dt, 10); P.grounded = false; }
 
   const ox = p.x, oz = p.z;
   p.x += P.vel.x * dt; p.z += P.vel.z * dt; p.y += P.vel.y * dt;
@@ -2382,7 +2383,7 @@ const SHOP_ITEMS = [
   { id: 'pack3', name: '🪙 2000 монет', price: 0, give: 2000, note: 'большой пакет (+33% бонус)' },
   { id: 'bigSkate', name: '🛹 Большой скейт', price: 500, note: 'длиннее, быстрее, прыгает почти вдвое выше' },
   { id: 'jump', name: '🦘 Супер-прыжок', price: 300, note: 'все прыжки на 35% выше' },
-  { id: 'nitro', name: '🔥 Нитро для скейта', price: 400, note: 'на скейте кнопка «Джет» даёт рывок до 26 м/с, баллон сам заправляется' },
+  { id: 'nitro', name: '🔥 Нитро для скейта', price: 400, note: 'на скейте кнопка «Нитро» даёт резкий рывок, заряд на 3 рывка копится сам' },
 ];
 function buildShop() {
   if ($('shop')) return;
@@ -2417,7 +2418,7 @@ function buyShop(it) {
   if (it.give) { addCoins(it.give); toast(`+${it.give} 🪙`); return openShop(); }
   if (it.id === 'bigSkate' && SHOP.bigSkate) { $('shop').classList.remove('on'); return spawnSkate(true); }
   if (it.id === 'jump' && SHOP.jump) return toast('Супер-прыжок уже куплен');
-  if (it.id === 'nitro' && SHOP.nitro) return toast('Нитро уже есть: на скейте жми «Джет»');
+  if (it.id === 'nitro' && SHOP.nitro) return toast('Нитро уже есть: на скейте жми «Нитро»');
   if (SHOP.coins < it.price) return toast('Не хватает монет: купи пакет 🪙');
   SHOP.coins -= it.price; if (it.id === 'bigSkate') SHOP.bigSkate = true; if (it.id === 'jump') SHOP.jump = true; if (it.id === 'nitro') SHOP.nitro = true; saveShop();
   toast(`Куплено: ${it.name}`); if (it.id === 'bigSkate') { $('shop').classList.remove('on'); spawnSkate(true); } else openShop();
@@ -2540,28 +2541,27 @@ function spawnSkate(big) {
   toast(big ? '🛹 Большой скейт рядом. Подойди и встань на него' : '🛹 Скейт рядом. Подойди и встань на него');
 }
 function skateOn() { const gnd = SK.ground; if (!gnd) return; if (carry) return toast('Сначала поставь то, что в руках'); scene.remove(gnd.o); SK.ground = null; SK.big = gnd.big; SK.board = skateObj(SK.big); hero.add(SK.board); SK.riding = true; SK.v = 0; P.gliding = false;
-  heroYaw = gnd.o.rotation.y - Math.PI / 2; toast('Толкайся джойстиком вперёд, прыжок — «Прыжок». Сойти — кнопка действия'); }
+  heroYaw = gnd.o.rotation.y - Math.PI / 2; toast('Джойстик — повороты, «Газ» — толкаться, «Прыжок» — прыгать, «Нитро» — рывок'); }
 function skateOff() { if (!SK.riding) return; hero.remove(SK.board); SK.riding = false; const p = hero.position, o = skateObj(SK.big); o.position.set(p.x + Math.cos(heroYaw) * 0.7, P.indoors ? IN_Y : groundY(p.x, p.z), p.z - Math.sin(heroYaw) * 0.7); o.rotation.y = heroYaw + Math.PI / 2; scene.add(o); SK.ground = { o, big: SK.big }; SK.v = 0; }
 function skateActs(out) {
   const p = hero.position;
   if (SK.riding) { if (P.grounded) out.push({ label: 'Сойти со скейта', fn: skateOff, pr: 1, d: 0 }); return; }
   const g = SK.ground; if (g && !carry && Math.hypot(g.o.position.x - p.x, g.o.position.z - p.z) < 2 && Math.abs(g.o.position.y - p.y) < 1.5) out.push({ label: g.big ? 'Встать на большой скейт' : 'Встать на скейт', fn: skateOn, pr: 0, d: 0 });
 }
-function skateDrive(wx, wz, wl, dt, run, jet) { // скорость вдоль доски
-  SK.dt = dt; const p = hero.position, max = (SK.big ? 14 : 11) * (run ? 1.4 : 1); const y0 = heroYaw;
-  SK.nitroOn = false;
-  if (jet && SHOP.nitro && SK.nitro > 0 && P.grounded) { SK.nitroOn = true; SK.nitro = Math.max(0, SK.nitro - 30 * dt); SK.v = Math.min((SK.big ? 30 : 26), SK.v + 16 * dt); }
-  else SK.nitro = Math.min(100, (SK.nitro ?? 100) + 9 * dt);
-  let push = 0;
-  if (wl > 0.25) { const ty = Math.atan2(wx, wz); let d = ty - heroYaw; d = Math.atan2(Math.sin(d), Math.cos(d));
-    const fwd = Math.cos(d); if (fwd > -0.3) { heroYaw += Math.max(-1, Math.min(1, d)) * Math.min(1, (1.6 + 1.2 / (1 + Math.abs(SK.v) * 0.3)) * dt) * 2; if (fwd > 0.5 && P.grounded) push = wl; }
-    else if (P.grounded) SK.v = Math.max(0, SK.v - 9 * dt); } // тянешь назад — тормозит пяткой
-  SK.kicking = push > 0 && SK.v < max;
-  if (SK.kicking) { SK.kick += dt * (run ? 2.9 : 2.2); const ph = SK.kick % 1; if (ph > 0.35 && ph < 0.75) SK.v += (run ? 13 : 9) * push * dt; } // толчок — на опорной части шага
-  else if (SK.kick % 1 > 0.02) SK.kick = Math.min(Math.ceil(SK.kick), SK.kick + dt * 2.2);
-  if (P.grounded) { SK.v -= SK.v * 0.18 * dt + Math.sign(SK.v) * 0.25 * dt; // качение
-    if (!P.indoors) { const fx = Math.sin(heroYaw), fz = Math.cos(heroYaw), s = (groundY(p.x + fx, p.z + fz) - groundY(p.x - fx, p.z - fz)) / 2; SK.v -= s * 9.8 * 0.7 * dt; } } // под горку разгоняется
-  SK.v = Math.max(-3, Math.min(Math.max(max * 1.6, SK.nitroOn ? 30 : 0), SK.v)); let dy = heroYaw - y0; SK.turn = Math.atan2(Math.sin(dy), Math.cos(dy)) / Math.max(dt, 1e-3);
+function skateDrive(mx, my, gas, jet, dt) { // джойстик — только повороты; «Прыжок» — газ (толчки ногой); «Джет» — нитро-рывок
+  SK.dt = dt; const p = hero.position, max = SK.big ? 15 : 12; const y0 = heroYaw;
+  const jetDown = jet && !SK.jetPrev; SK.jetPrev = jet;
+  if (jetDown) { if (!SHOP.nitro) toast('Нитро продаётся в «🛒 Донат»'); else if (SK.nitro < 34) toast('Нитро заряжается…'); else { SK.nitro -= 34; SK.boostT = 0.9; P.shake = 0.15; } }
+  SK.nitro = Math.min(100, (SK.nitro ?? 100) + 12 * dt);
+  SK.nitroOn = SK.boostT > 0; if (SK.nitroOn) { SK.boostT -= dt; SK.v = Math.min(max + 16, SK.v + 34 * dt); } // ультанул: резкий рывок на короткое время
+  if (Math.abs(mx) > 0.15) heroYaw -= mx * (1.2 + 1.6 / (1 + Math.abs(SK.v) * 0.25)) * dt; // поворот вправо-влево
+  if (my < -0.6 && P.grounded) SK.v = Math.max(0, SK.v - 9 * dt); // джойстик вниз — тормоз пяткой
+  SK.kicking = !!gas && P.grounded && SK.v < max;
+  if (SK.kicking) { SK.kick += dt * 2.6; const ph = SK.kick % 1; if (ph > 0.35 && ph < 0.75) SK.v += 12 * dt; } // толчок на опорной части шага
+  else if (SK.kick % 1 > 0.02) SK.kick = Math.min(Math.ceil(SK.kick), SK.kick + dt * 2.6);
+  if (P.grounded) { SK.v -= SK.v * 0.16 * dt + Math.sign(SK.v) * 0.25 * dt; // качение
+    if (!P.indoors) { const fx = Math.sin(heroYaw), fz = Math.cos(heroYaw), s2 = (groundY(p.x + fx, p.z + fz) - groundY(p.x - fx, p.z - fz)) / 2; SK.v -= s2 * 9.8 * 0.7 * dt; } } // под горку разгоняется
+  SK.v = Math.max(-3, Math.min(max * 1.7 + (SK.nitroOn ? 16 : 0), SK.v)); let dy = heroYaw - y0; SK.turn = Math.atan2(Math.sin(dy), Math.cos(dy)) / Math.max(dt, 1e-3);
   P.vel.x = Math.sin(heroYaw) * SK.v; P.vel.z = Math.cos(heroYaw) * SK.v;
 }
 function skatePose() {
@@ -2581,7 +2581,7 @@ function skatePose() {
     rotBone(B.RightUpLeg, AX, th * (1 - st) + 0.35 * st); rotBone(B.RightLeg, AX, kn * (1 - st) + 0.6 * st); dn = d2 * (1 - st) + 0.1 * st;
   } else { rotBone(B.RightUpLeg, AX, 0.35); rotBone(B.RightLeg, AX, 0.6); }
   heroModel.position.y = h - dn;
-  if (!weaponReady()) { rotBone(B.LeftArm, AZ, -1.0 * st - 0.4); rotBone(B.RightArm, AZ, 1.0 * st + 0.4); rotBone(B.LeftForeArm, AZ, -0.3); rotBone(B.RightForeArm, AZ, 0.3); } // руки в стороны для равновесия
+  if (!weaponReady()) bothArms(0.12, -0.95, 0.25, 0.05, -0.8, 0.55); // руки спокойно вдоль тела, чуть согнуты
 }
 
 // --- «мозг» монстров: маленькая нейросеть, которая учится прямо в бою ---
@@ -2663,12 +2663,14 @@ function updateExtra(dt) {
   if (SK.riding && (carry || P.swimming)) skateOff();
   const sf = $('bFire'); if (sf) { const melee = P.weapon && GUN[P.weapon.k] && GUN[P.weapon.k].melee; if (sf.dataset.m !== String(!!melee)) { sf.dataset.m = String(!!melee); const t = sf.querySelector('span') || sf; if (t.childNodes.length) for (const n of t.childNodes) if (n.nodeType === 3 && n.textContent.trim()) n.textContent = melee ? 'УДАР' : 'ОГОНЬ'; } }
   brainSaveT += dt; if (brainSaveT > 30) { brainSaveT = 0; saveBrains(); }
+  if (SK.lbl !== SK.riding) { SK.lbl = SK.riding; const lab = (id, t, ic) => { const el = $(id); if (!el) return; el.innerHTML = `<i>${ic}</i>${t}`; };
+    if (SK.riding) { lab('bJump', 'ГАЗ', '⏩'); lab('bRun', 'ПРЫЖОК', '▲'); lab('bJet', 'НИТРО', '🔥'); } else { lab('bJump', 'ПРЫЖОК', '▲'); lab('bRun', 'БЕГ', '»'); lab('bJet', 'ДЖЕТ', '🔥'); } }
   // нитро: пламя за доской и полоска баллона
   if (SK.board && !SK.board.userData.fl) { const f = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.7, 8), new THREE.MeshBasicMaterial({ color: 0x40b8ff, transparent: true, opacity: 0.85 })); f.rotation.x = -Math.PI / 2; f.position.set(0, 0.12, -0.75); SK.board.add(f); SK.board.userData.fl = f; }
   if (SK.board && SK.board.userData.fl) { const f = SK.board.userData.fl; f.visible = SK.riding && !!SK.nitroOn; if (f.visible) f.scale.set(1, 0.8 + Math.random() * 0.6, 1); }
   let nt = $('nitroT'); if (!nt) { nt = document.createElement('div'); nt.id = 'nitroT'; nt.style.cssText = 'position:fixed;left:50%;bottom:14px;transform:translateX(-50%);font:900 12px system-ui;color:#9fe0ff;text-shadow:0 1px 3px #000;pointer-events:none;z-index:6'; document.body.appendChild(nt); }
   const show = SK.riding; nt.style.display = show ? 'block' : 'none';
-  if (show) nt.textContent = `🛹 ${Math.round(Math.abs(SK.v) * 3.6)} км/ч` + (SHOP.nitro ? ` · 🔥 нитро ${Math.round(SK.nitro ?? 100)}% (кнопка «Джет»)` : '');
+  if (show) nt.textContent = `🛹 ${Math.round(Math.abs(SK.v) * 3.6)} км/ч` + (SHOP.nitro ? ` · 🔥 нитро ${Math.round(SK.nitro ?? 100)}%` : '');
 }
 
 applyCam(); initSettings(); if (isStandalone()) { const f = $('sFull'); if (f) f.style.display = 'none'; }
