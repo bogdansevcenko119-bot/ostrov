@@ -220,8 +220,8 @@ scene.fog = new THREE.Fog(HORIZON, 120, 520);
 const camera = new THREE.PerspectiveCamera(60, 1, 0.3, 2400);
 scene.add(new THREE.HemisphereLight(0xcfe6ff, 0x5b6b3a, 0.75));
 const sun = new THREE.DirectionalLight(0xfff1d6, 0.95); sun.position.set(-0.6, 1, -0.45).multiplyScalar(500); scene.add(sun);
-function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
-addEventListener('resize', resize); resize();
+function resize() { try{scrollTo(0,0);}catch(e){} const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); addEventListener('orientationchange', () => { setTimeout(resize, 150); setTimeout(resize, 600); }); resize();
 
 // небо: сфера с градиентом
 {
@@ -1136,7 +1136,7 @@ function initSettings() {
   bind('sInvX', 'invX', v => ''); bind('sInvY', 'invY', v => ''); bind('sFollow', 'follow', v => ''); { const ids = [['sCamR', 1], ['sCamC', 0], ['sCamL', -1], ['sCamF', 2]]; const sh = () => ids.forEach(([i, v]) => $(i).classList.toggle('on', CAM.shoulder === v)); ids.forEach(([i, v]) => $(i).onclick = () => { CAM.shoulder = v; sh(); saveCam(); }); sh(); }
   $('sFull').onclick = () => { goFull(); el.classList.remove('on'); };
   $('bSet').onclick = () => el.classList.toggle('on'); $('setX').onclick = () => el.classList.remove('on');
-  $('setReset').onclick = () => { Object.assign(CAM, { sens: 1, aimSens: 0.6, aim: 'manual', invX: false, invY: false, dist: 7.5, fov: 60, follow: true, shoulder: 1 }); saveCam(); applyCam(); initSettings(); };
+  $('setReset').onclick = () => { Object.assign(CAM, { sens: 1, aimSens: 0.6, aim: 'manual', invX: false, invY: false, dist: 7.5, fov: 60, follow: true, shoulder: 1 }); saveCam(); applyCam(); initSettings(); if (isStandalone()) { const f = $('sFull'); if (f) f.style.display = 'none'; } };
 }
 let heroYaw = 0, camYaw = 0, camPitch = 0.28, camDist = 7.5, walkPhase = 0, regionT = 0;
 const spawn = [City.cx * S + 6, City.cy * S + 0.02 * S]; // у калитки хутора
@@ -2346,11 +2346,15 @@ function mobRay(o, dir, best) {
 loadLvl(); updateXP();
 
 // полный экран: по кнопке «Играть» и по кнопке ⛶ (если вышел из него), плюс горизонтальная ориентация
+const isStandalone = () => navigator.standalone === true || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
 function goFull() {
+  if (isStandalone()) return;
+  const dd = document.documentElement;
+  if (!(dd.requestFullscreen || dd.webkitRequestFullscreen)) { toast('На iPhone полный экран: «Поделиться» → «На экран Домой», потом запускай с иконки'); return; }
   const d = document.documentElement, rq = d.requestFullscreen || d.webkitRequestFullscreen;
   try { const r = rq && rq.call(d, { navigationUI: 'hide' }); if (r && r.then) r.then(() => { try { screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} }).catch(() => toast('Браузер не дал включить полный экран')); else if (!rq) toast('Этот браузер не умеет полный экран'); } catch (e) {}
 }
-applyCam(); initSettings();
+applyCam(); initSettings(); if (isStandalone()) { const f = $('sFull'); if (f) f.style.display = 'none'; }
 runSteps();
 window.__game = { P, hero, steps };
 }
