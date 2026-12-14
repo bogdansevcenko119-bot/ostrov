@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#0b0f1a">
+<title>Остров</title><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon192.png">
+<meta name="claude:search" content="Браузерная 3D-игра с открытым миром на острове «Объект-7»: хутор с подземным туннелем и гаражом, лес, снежные горы, озеро, руины и старый замок. Игрок исследует остров, ездит на байке, стреляет, летает на планере и джетпаке, зачищает логова монстров разных уровней и собирает детали рации, чтобы вызвать помощь. Управление с телефона.">
+<style>
+:root{color-scheme:dark;--g:rgba(14,18,30,.62);--g2:rgba(26,32,50,.78);--ln:rgba(255,255,255,.14);--ac:#3ee6c9;--ac2:#ffb547;--rd:#ff4d6a;--tx:#eef3ff;--mut:#9aa7c2}
+*{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b0f1a;font:600 14px/1.3 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--tx);touch-action:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+.glass{background:var(--g);border:1px solid var(--ln);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 6px 18px rgba(0,0,0,.35)}
+/* HUD слева сверху */
+#hud{position:fixed;left:10px;top:10px;width:212px;padding:9px 11px 10px;border-radius:14px;pointer-events:none}
+#region{font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--ac);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meter{position:relative;height:16px;border-radius:8px;background:rgba(0,0,0,.45);margin-top:6px;overflow:hidden}
+.meter>i{position:absolute;left:0;top:0;bottom:0;border-radius:8px;transition:width .25s}
+.meter>span{position:absolute;inset:0;font-size:10.5px;font-weight:800;line-height:16px;padding-left:8px;text-shadow:0 1px 2px #000;letter-spacing:.03em}
+#hpFill{width:100%;background:linear-gradient(90deg,#ff3b5c,#ff7a6b)}
+#fuel{width:60%;background:linear-gradient(90deg,#ff9b2f,#ffd04a)}
+#bar{height:14px;margin-top:5px}#bar>span{line-height:14px;font-size:10px}
+.toprow{display:flex;justify-content:space-between;align-items:center;gap:6px}#lvlT{font-size:11px;font-weight:900;color:#062a24;background:var(--ac);border-radius:8px;padding:1px 7px;white-space:nowrap}#lvlT.flash{animation:qf 1.2s}
+.meter.thin{height:9px;margin-top:5px}.meter.thin>span{line-height:9px;font-size:8px;padding-left:6px}#xpFill{width:0;background:linear-gradient(90deg,#3ee6c9,#9ff3e4)}
+#hpT{color:#fff}
+#tre,#markT,#ammoT{font-size:11.5px;margin-top:5px;color:var(--mut)}
+#markT{color:var(--ac2)}#ammoT{color:#cfe0ff}#markT:empty,#ammoT:empty{display:none}
+#quest{position:fixed;left:10px;top:0;width:212px;padding:8px 11px;border-radius:12px;pointer-events:none;transform:translateY(var(--qy,128px))}
+#quest .ql{font-size:10px;letter-spacing:.14em;color:var(--ac2);font-weight:800}
+#quest .qt{font-size:12px;margin-top:2px;line-height:1.3}
+#quest.flash{animation:qf 1.2s}
+@keyframes qf{0%{box-shadow:0 0 0 0 rgba(255,181,71,.9)}100%{box-shadow:0 0 0 14px rgba(255,181,71,0)}}
+/* карта и кнопки справа сверху */
+#map{position:fixed;right:10px;top:10px;width:118px;height:118px;border-radius:50%;border:2px solid rgba(255,255,255,.35);box-shadow:0 0 0 4px rgba(14,18,30,.55),0 6px 16px rgba(0,0,0,.45);pointer-events:auto}
+#map.big{width:min(92vw,92vh);height:min(92vw,92vh);right:50%;top:50%;transform:translate(50%,-50%);z-index:8;border-radius:18px}
+.pill{position:fixed;display:flex;align-items:center;gap:6px;padding:0 12px;height:38px;border-radius:19px;font-weight:800;font-size:13px;z-index:6;color:var(--tx)}
+#bChat{right:138px;top:12px}#bInv{right:138px;top:56px}
+#bBoom{right:64px;top:140px;background:linear-gradient(180deg,#ff4d4d,#c51f2c);border-color:#ff9a9a}
+.b.z{width:42px;height:42px;font-size:22px;right:12px;border-width:1px}
+#bZin{top:140px}#bZout{top:188px}
+/* сенсорные кнопки справа снизу — без наложений */
+#joy{position:fixed;left:0;bottom:0;width:45%;height:65%}
+#ring,#knob{position:fixed;border-radius:50%;pointer-events:none;display:none}
+#ring{width:130px;height:130px;margin:-65px 0 0 -65px;border:2px solid rgba(62,230,201,.6);background:rgba(14,18,30,.35)}
+#knob{width:56px;height:56px;margin:-28px 0 0 -28px;background:radial-gradient(circle at 40% 35%,#fff,#9ff3e4);box-shadow:0 0 14px rgba(62,230,201,.7)}
+.b{position:fixed;border-radius:50%;background:var(--g);border:2px solid rgba(255,255,255,.28);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-size:10.5px;font-weight:800;letter-spacing:.04em;color:var(--tx);box-shadow:0 4px 12px rgba(0,0,0,.35)}
+.b i{font-style:normal;font-size:22px;line-height:1;margin-bottom:2px}
+.b.on{background:rgba(62,230,201,.35);border-color:var(--ac);transform:scale(.94)}
+#bJump{right:16px;bottom:16px;width:84px;height:84px}
+#bJet{right:112px;bottom:12px;width:64px;height:64px}
+#bRun{right:24px;bottom:112px;width:62px;height:62px}
+#bFire{right:106px;bottom:92px;width:76px;height:76px;background:radial-gradient(circle at 50% 40%,rgba(255,90,90,.85),rgba(170,20,40,.85));border-color:#ffb0b0;z-index:4}
+#bAct,#bAct2{flex-direction:row;border-radius:24px;padding:0 16px;max-width:150px;min-width:110px;font-size:12.5px;letter-spacing:0;line-height:1.15;z-index:4}
+#bAct{right:194px;bottom:18px;height:50px;background:linear-gradient(180deg,#ffd166,#ffab2e);color:#3a2300;border-color:#ffe3a3}
+#bAct2{right:194px;bottom:76px;height:44px}
+#toast{position:fixed;left:50%;top:66%;transform:translateX(-50%);max-width:min(48vw,320px);padding:4px 11px;border-radius:10px;background:rgba(14,18,30,.55);border:1px solid var(--ln);text-align:center;font-size:12px;font-weight:700;line-height:1.3;opacity:0;transition:opacity .3s;pointer-events:none;z-index:7}
+#xhair{position:fixed;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;display:none;pointer-events:none;z-index:3;background:radial-gradient(circle,#fff 0 1.5px,transparent 2px),linear-gradient(#fff,#fff) 50% 0/2px 6px no-repeat,linear-gradient(#fff,#fff) 50% 100%/2px 6px no-repeat,linear-gradient(#fff,#fff) 0 50%/6px 2px no-repeat,linear-gradient(#fff,#fff) 100% 50%/6px 2px no-repeat;filter:drop-shadow(0 0 2px #000)}
+/* спидометр */
+#bikeHud{position:fixed;left:46%;bottom:4px;transform:translateX(-50%);width:116px;display:none;pointer-events:none;z-index:4}
+#bikeHud svg{width:116px;height:109px;display:block;filter:drop-shadow(0 6px 12px rgba(0,0,0,.5))}
+#spdNum{font:900 40px system-ui,sans-serif;fill:#fff}
+.sk{font:800 10px system-ui,sans-serif;fill:#9aa7c2;letter-spacing:.1em}
+.odo{font:800 12px ui-monospace,monospace;fill:#fff;letter-spacing:.12em}
+/* панели */
+#keypad{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);display:none;flex-direction:column;gap:8px;padding:14px;border-radius:18px;background:var(--g2);border:1px solid var(--ln);z-index:9}
+#keypad.on{display:flex}
+#kpScreen{font:800 30px ui-monospace,monospace;letter-spacing:8px;text-align:center;background:#06140e;color:#5dffb0;border-radius:10px;padding:8px;box-shadow:inset 0 0 12px rgba(93,255,176,.25)}
+#kpGrid{display:grid;grid-template-columns:repeat(3,64px);gap:8px}
+#keypad button{font:800 24px system-ui,sans-serif;height:56px;border-radius:12px;border:1px solid var(--ln);background:#2c3550;color:#fff}
+#keypad button[data-k=X]{background:#b8283e}#keypad button[data-k=C]{background:#a8741c}
+#inv{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(94vw,560px);max-height:82vh;overflow:auto;display:none;flex-direction:column;gap:8px;padding:14px;border-radius:18px;background:var(--g2);border:1px solid var(--ln);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);z-index:9}
+#inv.on{display:flex}#invHead{display:flex;justify-content:space-between;align-items:center;font-size:17px}
+#invHead button,#mapUI button{font:800 14px system-ui;border:1px solid var(--ln);border-radius:12px;padding:8px 14px;background:#2c3550;color:#fff}
+#invCols{display:flex;gap:10px}#invCols>div{flex:1;display:flex;flex-direction:column;gap:6px;min-width:0}
+.ih{font-size:11px;color:var(--ac);font-weight:800;letter-spacing:.1em;text-transform:uppercase}#invMe,#invBox{display:flex;flex-direction:column;gap:6px}
+#invMe button,#invBox button{font:700 13.5px system-ui;text-align:left;border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:10px;background:rgba(255,255,255,.06);color:#fff}
+#invHint{font-size:12px;color:var(--mut)}
+.irow{display:flex;gap:4px}.irow>button:first-child{flex:1}
+.ia{font:800 12.5px system-ui;border:0;border-radius:10px;padding:6px 10px;background:rgba(62,230,201,.22);color:#bff8ee}
+#mapUI{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);display:none;gap:10px;z-index:9}
+#mapUI.on{display:flex}
+#cmdList{position:fixed;left:8px;right:8px;bottom:64px;max-height:45vh;overflow:auto;display:none;flex-direction:column;gap:4px;padding:8px;border-radius:14px;background:var(--g2);border:1px solid var(--ln);z-index:11}
+#cmdList button{font:600 14px system-ui;text-align:left;border:0;border-radius:10px;padding:9px 10px;background:rgba(255,255,255,.06);color:#fff}
+#chat{position:fixed;left:8px;right:8px;top:8px;display:none;gap:6px;z-index:12}
+#chat.on{display:flex}
+#chatIn{flex:1;font:600 16px system-ui,sans-serif;padding:10px 12px;border-radius:14px;border:1px solid var(--ac);background:rgba(10,14,24,.85);color:#fff;-webkit-user-select:text;user-select:text;min-height:44px}
+#chat button,#build button{font:800 14px system-ui,sans-serif;padding:0 16px;min-height:44px;border-radius:14px;border:1px solid var(--ln);background:var(--ac);color:#062a24}
+#build{position:fixed;left:50%;transform:translateX(-50%);bottom:120px;display:none;gap:8px;z-index:6}
+#build.on{display:flex}
+#build button.g,#chat button#chatX{background:#2c3550;color:#fff}
+/* экран загрузки */
+#start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;z-index:20;padding:18px;text-align:center;overflow:hidden;background:radial-gradient(ellipse at 50% 120%,#0f5d5a 0,#0b1d33 45%,#070a14 80%)}
+#start:before{content:"";position:absolute;inset:-50%;background:conic-gradient(from 0deg,transparent,rgba(62,230,201,.08),transparent 30%,rgba(255,181,71,.06),transparent 60%);animation:spin 26s linear infinite}
+#start>*{position:relative}
+@keyframes spin{to{transform:rotate(360deg)}}
+.isle{width:200px;height:56px;margin-bottom:-6px}
+#start .tag{font-size:11px;letter-spacing:.42em;color:var(--ac);font-weight:800}
+#start h1{font-size:54px;line-height:1;margin:0;letter-spacing:.14em;font-weight:900;background:linear-gradient(180deg,#fff,#9ff3e4);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 18px rgba(62,230,201,.45))}
+#start .story{margin:2px 0 4px;max-width:520px;font-weight:500;font-size:13.5px;line-height:1.5;color:#c9d4ea}
+#prog{width:min(320px,80vw);height:6px;background:rgba(255,255,255,.1);border-radius:3px;overflow:hidden}
+#pbar{height:100%;width:0;background:linear-gradient(90deg,var(--ac),var(--ac2));box-shadow:0 0 12px var(--ac);transition:width .2s}
+#ptext{margin:0;font-size:12px;color:var(--mut);letter-spacing:.06em}
+#tip{margin:0;max-width:440px;font-size:12.5px;color:#e6ecfa;min-height:34px;font-weight:600;transition:opacity .4s}
+#go{font:900 17px system-ui,sans-serif;letter-spacing:.2em;padding:14px 46px;border-radius:30px;border:0;background:linear-gradient(180deg,#5ff5da,#22bfa5);color:#04221d;box-shadow:0 0 24px rgba(62,230,201,.55);min-height:48px}
+#go:disabled{background:#2a3348;color:#6c7894;box-shadow:none}
+#keys{font-size:11px;color:var(--mut);max-width:520px;margin:0}
+/* финал */
+#ending{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:21;padding:24px;text-align:center;background:radial-gradient(ellipse at center,rgba(15,60,58,.95),rgba(5,8,15,.97))}
+#ending h2{margin:0;font-size:34px;letter-spacing:.1em;color:#9ff3e4}
+#ending p{margin:0;max-width:500px;color:#c9d4ea;font-weight:500;line-height:1.5}
+#endGo{font:900 15px system-ui;letter-spacing:.14em;padding:12px 34px;border-radius:26px;border:0;background:var(--ac);color:#04221d}
+/* кнопки на байке */
+.b i{pointer-events:none}
+.b.z{display:none!important}
+#bGas,#bBrake{display:none}
+body.riding #bGas{display:flex;right:16px;bottom:16px;width:84px;height:84px;background:radial-gradient(circle at 50% 40%,rgba(62,230,201,.75),rgba(14,90,80,.85));border-color:#9ff3e4}
+body.riding #bBrake{display:flex;right:112px;bottom:12px;width:64px;height:64px;background:radial-gradient(circle at 50% 40%,rgba(255,110,110,.75),rgba(120,20,30,.85));border-color:#ffb0b0}
+body.riding #bJet,body.riding #bRun{display:none}
+body.riding #bJump{right:24px;bottom:112px;width:62px;height:62px}
+#bSet{right:138px;top:100px}
+#bAim{right:112px;bottom:178px;width:58px;height:58px;display:none}
+#bAim.act{background:rgba(62,230,201,.45);border-color:var(--ac);box-shadow:0 0 14px rgba(62,230,201,.6)}
+#lock{position:fixed;width:46px;height:46px;margin:-23px 0 0 -23px;display:none;pointer-events:none;z-index:3;border:2px solid #ff4d6a;border-radius:6px;box-shadow:0 0 8px rgba(255,77,106,.7),inset 0 0 6px rgba(255,77,106,.5);transition:left .05s,top .05s}
+#lock:after{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#ff4d6a}
+.seg{display:flex;gap:6px}.seg button{flex:1}.seg button.on{background:var(--ac)!important;color:#062a24!important}
+#settings{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(92vw,420px);max-height:86vh;overflow:auto;display:none;flex-direction:column;gap:10px;padding:16px;border-radius:18px;background:var(--g2);border:1px solid var(--ln);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);z-index:13}
+#settings.on{display:flex}
+#settings h3{margin:0;font-size:17px;display:flex;justify-content:space-between;align-items:center}
+#settings .row{display:flex;flex-direction:column;gap:4px}#settings .row.ck{flex-direction:row;justify-content:space-between;align-items:center}
+#settings label{font-size:12.5px;color:var(--mut);display:flex;justify-content:space-between}#settings label b{color:var(--tx)}
+#settings input[type=range]{width:100%;accent-color:#3ee6c9;height:28px}
+#settings input[type=checkbox]{width:24px;height:24px;accent-color:#3ee6c9}
+#settings button{font:800 14px system-ui;border:1px solid var(--ln);border-radius:12px;padding:8px 14px;background:#2c3550;color:#fff}
+@media (pointer:fine){#joy,.b{display:none}}
+@media (max-height:420px){#hud{width:196px;padding:7px 10px}#quest{width:196px}.meter{height:14px}.meter>span{line-height:14px}}
+</style>
+</head>
+<body>
+<div id="start">
+  <svg class="isle" viewBox="0 0 200 56"><defs><linearGradient id="ig" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#3ee6c9"/><stop offset="1" stop-color="#0d4a48"/></linearGradient></defs><path d="M8 48 C40 44 52 30 70 26 C84 22 92 8 104 6 C116 4 120 18 132 22 C150 28 168 40 192 48 Z" fill="url(#ig)" opacity=".85"/><path d="M0 50 H200" stroke="#3ee6c9" stroke-opacity=".35" stroke-width="2"/><circle cx="104" cy="6" r="2.5" fill="#fff"/></svg>
+  <div class="tag">ОБЪЕКТ-7</div>
+  <h1>ОСТРОВ</h1>
+  <p class="story">Ты очнулся у калитки старого хутора. Когда-то остров был секретной базой «Объект-7», но после аварии в подземных лабораториях его захватили монстры: скелеты в руинах, жабы-воины у озера, рыцари у старого замка и снежные громилы в горах. Связи с большой землёй нет. Найди оружие, зачисти логова, собери четыре детали рации и вызови помощь из бункера в горке.</p>
+  <div id="prog"><div id="pbar"></div></div>
+  <p id="ptext">Создаю мир…</p>
+  <p id="tip"></p>
+  <button id="go" disabled>ИГРАТЬ</button>
+  <p id="keys">ПК: WASD, мышь, пробел, Shift, F — джетпак, G — огонь, R — прицел, M — карта, E/Q — действия, Enter — чат</p>
+</div>
+<canvas id="c"></canvas>
+<div id="joy"></div><div id="ring"></div><div id="knob"></div>
+<div class="b" id="bJump" data-b="jump"><i>▲</i>ПРЫЖОК</div>
+<div class="b" id="bJet" data-b="jet"><i>🔥</i>ДЖЕТ</div>
+<div class="b" id="bRun" data-b="run"><i>»</i>БЕГ</div>
+<div class="b" id="bAct" data-b="act" style="display:none">Действие</div>
+<div class="b" id="bAct2" data-b="act2" style="display:none">Действие</div>
+<div class="b z" id="bZin" data-b="zin">+</div>
+<div class="b z" id="bZout" data-b="zout">−</div>
+<div id="hud" class="glass"><div class="toprow"><div id="region">…</div><b id="lvlT">УР. 1</b></div><div class="meter thin" id="xpBar"><i id="xpFill"></i><span id="xpT"></span></div><div class="meter"><i id="hpFill"></i><span id="hpT">ХП 100/100</span></div><div class="meter" id="bar"><i id="fuel"></i><span id="fuelT"></span></div><div id="tre">Сокровища: 0/0</div><div id="markT"></div><div id="ammoT"></div></div>
+<div id="quest" class="glass"><div class="ql">ЗАДАНИЕ</div><div class="qt">…</div></div>
+<div id="bikeHud"><svg viewBox="0 0 160 150"><defs><linearGradient id="sg" x1="0" x2="1"><stop offset="0" stop-color="#3ee6c9"/><stop offset=".7" stop-color="#ffd166"/><stop offset="1" stop-color="#ff4d6a"/></linearGradient></defs>
+<circle cx="80" cy="78" r="70" fill="rgba(10,13,22,.82)" stroke="rgba(255,255,255,.12)"/>
+<g id="spdTicks"></g>
+<circle cx="80" cy="78" r="58" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="7" pathLength="100" stroke-dasharray="75 100" transform="rotate(135 80 78)"/>
+<circle id="spdArc" cx="80" cy="78" r="58" fill="none" stroke="url(#sg)" stroke-width="7" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100" transform="rotate(135 80 78)"/>
+<text id="spdNum" x="80" y="84" text-anchor="middle">0</text><text class="sk" x="80" y="98" text-anchor="middle">КМ/Ч</text>
+<rect x="46" y="106" width="68" height="16" rx="4" fill="#000" stroke="rgba(255,255,255,.18)"/><text id="odo" class="odo" x="80" y="118" text-anchor="middle">000000</text>
+<text class="sk" x="30" y="142" text-anchor="middle">⛽</text><rect x="38" y="135" width="38" height="6" rx="3" fill="rgba(255,255,255,.12)"/><rect id="fuelFill" x="38" y="135" width="38" height="6" rx="3" fill="#ffb547"/>
+<text class="sk" x="90" y="142" text-anchor="middle">🔧</text><rect x="98" y="135" width="38" height="6" rx="3" fill="rgba(255,255,255,.12)"/><rect id="durFill" x="98" y="135" width="38" height="6" rx="3" fill="#3ee6c9"/>
+<circle id="engDot" cx="80" cy="40" r="4" fill="#555"/></svg></div>
+<div id="xhair"></div>
+<div class="b" id="bFire" data-b="fire" style="display:none"><i>◎</i>ОГОНЬ</div>
+<div class="b" id="bAim" data-b="aim"><i>⌖</i>ПРИЦЕЛ</div>
+<div id="lock"></div>
+<div id="bBoom" class="pill glass" style="display:none">💥 Взорвать</div>
+<canvas id="map" width="256" height="256"></canvas>
+<div id="toast"></div>
+<div id="keypad"><div id="kpScreen">____</div><div id="kpGrid"><button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button><button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button><button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button><button data-k="C">C</button><button data-k="0">0</button><button data-k="X">✕</button></div></div>
+<div id="bChat" class="pill glass">💬 Чат</div>
+<div id="bInv" class="pill glass">🎒 Вещи</div>
+<div id="bSet" class="pill glass">⚙ Камера</div>
+<div class="b" id="bGas" data-b="gas"><i>▲</i>ГАЗ</div>
+<div class="b" id="bBrake" data-b="brake"><i>■</i>ТОРМОЗ</div>
+<div id="settings"><h3>Настройки камеры <button id="setX">✕</button></h3>
+<div class="row"><label>Чувствительность <b id="sSensV"></b></label><input type="range" id="sSens" min="0.3" max="3" step="0.1"></div>
+<div class="row"><label>Прицел</label><div class="seg"><button id="sAimMan">Ручной</button><button id="sAimAuto">Авто-захват</button></div></div>
+<div class="row"><label>Чувствительность в прицеле <b id="sAimSensV"></b></label><input type="range" id="sAimSens" min="0.2" max="2" step="0.1"></div>
+<div class="row"><label>Расстояние до героя <b id="sDistV"></b></label><input type="range" id="sDist" min="3" max="20" step="0.5"></div>
+<div class="row"><label>Угол обзора <b id="sFovV"></b></label><input type="range" id="sFov" min="45" max="95" step="1"></div>
+<div class="row"><label>Камера в прицеле (без прицела — обычная)</label><div class="seg"><button id="sCamL">Слева</button><button id="sCamC">По центру</button><button id="sCamR">Справа</button><button id="sCamF">1-е лицо</button></div></div>
+<div class="row ck"><label>Инверсия по горизонтали</label><input type="checkbox" id="sInvX"></div>
+<div class="row ck"><label>Инверсия по вертикали</label><input type="checkbox" id="sInvY"></div>
+<div class="row ck"><label>Камера сама встаёт за байком</label><input type="checkbox" id="sFollow"></div>
+<button id="sFull">⛶ Во весь экран</button>
+<button id="setReset">Сбросить</button></div>
+<div id="inv"><div id="invHead"><b>Вещи</b><button id="invX">✕</button></div><div id="invCols"><div><div class="ih" id="invMeT">Рюкзак</div><div id="invMe"></div></div><div id="invBoxCol"><div class="ih" id="invBoxT">В кейсе</div><div id="invBox"></div></div></div><div id="invHint"></div></div>
+<div id="mapUI"><button id="mapClr">Убрать метку</button><button id="mapX">Закрыть карту</button></div>
+<div id="cmdList"></div>
+<div id="ending"><h2>СИГНАЛ ПРИНЯТ</h2><p>Рация ожила и сквозь треск пробился голос: «Объект-7, слышим вас. Держитесь, высылаем вертолёт». Ты отправил сигнал о помощи, первая глава окончена. А пока помощь в пути, остров твой: монстры возвращаются в логова, и охота продолжается.</p><button id="endGo">ПРОДОЛЖИТЬ</button></div>
+<div id="chat"><input id="chatIn" placeholder="/help — список команд" autocomplete="off" autocapitalize="off" enterkeyhint="send"><button id="chatGo">OK</button><button id="chatX" style="background:#ffffffcc">✕</button></div>
+<div id="build"><button id="bRotL" class="g">⟲</button><button id="bPlace">Поставить</button><button id="bRotR" class="g">⟳</button><button id="bDone" class="g">Готово</button></div>
+
+<script>
+(function(){const T=['Прыжок в воздухе раскрывает планер','Джетпак работает, пока кнопка зажата. Кристаллы — его топливо','Под хутором есть изба с кнопкой — за ней туннель и гараж','Чем выше уровень монстра, тем больнее он бьёт','Жабы-воины прыгают на тебя издалека — держи дистанцию','C4 можно прикрепить к байку и взорвать на расстоянии','Вне боя здоровье само восстанавливается','Напиши / в чате — откроется меню команд'];let i=0;const el=document.getElementById('tip');const f=()=>{el.style.opacity=0;setTimeout(()=>{el.textContent='💡 '+T[i++%T.length];el.style.opacity=1},400)};f();setInterval(f,4000);
+const g=document.getElementById('spdTicks');let h='';for(let k=0;k<=30;k++){const a=(135+270*k/30)*Math.PI/180,r1=k%5?63:61,r2=67,x1=80+Math.cos(a)*r1,y1=78+Math.sin(a)*r1,x2=80+Math.cos(a)*r2,y2=78+Math.sin(a)*r2;h+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${k%5?'rgba(255,255,255,.35)':'#fff'}" stroke-width="${k%5?1:2}"/>`;if(k%5==0){const x=80+Math.cos(a)*48,y=78+Math.sin(a)*48+3;h+=`<text x="${x}" y="${y}" text-anchor="middle" style="font:700 8px system-ui;fill:#9aa7c2">${k*3}</text>`}}g.innerHTML=h})();
+</script>
+<script src="three.min.js"></script>
+<script src="GLTFLoader.js"></script>
+<script src="SkeletonUtils.js"></script>
+<script src="game.js"></script>
+<script>if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});</script></body>
+</html>
