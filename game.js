@@ -849,6 +849,7 @@ function armIK(s, target, pole) {
 const GRIP = { pistol: { grip: [0, 0.1, -0.11], fore: [-0.03, 0.06, -0.08], muzzle: [0, 0.2, 0.2] }, ak: { butt: [0, 0.3, -0.54], grip: [0, 0.2, -0.13], fore: [0, 0.33, 0.18], muzzle: [0, 0.37, 0.58] } };
 const _gF = new THREE.Vector3(), _gU = new THREE.Vector3(), _gR = new THREE.Vector3(), _gM = new THREE.Matrix4(), _gA = new THREE.Vector3(), _gB = new THREE.Vector3();
 function gunPose() {
+  if (P.weapon.k === 'sword') return swordPose(); if (P.weapon.k === 'bow') return bowPose();
   const B = bones, k = P.weapon.k, G = GRIP[k]; if (!B.RightArm || !B.LeftArm || !G) return;
   heroModel.updateMatrixWorld(true);
   const raised = P.aiming || P.fireT > 0 || aimTarget; // поднято к плечу, иначе стволом вниз у пояса
@@ -904,6 +905,7 @@ function animateHero(dt, speed, grounded) {
   }
   if (P.swimming) { const s2 = Math.sin(walkPhase * 1.4); rotBone(bones.LeftArm, AX, -1.2 + s2); rotBone(bones.RightArm, AX, -1.2 - s2); rotBone(bones.LeftUpLeg, AX, s2 * 0.4); rotBone(bones.RightUpLeg, AX, -s2 * 0.4); return; }
   if (hold === 'bike') { sitPose(); return; }
+  if (SK.riding) { skatePose(); if (weaponReady()) gunPose(); return; }
   if (!grounded) { rotBone(bones.LeftUpLeg, AX, -0.6); rotBone(bones.LeftLeg, AX, 0.9); rotBone(bones.RightUpLeg, AX, 0.2); if (!hold) { rotBone(bones.LeftArm, AZ, -0.5); rotBone(bones.RightArm, AZ, 0.5); } }
   else {
     const a = (0.5 + 0.35 * run) * (hold ? 0.7 : 1);
@@ -1204,6 +1206,7 @@ function update(dt) {
   const dvx = tx - P.vel.x, dvz = tz - P.vel.z, dl = Math.hypot(dvx, dvz);
   const rb = riding();
   if (rb && !P.swimming) { const v = bikeDrive(rb, mx, btns.gas ? 1 : btns.brake ? -1 : my, run || btns.gas, dt); P.vel.x = Math.sin(heroYaw) * v; P.vel.z = Math.cos(heroYaw) * v; } // байк едет сам по себе
+  else if (SK.riding && !P.swimming) skateDrive(wx, wz, wl, dt);
   else if (dl <= acc) { P.vel.x = tx; P.vel.z = tz; } else { P.vel.x += dvx / dl * acc; P.vel.z += dvz / dl * acc; }
 
   P.jetting = false;
@@ -1211,9 +1214,9 @@ function update(dt) {
     P.gliding = false; const target = water - 1.1; P.vel.y += ((target - p.y) * 5 - P.vel.y) * Math.min(1, 6 * dt);
     if (jumpDown && water - p.y < 1.5) P.vel.y = 6;
   } else if (P.grounded) {
-    P.gliding = false; if (jumpDown) { P.vel.y = 7.2; P.grounded = false; }
+    P.gliding = false; if (jumpDown) { P.vel.y = (SK.riding ? (SK.big ? 13 : 9.5) : 7.2) * jumpMul(); P.grounded = false; }
   } else {
-    if (jumpDown && !(carry && (carry.kind === 'truck' || carry.kind === 'bike'))) P.gliding = !P.gliding;
+    if (jumpDown && !SK.riding && !(carry && (carry.kind === 'truck' || carry.kind === 'bike'))) P.gliding = !P.gliding;
     P.vel.y -= 22 * dt;
     if (P.gliding && P.vel.y < -2.2) P.vel.y = Math.min(-2.2, P.vel.y + 40 * dt);
   }
@@ -1233,6 +1236,7 @@ function update(dt) {
   }
   if (rb && !P.grounded && p.y <= g + 0.02 && vyLand < -6) { if (rb.cargo && !rb.fixed) rb.slip += 0.8; if (vyLand < -11) bikeDamage(rb, (-vyLand - 11) * 60, 'Жёсткое приземление!'); }
   if (rb && Math.abs(rb.spd) > 6 && Math.hypot(p.x - ox, p.z - oz) < Math.abs(rb.spd) * dt * 0.35) { bikeDamage(rb, Math.abs(rb.spd) * 14, 'Врезался!'); rb.spd *= 0.15; if (rb.cargo && !rb.fixed) rb.slip += 0.7; } // упёрся в стену
+  if (SK.riding && Math.abs(SK.v) > 3 && Math.hypot(p.x - ox, p.z - oz) < Math.abs(SK.v) * dt * 0.4) SK.v *= 0.2; // упёрся в стену
   if (p.y <= g + 0.02 && P.vel.y <= 0.01) { p.y = g; P.vel.y = 0; P.grounded = true; }
   else if (P.grounded && p.y - g < 0.7 && P.vel.y <= 0) { p.y = g; P.vel.y = 0; } // прилипание на спусках
   else P.grounded = false;
@@ -1246,7 +1250,7 @@ function update(dt) {
   legL.rotation.x = sw; legR.rotation.x = -sw; armL.rotation.x = -sw * 0.8; armR.rotation.x = sw * 0.8;
   if (P.gliding) { armL.rotation.x = armR.rotation.x = Math.PI; armL.rotation.z = 0.3; armR.rotation.z = -0.3; } else { armL.rotation.z = armR.rotation.z = 0; }
   animateHero(dt, carry && carry.kind === 'bike' ? 0 : hs, P.grounded);
-  updateGhost(); updateIndoor(dt); updateMobs(dt);
+  updateGhost(); updateIndoor(dt); updateMobs(dt); updateExtra(dt);
   body.rotation.x += ((P.swimming ? 1.1 : P.gliding ? 0.35 : 0) - body.rotation.x) * Math.min(1, 8 * dt);
   glider.visible = P.gliding; flame.visible = flame2.visible = P.jetting && !!heroModel; if (!heroModel) flame.visible = P.jetting; flame.scale.y = 0.8 + Math.random() * 0.5; flame2.scale.y = 0.8 + Math.random() * 0.5;
 
@@ -1586,10 +1590,11 @@ async function loadItems() {
   { const g = new THREE.Group(), w = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.18, 0.22), new THREE.MeshLambertMaterial({ color: 0xf2f2f2, emissive: 0x222222 })); w.position.y = 0.09; g.add(w); // аптечка: белая коробка с красным крестом
     const rm = new THREE.MeshBasicMaterial({ color: 0xe02030 }); for (const [sx, sz] of [[0.16, 0.05], [0.05, 0.16]]) { const c = new THREE.Mesh(new THREE.BoxGeometry(sx, 0.01, sz), rm); c.position.y = 0.185; g.add(c); } g.scale.setScalar(PK * 1.3); itemProto.heal = g; }
 }
-const newEntry = k => k === 'pistol' ? { k, ammo: 17 } : k === 'ak' ? { k, ammo: 30 } : k === 'c4' ? { k, power: 500 + Math.round(Math.random() * 1000) } : k === 'backpack' ? { k, store: [] } : { k };
+const newEntry = k => k === 'bow' ? { k, ammo: 12 } : k === 'pistol' ? { k, ammo: 17 } : k === 'ak' ? { k, ammo: 30 } : k === 'c4' ? { k, power: 500 + Math.round(Math.random() * 1000) } : k === 'backpack' ? { k, store: [] } : { k };
 function mkItem(kind, x, y, z, rot, inside, entry) {
   if (!itemProto[kind]) return null;
   const g = new THREE.Group(), piv = new THREE.Group(); g.add(piv); const model = itemProto[kind].clone(true); piv.add(model);
+  if (kind === 'bow' || kind === 'sword') { model.rotation.z = Math.PI / 2; model.position.y += 0.05; }
   if (kind === 'ak' || kind === 'pistol') { model.rotation.z = Math.PI / 2; model.position.y += kind === 'ak' ? 0.06 : 0.03; } // оружие лежит на боку
   g.position.set(x, y, z); g.rotation.y = rot; itemRoot.add(g);
   const it = { kind, g, piv, model, inside, on: null, cargo: null, fixed: false, opened: false, store: kind === 'case' ? ['crystal', 'crystal', 'crystal', 'medkit'].map(newEntry) : [], small: !BIG[kind] };
@@ -1688,7 +1693,7 @@ function openInv(box) { invBox = box || null; if (box && box.kind === 'case') bo
 function closeInv() { if (invBox && invBox.kind === 'case') invBox.opened = false; invBox = null; $('inv').classList.remove('on'); }
 function invRow(e, onTap, acts) {
   const d = document.createElement('div'); d.className = 'irow';
-  const b = document.createElement('button'); b.textContent = (NAMES[e.k] || e.k) + (GUN[e.k] ? ` · ${e.ammo}/${GUN[e.k].cap}` : '') + (e.k === 'c4' ? ` · ${e.power} урона` : '') + (e.store && e.store.length ? ` · ${e.store.length} вещ.` : '') + (P.weapon === e ? ' ✋' : ''); b.onclick = onTap; d.appendChild(b);
+  const b = document.createElement('button'); b.textContent = (NAMES[e.k] || e.k) + (GUN[e.k] && !GUN[e.k].melee ? ` · ${e.ammo}/${GUN[e.k].cap}` : '') + (e.k === 'c4' ? ` · ${e.power} урона` : '') + (e.store && e.store.length ? ` · ${e.store.length} вещ.` : '') + (P.weapon === e ? ' ✋' : ''); b.onclick = onTap; d.appendChild(b);
   for (const [t, f] of acts || []) { const a = document.createElement('button'); a.className = 'ia'; a.textContent = t; a.onclick = f; d.appendChild(a); }
   return d;
 }
@@ -1711,12 +1716,12 @@ $('invX').onclick = closeInv; $('bInv').onclick = () => $('inv').classList.conta
 const packMesh = new THREE.Group(); packMesh.visible = false; body.add(packMesh);
 function attachPackMesh() { // рюкзак на спине прямо поверх джетпака
   if (packMesh.children.length || !itemProto.backpack || !jetModel) return;
-  const m = itemProto.backpack.clone(); m.rotation.y = Math.PI; packMesh.add(m);
+  const m = itemProto.backpack.clone(); m.rotation.y = Math.PI; m.scale.set(0.72, 0.76, 0.4); packMesh.add(m); // компактнее и площе, чтобы не торчал
   const q = hero.quaternion.clone(), ps = hero.position.clone(); hero.quaternion.identity(); hero.position.set(0, 0, 0); hero.updateMatrixWorld(true);
   const jb = new THREE.Box3().setFromObject(jetModel), pb = new THREE.Box3().setFromObject(m);
   const jc = jb.getCenter(new THREE.Vector3()), pc = pb.getCenter(new THREE.Vector3());
   // по ширине и высоте по центру джетпака (чуть выше), спереди рюкзак заходит на треть в джетпак
-  m.position.set(jc.x - pc.x, jc.y - pc.y + 0.08, jb.min.z - pb.max.z + (pb.max.z - pb.min.z) * 0.35);
+  m.position.set(jc.x - pc.x, jc.y - pc.y + 0.06, jb.min.z - pb.max.z + (pb.max.z - pb.min.z) * 0.8);
   hero.quaternion.copy(q); hero.position.copy(ps); hero.updateMatrixWorld(true);
 }
 
@@ -1869,7 +1874,7 @@ function updateWeapon(dt) {
   if (P.weapon && heldKind !== P.weapon.k && itemProto[P.weapon.k]) { heldGun.clear(); heldGun.add(itemProto[P.weapon.k].clone(true)); heldKind = P.weapon.k; }
   heldGun.visible = !!ready && !!heldKind; $('bFire').style.display = ready ? 'flex' : 'none';
   const g = P.weapon && GUN[P.weapon.k];
-  $('ammoT').textContent = g ? `${NAMES[P.weapon.k]}: ${P.reloadT > 0 ? 'перезарядка…' : P.weapon.ammo + '/' + g.cap} · магазинов ${P.inv.filter(e => e.k === g.mag).length}` : '';
+  $('ammoT').textContent = g && g.melee ? `${NAMES[P.weapon.k]} · серия из 3 ударов` : g ? `${NAMES[P.weapon.k]}: ${P.reloadT > 0 ? 'перезарядка…' : P.weapon.ammo + '/' + g.cap} · магазинов ${P.inv.filter(e => e.k === g.mag).length}` : '';
   fireCd -= dt; P.recoil = Math.max(0, (P.recoil || 0) - dt * 6);
   if (P.reloadT > 0 && g) { P.reloadT -= dt; if (P.reloadT <= 0) { const m = P.inv.find(e => e.k === g.mag); if (m) { P.inv.splice(P.inv.indexOf(m), 1); P.weapon.ammo = g.cap; toast('Перезаряжено'); } } }
   $('bAim').style.display = ready ? 'flex' : 'none'; $('bAim').classList.toggle('act', !!P.aiming);
@@ -1883,6 +1888,7 @@ function updateWeapon(dt) {
   // оружие в правой руке, ствол по линии прицела
   // положение оружия ставит gunPose() вместе с руками
   const held = btns.fire || keys.KeyG, press = held && !firePrev; firePrev = held;
+  if (g.melee) { if ((press || held) && !(P.swingT > 0.1)) { P.combo = performance.now() - (P.lastSwing || 0) < 900 ? (P.combo || 0) + 1 : 0; P.lastSwing = performance.now(); P.swingT = 0.42; P.swHit = false; P.fireT = 0.7; } return; }
   if ((g.auto ? held : press) && fireCd <= 0 && !(P.reloadT > 0)) {
     if (P.weapon.ammo <= 0) { if (P.inv.some(e => e.k === g.mag)) { P.reloadT = 1.3; } else if (press) toast('Нет патронов — нужен магазин'); return; }
     P.weapon.ammo--; fireCd = g.rate; P.recoil = 1; P.fireT = 1.2; shoot(g);
@@ -1896,6 +1902,7 @@ function updateLock() { // рамка захвата цели авто-приц�
   el.style.display = 'block'; el.style.left = ((_wv.x + 1) / 2 * innerWidth) + 'px'; el.style.top = ((1 - _wv.y) / 2 * innerHeight) + 'px';
 }
 function shoot(g) {
+  if (g.bow) return fireArrow(g);
   const o = camera.position.clone(); aimDir(_wv2); if (!P.aiming && !aimTarget) { _wv2.x += (Math.random() - 0.5) * 0.03; _wv2.y += (Math.random() - 0.5) * 0.03; _wv2.normalize(); } // от бедра чуть менее точно
   const dir = _wv2.clone(), inside = !!P.indoors;
   let best = 160, hit = null;
@@ -2036,7 +2043,7 @@ function updateIndoor(dt) {
   updateItems(dt);
   const c = [];
   for (const a of ind.acts) { if (!a.can()) continue; const d = Math.hypot(a.x - p.x, a.z - p.z); if (d < a.r && Math.abs(p.y - a.y) < 3) c.push({ label: a.label, fn: a.fn, pr: -1, d }); }
-  itemActs(c); c.sort((a, b) => a.pr - b.pr || a.d - b.d);
+  itemActs(c); skateActs(c); c.sort((a, b) => a.pr - b.pr || a.d - b.d);
   const list = []; for (const a of c) if (!list.some(b => b.label === a.label) && list.length < 2) list.push(a);
   curAct = list[0] || null; const act2 = list[1] || null;
   const btn = $('bAct'), btn2 = $('bAct2'); btn.style.display = curAct ? 'flex' : 'none'; if (curAct) btn.textContent = curAct.label;
@@ -2054,12 +2061,12 @@ const MOBT = {
   ape:   { name: 'Снежный громила', model: 'ape',  h: 3.4, hp: 600, dmg: 30, spd: 3.7, range: 2.9, cd: 2.4, aggro: 26, r: 1.1,  lvl: 5 },
 };
 const CAMPS = [
-  { id: 'ruins',  name: 'Логово в руинах',      u: 0.79, v: 0.26, off: [0.0, 0.07], type: 'skel',  n: 6, lvl: [1, 2], part: true },
-  { id: 'forest', name: 'Стоянка в лесу',       u: 0.22, v: 0.64, off: [0.05, 0],   type: 'skel',  n: 4, lvl: [1, 2] },
-  { id: 'lake',   name: 'Гнездо у озера',       u: 0.56, v: 0.58, off: [0, 0],      type: 'toad',  n: 5, lvl: [3, 3], part: true, shore: true },
-  { id: 'castle', name: 'Застава у замка',      u: 0.34, v: 0.47, off: [0.035, 0.02], type: 'skel2', n: 4, lvl: [4, 4], part: true },
+  { id: 'ruins',  name: 'Логово в руинах',      u: 0.79, v: 0.26, off: [0.0, 0.07], type: 'skel',  n: 8, lvl: [1, 2], part: true },
+  { id: 'forest', name: 'Стоянка в лесу',       u: 0.22, v: 0.64, off: [0.05, 0],   type: 'skel',  n: 6, lvl: [1, 2] },
+  { id: 'lake',   name: 'Гнездо у озера',       u: 0.56, v: 0.58, off: [0, 0],      type: 'toad',  n: 7, lvl: [3, 3], part: true, shore: true },
+  { id: 'castle', name: 'Застава у замка',      u: 0.34, v: 0.47, off: [0.035, 0.02], type: 'skel2', n: 6, lvl: [4, 4], part: true },
   { id: 'citadel', name: 'Тёмная цитадель', u: 0.82, v: 0.84, off: [0, 0], type: 'boss', n: 1, lvl: [8, 8], fort: true },
-  { id: 'snow',   name: 'Берлога в снегах',     u: 0.78, v: 0.79, off: [-0.04, -0.05], type: 'ape',  n: 4, lvl: [5, 6], part: true },
+  { id: 'snow',   name: 'Берлога в снегах',     u: 0.78, v: 0.79, off: [-0.04, -0.05], type: 'ape',  n: 5, lvl: [5, 6], part: true },
 ];
 const mobRoot = new THREE.Group(); scene.add(mobRoot);
 const mobs = [], mobProto = {};
@@ -2120,7 +2127,7 @@ function mkMob(camp, i) {
   const g = new THREE.Group(); g.add(turn); mobRoot.add(g);
   inner.traverse(o => { if (o.isMesh) { o.material = Array.isArray(o.material) ? o.material.map(x => x.clone()) : o.material.clone(); for (const mm of [].concat(o.material)) { if (T.tint) { mm.color.setRGB(...T.tint); if (mm.emissive) mm.emissive.setRGB(0.22, 0.03, 0.02); } mm.userData.em = mm.emissive ? mm.emissive.clone() : null; } } });
   const lvl = camp.lvl[0] + (i % (camp.lvl[1] - camp.lvl[0] + 1)), up = 1 + 0.3 * (lvl - T.lvl);
-  const m = { side: Math.random() < 0.5 ? 1 : -1, flank: (Math.random() - 0.5) * 1.3, T, camp, g, turn, inner, lvl, hpMax: Math.round(T.hp * up), dmg: Math.round(T.dmg * up), state: 'idle', cd: 1 + Math.random(), wt: Math.random() * 3, yaw: Math.random() * 6.28, phase: Math.random() * 6, flash: 0, bones: {} };
+  const m = { side: Math.random() < 0.5 ? 1 : -1, flank: (Math.random() - 0.5) * 1.3, T, camp, g, turn, inner, lvl, hpMax: Math.round(T.hp * up * 1.3), dmg: Math.round(T.dmg * up * 1.15), state: 'idle', cd: 1 + Math.random(), wt: Math.random() * 3, yaw: Math.random() * 6.28, phase: Math.random() * 6, flash: 0, bones: {} };
   m.hp = m.hpMax;
   if (pr.anims.length) { m.mixer = new THREE.AnimationMixer(inner); m.acts = {}; for (const a of pr.anims) m.acts[a.name] = m.mixer.clipAction(a); }
   // кости для своей анимации
@@ -2154,14 +2161,14 @@ const ROAMS = [];
 function buildRoams() {
   let seed = 12345; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const sx = spawn[0], sz = spawn[1];
-  for (let tries = 0; ROAMS.length < 42 && tries < 3000; tries++) {
+  for (let tries = 0; ROAMS.length < 66 && tries < 5000; tries++) {
     const u = 0.06 + rnd() * 0.88, v = 0.06 + rnd() * 0.88, x = u * S, z = v * S;
     if (!landAt(x, z) || Math.hypot(x - sx, z - sz) < 70) continue;
-    if (ROAMS.some(r => Math.hypot(r.x - x, r.z - z) < 60) || CAMPS.some(c => c.x !== undefined && Math.hypot(c.x - x, c.z - z) < 50)) continue;
+    if (ROAMS.some(r => Math.hypot(r.x - x, r.z - z) < 46) || CAMPS.some(c => c.x !== undefined && Math.hypot(c.x - x, c.z - z) < 50)) continue;
     const reg = regionAt(u, v), far = Math.hypot(x - sx, z - sz), r = rnd();
     let type = /Снеж/.test(reg) ? (r < 0.7 ? 'ape' : 'skel2') : /озеро/.test(reg) ? 'toad' : /лес/i.test(reg) ? (r < 0.6 ? 'skel' : 'toad') : /руин/i.test(reg) ? 'skel' : /замок/i.test(reg) ? 'skel2' : r < 0.5 ? 'skel' : r < 0.88 ? 'toad' : far > 350 ? 'skel2' : 'skel';
     const base = { skel: 1, toad: 2, skel2: 3, ape: 4 }[type], lv = Math.max(base, Math.min(7, 1 + Math.floor(far / 120)));
-    const n = type === 'ape' ? 1 + (rnd() < 0.3 ? 1 : 0) : 1 + Math.floor(rnd() * 3);
+    const n = type === 'ape' ? 1 + (rnd() < 0.4 ? 1 : 0) : 1 + Math.floor(rnd() * 4);
     const c = { id: 'roam' + ROAMS.length, name: reg, x, z, type, n, lvl: [lv, Math.min(8, lv + (rnd() < 0.4 ? 1 : 0))], roam: true, mobs: [] };
     ROAMS.push(c); for (let k = 0; k < n; k++) { const m = mkMob(c, k); if (m) { mobs.push(m); c.mobs.push(m); } }
   }
@@ -2215,15 +2222,15 @@ function showEnding() {
 const _mv = new THREE.Vector3();
 function alertNear(m) { for (const o of mobs) if (o !== m && !o.dead && (o.state === 'idle' || o.state === 'home') && Math.hypot(o.x - m.x, o.z - m.z) < 28) { o.state = 'alert'; o.alertT = 0.3 + Math.random() * 0.5; o.aggroT = 10; } }
 function mobHit(m, dmg, why) {
-  if (m.dead) return; m.hp = Math.max(0, m.hp - dmg); m.flash = 0.15; if (m.state === 'idle' || m.state === 'home') m.state = 'chase'; m.aggroT = 10; alertNear(m);
-  if (!m.T.boss && m.state === 'chase' && Math.random() < 0.3) { m.dodgeT = 0.35; m.dodgeDir = Math.random() < 0.5 ? 1 : -1; } // отскок в сторону
+  if (m.dead) return; mobReward(m, -Math.min(1.5, dmg / m.hpMax * 2.5)); m.hp = Math.max(0, m.hp - dmg); m.flash = 0.15; if (m.state === 'idle' || m.state === 'home') m.state = 'chase'; m.aggroT = 10; alertNear(m);
+  if (!m.T.boss && m.state === 'chase' && Math.random() < (m.tac === 2 ? 0.55 : 0.3)) { m.dodgeT = 0.35; m.dodgeDir = Math.random() < 0.5 ? 1 : -1; } // отскок в сторону
   if (!m.fled && !m.T.boss && m.hp < m.hpMax * 0.25 && Math.random() < 0.4) { m.fled = true; m.state = 'flee'; m.fleeT = 2.5; }
   if (m.hp <= 0) killMob(m);
 }
 function killMob(m) {
   m.dead = true; m.deadT = 0; m.state = 'dead'; m.deathAnim = !!(m.T.an && m.T.an.death); if (m.deathAnim) play(m, 'death', true); else if (m.acts) { m.mixer.stopAllAction(); m.cur = null; }
   if (m.T.boss) { P.hpMax += 50; P.hp = P.hpMax; setTimeout(() => toast('Страж цитадели повержен! +50 к макс. ХП'), 900); }
-  m.bar.sp.visible = false; P.kills = (P.kills || 0) + 1; gainXP(m.T.boss ? 300 : 8 * m.lvl);
+  m.bar.sp.visible = false; P.kills = (P.kills || 0) + 1; gainXP(m.T.boss ? 300 : 8 * m.lvl); mobReward(m, -2); addCoins(m.T.boss ? 150 : m.lvl * 2);
   // добыча: всегда патроны, часто аптечка; подбираются сами, когда проходишь рядом
   const c = m.camp, y0 = groundY(m.x, m.z) + 0.02, drop = [Math.random() < 0.5 ? 'magp' : 'magak'];
   if (Math.random() < (m.T.boss ? 1 : 0.45)) drop.push('heal'); if (m.T.lvl >= 4 && Math.random() < 0.35) drop.push(Math.random() < 0.5 ? 'magak' : 'heal'); if (m.T.boss) drop.push('c4', 'heal', 'magak', 'crystal', 'crystal', 'crystal'); else if (Math.random() < 0.08 + 0.01 * m.lvl) drop.push('crystal'); // кристалл — редкая добыча
@@ -2272,7 +2279,7 @@ function updateMobs(dt) {
     const hd = Math.hypot(m.x - m.home[0], m.z - m.home[1]), T = m.T;
     let want = null, spd = 0, face = null; // куда хочет идти, с какой скоростью, куда смотреть
     if (m.state === 'leap') { m.leapT += dt; const k = Math.min(1, m.leapT / 0.7); m.x += m.lv[0] * dt; m.z += m.lv[1] * dt; m.g.position.y = groundY(m.x, m.z) + Math.sin(Math.PI * k) * 2.2;
-      if (k >= 1) { m.state = 'chase'; if (alive && Math.hypot(p.x - m.x, p.z - m.z) < 2.6 && Math.abs(p.y - m.g.position.y) < 2.5) hurt(T.leap + (m.lvl - T.lvl) * 5, T.name); } }
+      if (k >= 1) { m.state = 'chase'; if (alive && Math.hypot(p.x - m.x, p.z - m.z) < 2.6 && Math.abs(p.y - m.g.position.y) < 2.5) { hurt(T.leap + (m.lvl - T.lvl) * 5, T.name); mobReward(m, 2); } } }
     else {
       const seeHero = alive && !P.indoors && Math.abs(p.y - groundY(m.x, m.z)) < 12;
       // заметил героя: короткая пауза с разворотом, потом зовёт своих и бежит
@@ -2283,17 +2290,13 @@ function updateMobs(dt) {
       else if (m.state === 'flee') { m.fleeT -= dt; want = [m.x - dx, m.z - dz]; spd = T.spd * 1.05; if (m.fleeT <= 0) { m.state = 'chase'; m.aggroT = 10; } }
       else if (m.state === 'charge') { // громила несётся напролом
         m.chT -= dt; want = [m.x + m.chD[0] * 10, m.z + m.chD[1] * 10]; spd = T.spd * 2.3; face = m.chD;
-        if (d < T.range + 0.6) { m.state = 'chase'; m.cd = T.cd; if (alive) { hurt(Math.round(m.dmg * 1.25), T.name); P.vel.x += m.chD[0] * 14; P.vel.z += m.chD[1] * 14; P.vel.y = Math.max(P.vel.y, 6); } } // удар с отбрасыванием
+        if (d < T.range + 0.6) { m.state = 'chase'; m.cd = T.cd; if (alive) { hurt(Math.round(m.dmg * 1.25), T.name); mobReward(m, 2.5); P.vel.x += m.chD[0] * 14; P.vel.z += m.chD[1] * 14; P.vel.y = Math.max(P.vel.y, 6); } } // удар с отбрасыванием
         else if (m.chT <= 0) m.state = 'chase'; }
       else if (m.state === 'chase') {
         face = [dx, dz]; const ang = Math.atan2(-dx, -dz); // угол от героя к монстру
+        m.thinkT = (m.thinkT || 0) - dt; if (m.thinkT <= 0) { mobThink(m, d); m.thinkT = 0.45 + Math.random() * 0.3; } // нейросеть выбирает тактику
         if (m.atkT > 0) spd = 0; // замах: стоит на месте
-        else if (m.cd > 0 && d < T.range * 2.6) { // ждёт удара: кружит вокруг героя, держит дистанцию
-          if (Math.random() < dt * 0.4) m.side = -m.side; const r = T.range * 1.5, a2 = ang + m.side * 0.9;
-          want = [p.x + Math.sin(a2) * r, p.z + Math.cos(a2) * r]; spd = T.spd * 0.55;
-        } else if (d > T.range * 0.85) { // заходит сбоку, а вблизи — прямо в лоб
-          const fl = d > 8 ? m.flank : m.flank * d / 8, a2 = ang + fl, r = Math.max(T.range * 0.8, d * 0.45);
-          want = d > T.range * 1.6 ? [p.x + Math.sin(a2) * r, p.z + Math.cos(a2) * r] : [p.x, p.z]; spd = T.spd * (d > 25 ? 1.15 : 1); }
+        else { const mv = tacMove(m, d, ang, dt); if (mv) { want = mv[0]; spd = mv[1]; } }
         // атаки
         if (alive && m.cd <= 0 && m.atkT <= 0) {
           if (T.leap && d > 4 && d < 10 && Math.random() < 0.6) { m.state = 'leap'; m.leapT = 0; m.cd = T.cd * 1.8; m.lv = [dx / 0.7, dz / 0.7]; play(m, 'jump-attack', true); }
@@ -2304,7 +2307,7 @@ function updateMobs(dt) {
       else { // бродит у дома
         m.wt -= dt; if (m.wt <= 0) { m.wt = 3 + Math.random() * 6; const a = Math.random() * 6.28, r = Math.random() * (m.camp.roam ? 18 : 7); m.wp = [m.home[0] + Math.cos(a) * r, m.home[1] + Math.sin(a) * r]; }
         if (m.wp && Math.hypot(m.wp[0] - m.x, m.wp[1] - m.z) > 0.8) { want = m.wp; spd = T.spd * 0.33; } }
-      if (m.hitAt && mobT >= m.hitAt) { m.hitAt = 0; if (alive && Math.hypot(p.x - m.x, p.z - m.z) < T.range + 0.7 && Math.abs(p.y - m.g.position.y) < 2.6) hurt(m.dmg, T.name); } // от замаха можно увернуться
+      if (m.hitAt && mobT >= m.hitAt) { m.hitAt = 0; if (alive && Math.hypot(p.x - m.x, p.z - m.z) < T.range + 0.7 && Math.abs(p.y - m.g.position.y) < 2.6) { hurt(m.dmg, T.name); mobReward(m, 1.5 + m.dmg / P.hpMax * 3); } else mobReward(m, -0.2); } // от замаха можно увернуться
       // рулёжка: обойти воду, кручи и стены, не застревать
       let vx = 0, vz = 0;
       if (want && spd > 0) { let ex = want[0] - m.x, ez = want[1] - m.z; const el = Math.hypot(ex, ez); if (el > 0.3) { ex /= el; ez /= el;
@@ -2354,6 +2357,292 @@ function goFull() {
   const d = document.documentElement, rq = d.requestFullscreen || d.webkitRequestFullscreen;
   try { const r = rq && rq.call(d, { navigationUI: 'hide' }); if (r && r.then) r.then(() => { try { screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} }).catch(() => toast('Браузер не дал включить полный экран')); else if (!rq) toast('Этот браузер не умеет полный экран'); } catch (e) {}
 }
+
+// ================= лук, меч, скейт, донат-магазин и «мозг» монстров =================
+// --- донат: своя валюта 🪙 (без настоящих денег), большой скейт и супер-прыжок ---
+const SHOP = { coins: 0, bigSkate: false, jump: false };
+try { Object.assign(SHOP, JSON.parse(localStorage.getItem('island_shop') || '{}')); } catch (e) {}
+function saveShop() { try { localStorage.setItem('island_shop', JSON.stringify(SHOP)); } catch (e) {} const c = $('coinT'); if (c) c.textContent = `🪙 ${SHOP.coins}`; }
+function addCoins(n) { SHOP.coins += n; saveShop(); }
+const jumpMul = () => SHOP.jump ? 1.35 : 1;
+const SHOP_ITEMS = [
+  { id: 'pack1', name: '🪙 100 монет', price: 0, give: 100, note: 'пакет валюты' },
+  { id: 'pack2', name: '🪙 600 монет', price: 0, give: 600, note: 'пакет валюты (+20% бонус)' },
+  { id: 'pack3', name: '🪙 2000 монет', price: 0, give: 2000, note: 'большой пакет (+33% бонус)' },
+  { id: 'bigSkate', name: '🛹 Большой скейт', price: 500, note: 'длиннее, быстрее, прыгает почти вдвое выше' },
+  { id: 'jump', name: '🦘 Супер-прыжок', price: 300, note: 'все прыжки на 35% выше' },
+];
+function buildShop() {
+  if ($('shop')) return;
+  const st = document.createElement('style');
+  st.textContent = `#bShop{right:138px;top:144px}#coinT{position:fixed;right:16px;top:190px;font-size:12px;font-weight:900;color:#ffd35a;text-shadow:0 1px 3px #000;pointer-events:none;z-index:6}
+#shop{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(92vw,440px);max-height:86vh;overflow:auto;display:none;flex-direction:column;gap:8px;padding:16px;border-radius:18px;background:var(--g2);border:1px solid var(--ln);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);z-index:13}
+#shop.on{display:flex}#shop h3{margin:0;font-size:17px;display:flex;justify-content:space-between;align-items:center}#shop .bal{color:#ffd35a;font-weight:900}
+#shop .it{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 11px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid var(--ln)}
+#shop .it small{display:block;color:var(--mut);font-weight:600;font-size:11.5px}#shop button{font:800 13px system-ui;border:1px solid var(--ln);border-radius:11px;padding:8px 12px;background:#2c3550;color:#fff;white-space:nowrap}
+#shop button.buy{background:linear-gradient(180deg,#ffcf4a,#f0a020);color:#2a1a00;border:0}#shop button.own{background:#1f5a4a;color:#bff}#shop .hint{font-size:11px;color:var(--mut)}
+#bSwing{position:fixed;right:106px;bottom:92px;width:76px;height:76px;display:none}`;
+  document.head.appendChild(st);
+  const b = document.createElement('div'); b.id = 'bShop'; b.className = 'pill glass'; b.textContent = '🛒 Донат'; document.body.appendChild(b);
+  const c = document.createElement('div'); c.id = 'coinT'; document.body.appendChild(c);
+  const s = document.createElement('div'); s.id = 'shop'; document.body.appendChild(s);
+  b.addEventListener('pointerdown', e => { e.stopPropagation(); s.classList.contains('on') ? s.classList.remove('on') : openShop(); });
+  saveShop();
+}
+function openShop() {
+  const s = $('shop'); s.innerHTML = `<h3>Донат-магазин <span class="bal">🪙 ${SHOP.coins}</span> <button id="shopX">✕</button></h3>`;
+  for (const it of SHOP_ITEMS) {
+    const own = (it.id === 'bigSkate' && SHOP.bigSkate) || (it.id === 'jump' && SHOP.jump);
+    const row = document.createElement('div'); row.className = 'it'; row.innerHTML = `<div><b>${it.name}</b><small>${it.note}</small></div>`;
+    const bt = document.createElement('button'); bt.className = own ? 'own' : 'buy'; bt.textContent = own ? (it.id === 'bigSkate' ? 'Взять' : 'Куплено') : it.give ? 'Купить' : `${it.price} 🪙`;
+    bt.onclick = () => buyShop(it); row.appendChild(bt); s.appendChild(row);
+  }
+  const h = document.createElement('div'); h.className = 'hint'; h.textContent = 'Игра только для тебя, поэтому покупки монет бесплатные: настоящие деньги не списываются. Монеты также падают с монстров.'; s.appendChild(h);
+  s.classList.add('on'); $('shopX').onclick = () => s.classList.remove('on');
+  s.onpointerdown = e => e.stopPropagation();
+}
+function buyShop(it) {
+  if (it.give) { addCoins(it.give); toast(`+${it.give} 🪙`); return openShop(); }
+  if (it.id === 'bigSkate' && SHOP.bigSkate) { $('shop').classList.remove('on'); return spawnSkate(true); }
+  if (it.id === 'jump' && SHOP.jump) return toast('Супер-прыжок уже куплен');
+  if (SHOP.coins < it.price) return toast('Не хватает монет: купи пакет 🪙');
+  SHOP.coins -= it.price; if (it.id === 'bigSkate') SHOP.bigSkate = true; if (it.id === 'jump') SHOP.jump = true; saveShop();
+  toast(`Куплено: ${it.name}`); if (it.id === 'bigSkate') { $('shop').classList.remove('on'); spawnSkate(true); } else openShop();
+}
+
+// --- лук и меч: модели, хват, удары, стрелы ---
+Object.assign(WKG, { bow: 1.2, arrows: 0.5, sword: 2.4 });
+Object.assign(NAMES, { bow: '🏹 Лук', arrows: '➶ Колчан (12 стрел)', sword: '🗡 Меч' });
+GUN.bow = { cap: 12, mag: 'arrows', rate: 0.75, auto: false, dmg: 62, bow: true };
+GUN.sword = { melee: true, rate: 0.5, dmg: 58 };
+async function loadWeapons2() {
+  try { // лук: плоскость XY, тетива со стороны -x; ставим тетивой к герою, рукоять в начале координат
+    const o = (await loadGLB('w_bow.txt')).scene; unskin(o); o.updateMatrixWorld(true); const b = tightBox(o), k = 1.5 / (b.max.y - b.min.y);
+    o.scale.multiplyScalar(k); o.position.set(-b.max.x * k + 0.03, -(b.min.y + b.max.y) / 2 * k, -(b.min.z + b.max.z) / 2 * k);
+    o.traverse(m => { if (m.isMesh) { m.frustumCulled = false; lambertize(m); for (const mm of [].concat(m.material)) { mm.side = THREE.DoubleSide; mm.color.multiplyScalar(1.6); } } });
+    const g = new THREE.Group(), r = new THREE.Group(); r.rotation.y = -Math.PI / 2; r.add(o); g.add(r); itemProto.bow = g;
+  } catch (e) { console.warn('лук', e); }
+  try { // меч: клинок вдоль +y, рукоять внизу; в руке клинок вдоль +z
+    const o = (await loadGLB('w_sword.txt')).scene; unskin(o); o.updateMatrixWorld(true); const b = tightBox(o), L = b.max.y - b.min.y, k = 1.3 / L;
+    o.scale.multiplyScalar(k); o.position.set(-(b.min.x + b.max.x) / 2 * k, -(b.min.y + L * 0.06) * k, -(b.min.z + b.max.z) / 2 * k);
+    o.traverse(m => { if (m.isMesh) { m.frustumCulled = false; lambertize(m); for (const mm of [].concat(m.material)) { mm.color.setRGB(1, 1, 1); mm.emissive && mm.emissive.setRGB(0.12, 0.12, 0.14); } } });
+    const g = new THREE.Group(), r = new THREE.Group(); r.rotation.x = Math.PI / 2; r.add(o); g.add(r); itemProto.sword = g;
+  } catch (e) { console.warn('меч', e); }
+  { // колчан со стрелами
+    const g = new THREE.Group(), q = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.5, 8), new THREE.MeshLambertMaterial({ color: 0x6b3f1f })); q.position.y = 0.25; g.add(q);
+    const sh = new THREE.MeshLambertMaterial({ color: 0xd9c39a }), fe = new THREE.MeshLambertMaterial({ color: 0xd8302a });
+    for (let i = 0; i < 5; i++) { const a = i * 1.25, s = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.35, 4), sh); s.position.set(Math.cos(a) * 0.03, 0.6, Math.sin(a) * 0.03); g.add(s); const f = new THREE.Mesh(new THREE.BoxGeometry(0.002, 0.08, 0.03), fe); f.position.set(s.position.x, 0.74, s.position.z); g.add(f); }
+    g.rotation.z = 0; itemProto.arrows = g;
+  }
+}
+const arrowMesh = (() => { const g = new THREE.Group(); const s = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.85, 5), new THREE.MeshLambertMaterial({ color: 0xd9c39a })); s.rotation.x = Math.PI / 2; g.add(s);
+  const h = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.09, 6), new THREE.MeshLambertMaterial({ color: 0x555a60 })); h.rotation.x = Math.PI / 2; h.position.z = 0.46; g.add(h);
+  const f = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.07, 0.12), new THREE.MeshLambertMaterial({ color: 0xd8302a })); f.position.z = -0.38; g.add(f); const f2 = f.clone(); f2.rotation.z = Math.PI / 2; g.add(f2); return g; })();
+const ARROWS = [];
+function fireArrow(g) {
+  const o = camera.position.clone(); aimDir(_wv2); if (!P.aiming && !aimTarget) { _wv2.x += (Math.random() - 0.5) * 0.04; _wv2.y += (Math.random() - 0.5) * 0.04; _wv2.normalize(); }
+  // прицел дальше героя: ищем точку, куда смотрит перекрестие, и стреляем туда от лука
+  let tgt; if (aimTarget) { tgt = new THREE.Vector3(aimTarget.x, aimTarget.g.position.y + aimTarget.T.h * 0.6, aimTarget.z); const dd = tgt.distanceTo(hero.position); tgt.y += 3 * (dd / 70) * (dd / 70); } // поправка на падение стрелы
+  else tgt = o.clone().addScaledVector(_wv2, 60);
+  heldGun.updateMatrixWorld(true); const start = heldGun.position.clone().addScaledVector(_gF, 0.2);
+  const v = tgt.sub(start).normalize().multiplyScalar(70);
+  const m = arrowMesh.clone(); m.position.copy(start); itemRoot.add(m);
+  ARROWS.push({ m, v, t: 0, stuck: false, dmg: Math.round((g.dmg + Math.random() * 12) * dmgMul()), inside: !!P.indoors });
+}
+function updateArrows(dt) {
+  for (let i = ARROWS.length - 1; i >= 0; i--) { const a = ARROWS[i]; a.t += dt;
+    if (a.stuck) { if (a.t > 12) { itemRoot.remove(a.m); ARROWS.splice(i, 1); } continue; }
+    a.v.y -= 6 * dt; const step = a.v.length() * dt, dir = _wv.copy(a.v).normalize(); const mr = mobRay(a.m.position.clone().addScaledVector(dir, -1.2), dir.clone(), step + 1.6); if (mr.hit) mr.best -= 1.2;
+    if (mr.hit && !a.inside) { mobHit(mr.hit, a.dmg); a.m.position.addScaledVector(dir, mr.best); a.stuck = true; a.t = 10; continue; }
+    a.m.position.addScaledVector(a.v, dt); a.m.lookAt(_wv2.copy(a.m.position).add(a.v));
+    const gy = a.inside ? IN_Y : groundY(a.m.position.x, a.m.position.z); if (a.m.position.y < gy + 0.05 || a.t > 5) { a.stuck = true; a.t = 0; }
+  }
+}
+// удар мечом: дуга перед героем, комбо из трёх ударов, отбрасывание
+function swordStrike() {
+  if (P.indoors) return; const p = hero.position, fx = Math.sin(heroYaw), fz = Math.cos(heroYaw); let n = 0;
+  const big = (P.combo % 3) === 2; // третий удар в серии сильнее
+  for (const m of mobs) { if (m.dead) continue; const dx = m.x - p.x, dz = m.z - p.z, d = Math.hypot(dx, dz); if (d > 2.9 + m.T.r || Math.abs(m.g.position.y - p.y) > 2.5) continue;
+    if ((dx * fx + dz * fz) / (d || 1) < 0.25 && d > m.T.r + 0.6) continue;
+    if (m.T.model === 'skel' && m.lvl >= 4 && m.atkT <= 0 && Math.random() < 0.25) { toast('Рыцарь отбил удар мечом'); m.flash = 0.05; continue; } // рыцари иногда парируют
+    mobHit(m, Math.round((GUN.sword.dmg * (big ? 1.6 : 1) + Math.random() * 10) * dmgMul())); n++;
+    if (!m.T.boss && !m.dead) { m.vx = (dx / (d || 1)) * (big ? 9 : 5); m.vz = (dz / (d || 1)) * (big ? 9 : 5); } }
+  if (n) P.shake = big ? 0.25 : 0.12;
+}
+const _sw1 = new THREE.Vector3(), _sw2 = new THREE.Vector3(), _sw3 = new THREE.Vector3(), _sw4 = new THREE.Vector3();
+const smooth = x => x * x * (3 - 2 * x);
+function bladeBasis(F, side) { _gF.copy(F).normalize(); _gU.set(0, 1, 0); if (Math.abs(_gF.y) > 0.97) _gU.set(-Math.sin(heroYaw), 0, -Math.cos(heroYaw)); _gR.crossVectors(_gF, _gU).normalize(); _gU.crossVectors(_gR, _gF).normalize(); _gM.makeBasis(_gR.clone().negate(), _gU, _gF); heldGun.quaternion.setFromRotationMatrix(_gM); }
+function swordPose() {
+  const B = bones; heroModel.updateMatrixWorld(true); B.RightArm.getWorldPosition(_gA); B.LeftArm.getWorldPosition(_gB);
+  const f = _sw1.set(Math.sin(heroYaw), 0, Math.cos(heroYaw)), r = _sw2.set(-Math.cos(heroYaw), 0, Math.sin(heroYaw)), up = _sw3.set(0, 1, 0); // r — вправо от героя
+  const mid = _gA.clone().add(_gB).multiplyScalar(0.5), sd = P.combo % 2 ? -1 : 1;
+  let hand, blade;
+  const T = 0.42, k = P.swingT > 0 ? 1 - P.swingT / T : -1;
+  if (k < 0) { hand = _gA.clone().addScaledVector(f, 0.42).addScaledVector(up, -0.42).addScaledVector(r, -0.05); blade = f.clone().multiplyScalar(0.55).addScaledVector(up, 0.75).addScaledVector(r, -0.15); }
+  else {
+    const h0 = mid.clone().addScaledVector(up, 0.38).addScaledVector(r, 0.4 * sd).addScaledVector(f, 0.05), b0 = up.clone().multiplyScalar(0.7).addScaledVector(f, -0.35).addScaledVector(r, 0.45 * sd);
+    const h1 = mid.clone().addScaledVector(f, 0.6).addScaledVector(up, -0.3).addScaledVector(r, -0.3 * sd), b1 = f.clone().multiplyScalar(0.85).addScaledVector(up, -0.25).addScaledVector(r, -0.55 * sd);
+    const hr = _gA.clone().addScaledVector(f, 0.42).addScaledVector(up, -0.42), br = f.clone().multiplyScalar(0.55).addScaledVector(up, 0.75);
+    if (k < 0.3) { const t = smooth(k / 0.3); hand = hr.lerp(h0, t); blade = br.lerp(b0, t); }
+    else if (k < 0.6) { const t = smooth((k - 0.3) / 0.3); hand = h0.lerp(h1, t); blade = b0.lerp(b1, t); }
+    else { const t = smooth((k - 0.6) / 0.4); hand = h1.lerp(hr, t); blade = b1.lerp(br, t); }
+  }
+  bladeBasis(blade); heldGun.position.copy(hand); heldGun.updateMatrixWorld(true);
+  armIK('Right', hand.clone().addScaledVector(_gF, -0.06).addScaledVector(_gU, 0.05), up.clone().multiplyScalar(-1).addScaledVector(r, 0.9));
+  if (k >= 0) rotBone(B.Spine, new THREE.Vector3(0, 1, 0), (k < 0.3 ? smooth(k / 0.3) * 0.5 : k < 0.6 ? 0.5 - smooth((k - 0.3) / 0.3) * 1.0 : -0.5 + smooth((k - 0.6) / 0.4) * 0.5) * sd);
+  else rotBone(B.LeftArm, AX, 0.1);
+}
+function bowPose() {
+  const B = bones; heroModel.updateMatrixWorld(true); B.RightArm.getWorldPosition(_gA); B.LeftArm.getWorldPosition(_gB);
+  const raised = P.aiming || P.fireT > 0 || aimTarget;
+  if (raised) { aimDir(_sw4); if (P.aimDir) _sw4.copy(P.aimDir); } else _sw4.set(Math.sin(heroYaw), -0.5, Math.cos(heroYaw)).normalize();
+  _gF.copy(_sw4); _gU.set(0, 1, 0); _gR.crossVectors(_gF, _gU).normalize(); _gU.crossVectors(_gR, _gF).normalize();
+  const cant = raised ? 0.18 : 0.05; const u2 = _gU.clone().multiplyScalar(Math.cos(cant)).addScaledVector(_gR, -Math.sin(cant)), r2 = new THREE.Vector3().crossVectors(_gF, u2).normalize();
+  _gM.makeBasis(r2.clone().negate(), u2, _gF); heldGun.quaternion.setFromRotationMatrix(_gM);
+  const sw = _gA.distanceTo(_gB), mid = _gA.clone().add(_gB).multiplyScalar(0.5);
+  const grip = raised ? mid.clone().addScaledVector(_gF, sw * 1.9).addScaledVector(_gR, -sw * 0.15).addScaledVector(_gU, 0.05) : _gB.clone().addScaledVector(_gF, 0.3).addScaledVector(_gU, -0.45);
+  heldGun.position.copy(grip); heldGun.updateMatrixWorld(true);
+  armIK('Left', grip.clone().addScaledVector(_gF, -0.04), _gU.clone().multiplyScalar(-1).addScaledVector(_gR, -0.8));
+  const draw = raised && fireCd < 0.35 && !(P.reloadT > 0); // тетива натянута, когда стрела готова
+  const rh = raised ? (draw ? mid.clone().addScaledVector(_gF, 0.1).addScaledVector(_gU, 0.12).addScaledVector(_gR, sw * 0.05) : grip.clone().addScaledVector(_gF, -0.2).addScaledVector(_gR, 0.05)) : _gA.clone().addScaledVector(_gF, 0.15).addScaledVector(_gU, -0.5);
+  armIK('Right', rh, _gU.clone().multiplyScalar(-0.3).addScaledVector(_gR, 1));
+  if (draw) { if (!heldGun.userData.ar) { const a = arrowMesh.clone(); heldGun.add(a); heldGun.userData.ar = a; } const a = heldGun.userData.ar; a.visible = true; a.position.set(0, 0, 0.12); a.rotation.set(0, 0, 0); }
+  else if (heldGun.userData.ar) heldGun.userData.ar.visible = false;
+}
+
+// --- скейт: одной ногой стоит, другой отталкивается; хорошо прыгает ---
+const SK = { proto: null, board: null, riding: false, big: false, v: 0, kick: 0, ground: null };
+async function loadSkate() { try { const o = (await loadGLB('w_skate.txt')).scene; unskin(o); o.updateMatrixWorld(true); const b = tightBox(o);
+  const g = new THREE.Group(), r = new THREE.Group(); r.add(o); g.add(r);
+  r.matrixAutoUpdate = true; const M = new THREE.Matrix4().makeBasis(new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(-1, 0, 0)); r.quaternion.setFromRotationMatrix(M);
+  o.position.set(-(b.min.x + b.max.x) / 2, -(b.min.y + b.max.y) / 2, -(b.min.z + b.max.z) / 2); const L = b.max.y - b.min.y, H = b.max.x - b.min.x; g.userData.L = L; g.userData.H = H;
+  o.traverse(m => { if (m.isMesh) { m.frustumCulled = false; lambertize(m); } }); SK.proto = g; } catch (e) { console.warn('скейт', e); } }
+function skateObj(big) { const g = SK.proto.clone(true), L = SK.proto.userData.L, k = (big ? 1.7 : 1.05) / L; g.scale.setScalar(k); const w = new THREE.Group(); g.position.y = SK.proto.userData.H * k / 2; w.add(g); w.userData.h = SK.proto.userData.H * k; return w; }
+function spawnSkate(big) {
+  if (!SK.proto) { loadSkate(); return toast('Скейт ещё грузится, попробуй через пару секунд'); }
+  if (big && !SHOP.bigSkate) return toast('Большой скейт продаётся в «🛒 Донат»');
+  if (SK.riding) skateOff(); if (SK.ground) scene.remove(SK.ground.o);
+  const p = hero.position, [fx, fz] = heroFwd(), x = p.x + fx * 1.6, z = p.z + fz * 1.6, o = skateObj(big);
+  o.position.set(x, P.indoors ? IN_Y : groundY(x, z), z); o.rotation.y = heroYaw + Math.PI / 2; scene.add(o); SK.ground = { o, big };
+  toast(big ? '🛹 Большой скейт рядом. Подойди и встань на него' : '🛹 Скейт рядом. Подойди и встань на него');
+}
+function skateOn() { const gnd = SK.ground; if (!gnd) return; if (carry) return toast('Сначала поставь то, что в руках'); scene.remove(gnd.o); SK.ground = null; SK.big = gnd.big; SK.board = skateObj(SK.big); hero.add(SK.board); SK.riding = true; SK.v = 0; P.gliding = false;
+  heroYaw = gnd.o.rotation.y - Math.PI / 2; toast('Толкайся джойстиком вперёд, прыжок — «Прыжок». Сойти — кнопка действия'); }
+function skateOff() { if (!SK.riding) return; hero.remove(SK.board); SK.riding = false; const p = hero.position, o = skateObj(SK.big); o.position.set(p.x + Math.cos(heroYaw) * 0.7, P.indoors ? IN_Y : groundY(p.x, p.z), p.z - Math.sin(heroYaw) * 0.7); o.rotation.y = heroYaw + Math.PI / 2; scene.add(o); SK.ground = { o, big: SK.big }; SK.v = 0; }
+function skateActs(out) {
+  const p = hero.position;
+  if (SK.riding) { if (P.grounded) out.push({ label: 'Сойти со скейта', fn: skateOff, pr: 1, d: 0 }); return; }
+  const g = SK.ground; if (g && !carry && Math.hypot(g.o.position.x - p.x, g.o.position.z - p.z) < 2 && Math.abs(g.o.position.y - p.y) < 1.5) out.push({ label: g.big ? 'Встать на большой скейт' : 'Встать на скейт', fn: skateOn, pr: 0, d: 0 });
+}
+function skateDrive(wx, wz, wl, dt) { // возвращает скорость вдоль доски
+  const p = hero.position, max = SK.big ? 14 : 11;
+  let push = 0;
+  if (wl > 0.25) { const ty = Math.atan2(wx, wz); let d = ty - heroYaw; d = Math.atan2(Math.sin(d), Math.cos(d));
+    const fwd = Math.cos(d); if (fwd > -0.3) { heroYaw += Math.max(-1, Math.min(1, d)) * Math.min(1, (1.6 + 1.2 / (1 + Math.abs(SK.v) * 0.3)) * dt) * 2; if (fwd > 0.5 && P.grounded) push = wl; }
+    else if (P.grounded) SK.v = Math.max(0, SK.v - 9 * dt); } // тянешь назад — тормозит пяткой
+  SK.kicking = push > 0 && SK.v < max;
+  if (SK.kicking) { SK.kick += dt * 2.2; const ph = SK.kick % 1; if (ph > 0.35 && ph < 0.75) SK.v += 9 * push * dt; } // толчок — на опорной части шага
+  else if (SK.kick % 1 > 0.02) SK.kick = Math.min(Math.ceil(SK.kick), SK.kick + dt * 2.2);
+  if (P.grounded) { SK.v -= SK.v * 0.18 * dt + Math.sign(SK.v) * 0.25 * dt; // качение
+    if (!P.indoors) { const fx = Math.sin(heroYaw), fz = Math.cos(heroYaw), s = (groundY(p.x + fx, p.z + fz) - groundY(p.x - fx, p.z - fz)) / 2; SK.v -= s * 9.8 * 0.7 * dt; } } // под горку разгоняется
+  SK.v = Math.max(-3, Math.min(max * 1.6, SK.v));
+  P.vel.x = Math.sin(heroYaw) * SK.v; P.vel.z = Math.cos(heroYaw) * SK.v;
+}
+function skatePose() {
+  const B = bones; if (!B.LeftUpLeg) return; const h = SK.board ? SK.board.userData.h : 0.12; heroModel.position.y = h;
+  const ph = SK.kick % 1, kicking = SK.kicking || (ph > 0.02 && ph < 0.98);
+  rotBone(B.Spine, AX, 0.12); rotBone(B.Hips, new THREE.Vector3(0, 1, 0), 0.5); // стоит чуть боком
+  rotBone(B.LeftUpLeg, AX, -0.25); rotBone(B.LeftLeg, AX, kicking ? 0.55 : 0.35); // опорная нога на доске, колено согнуто
+  if (kicking) { // толчковая: ставится на землю впереди, отталкивается назад, потом поднимается и возвращается
+    let th, kn, dn; if (ph < 0.3) { const t = ph / 0.3; th = 0.5 - 0.85 * t; kn = 0.7 - 0.6 * t; dn = 0.1 * t; }
+    else if (ph < 0.75) { const t = (ph - 0.3) / 0.45; th = -0.35 + 0.9 * t; kn = 0.1; dn = 0.1; }
+    else { const t = (ph - 0.75) / 0.25; th = 0.55 - 0.05 * t; kn = 0.1 + 0.6 * t; dn = 0.1 * (1 - t); }
+    rotBone(B.RightUpLeg, AX, th); rotBone(B.RightLeg, AX, kn); rotBone(B.LeftLeg, AX, 0.35 * dn / 0.1); heroModel.position.y = h - dn; }
+  else { rotBone(B.RightUpLeg, AX, 0.25); rotBone(B.RightLeg, AX, 0.35); }
+  if (!weaponReady()) { rotBone(B.LeftArm, AZ, -0.9); rotBone(B.RightArm, AZ, 0.8); rotBone(B.LeftArm, AX, -0.2); }
+}
+
+// --- «мозг» монстров: маленькая нейросеть, которая учится прямо в бою ---
+// входы: дистанция, ХП героя и своё, целится ли герой в меня, чем он вооружён, сколько своих рядом, готов ли удар, скорость героя, сзади ли я
+// выходы: 0 напасть в лоб, 1 кружить, 2 зигзаг (уклоняться от пуль), 3 обойти сзади, 4 отойти и выждать
+const NI = 10, NH = 14, NO = 5, TAC = ['напор', 'кружит', 'зигзаг', 'обход', 'выжидает'];
+function mkNet() { const r = () => (Math.random() * 2 - 1); return { W1: Array.from({ length: NH * NI }, () => r() * 0.6), b1: new Array(NH).fill(0), W2: Array.from({ length: NO * NH }, () => r() * 0.4), b2: new Array(NO).fill(0), n: 0, rw: 0 }; }
+function netFwd(N, x) {
+  const h = new Array(NH); for (let i = 0; i < NH; i++) { let s = N.b1[i]; for (let j = 0; j < NI; j++) s += N.W1[i * NI + j] * x[j]; h[i] = Math.tanh(s); }
+  const o = new Array(NO); let mx = -1e9; for (let k = 0; k < NO; k++) { let s = N.b2[k]; for (let i = 0; i < NH; i++) s += N.W2[k * NH + i] * h[i]; o[k] = s; mx = Math.max(mx, s); }
+  let sum = 0; for (let k = 0; k < NO; k++) { o[k] = Math.exp(o[k] - mx); sum += o[k]; } for (let k = 0; k < NO; k++) o[k] /= sum; return { h, p: o };
+}
+function netLearn(N, x, h, p, a, adv, lr) { // градиент log π(a) · adv, плюс немного энтропии, чтобы не застревал в одной тактике
+  const g = new Array(NO); for (let k = 0; k < NO; k++) g[k] = ((k === a ? 1 : 0) - p[k]) * adv + 0.02 * (1 / NO - p[k]);
+  const gh = new Array(NH).fill(0);
+  for (let k = 0; k < NO; k++) { N.b2[k] += lr * g[k]; for (let i = 0; i < NH; i++) { gh[i] += g[k] * N.W2[k * NH + i]; N.W2[k * NH + i] = Math.max(-6, Math.min(6, N.W2[k * NH + i] + lr * g[k] * h[i])); } }
+  for (let i = 0; i < NH; i++) { const d = gh[i] * (1 - h[i] * h[i]); N.b1[i] += lr * d; for (let j = 0; j < NI; j++) N.W1[i * NI + j] = Math.max(-6, Math.min(6, N.W1[i * NI + j] + lr * d * x[j])); }
+}
+function teacher(x) { // стартовая «школа»: разумные привычки до первого боя
+  const [d, hhp, own, aimed, ranged, allies, ready, hspd, behind] = x;
+  if (own < 0.3 && ready < 0.5) return 4;
+  if (aimed > 0.5 && ranged > 0.7 && d > 0.25) return 2;
+  if (ranged < 0.6 && ranged > 0.3 && d < 0.35 && ready < 0.5) return 4; // у героя меч: не лезет под удар, пока не готов
+  if (allies > 0.4 && behind < 0.5 && d < 0.7) return 3;
+  if (ready > 0.5) return 0;
+  return d < 0.4 ? 1 : (ranged > 0.7 ? 2 : 0);
+}
+const BRAIN = {}; let brainSaveT = 0;
+function initBrains() {
+  let saved = {}; try { saved = JSON.parse(localStorage.getItem('island_brain') || '{}'); } catch (e) {}
+  for (const k of Object.keys(MOBT)) {
+    if (saved[k] && saved[k].W1 && saved[k].W1.length === NH * NI) { BRAIN[k] = saved[k]; continue; }
+    const N = mkNet(); BRAIN[k] = N; // учим на примерах учителя
+    for (let it = 0; it < 3000; it++) { const x = [Math.random() * 1.2, Math.random(), Math.random(), Math.random() < 0.4 ? 1 : 0, [0, 0.5, 1][it % 3], Math.random(), Math.random() < 0.5 ? 1 : 0, Math.random(), Math.random() < 0.3 ? 1 : 0, 1];
+      const f = netFwd(N, x); netLearn(N, x, f.h, f.p, teacher(x), 1, 0.05); }
+  }
+}
+function saveBrains() { try { localStorage.setItem('island_brain', JSON.stringify(BRAIN)); } catch (e) {} }
+const _bt = new THREE.Vector3(), _bt2 = new THREE.Vector3();
+function mobThink(m, d) {
+  const N = BRAIN[m.camp.type] || BRAIN[m.T.model]; if (!N) return;
+  let aimed = 0; if (weaponReady()) { camera.getWorldDirection(_bt); _bt2.set(m.x, m.g.position.y + m.T.h * 0.5, m.z).sub(camera.position).normalize(); if (_bt.dot(_bt2) > 0.985 || aimTarget === m) aimed = 1; }
+  const w = P.weapon && GUN[P.weapon.k], ranged = !weaponReady() ? 0 : w.melee ? 0.5 : 1;
+  let allies = 0; for (const o of mobs) if (o !== m && !o.dead && o.state === 'chase' && Math.abs(o.x - m.x) < 15 && Math.abs(o.z - m.z) < 15) allies++;
+  const hx = Math.sin(heroYaw), hz = Math.cos(heroYaw), behind = ((m.x - hero.position.x) * hx + (m.z - hero.position.z) * hz) / (d || 1) < -0.3 ? 1 : 0;
+  const x = [Math.min(1.5, d / 20), P.hp / P.hpMax, m.hp / m.hpMax, aimed, ranged, Math.min(1, allies / 4), m.cd <= 0 ? 1 : 0, Math.min(1, Math.hypot(P.vel.x, P.vel.z) / 9), behind, 1];
+  const f = netFwd(N, x); let r = Math.random(), a = 0; for (; a < NO - 1; a++) { r -= f.p[a]; if (r <= 0) break; }
+  m.tac = a; (m.mem || (m.mem = [])).push({ x, h: f.h, p: f.p, a, t: mobT }); if (m.mem.length > 8) m.mem.shift();
+}
+function mobReward(m, R) { // хорошо — попал по герою; плохо — получил урон или погиб
+  const N = BRAIN[m.camp.type] || BRAIN[m.T.model]; if (!N || !m.mem) return; N.n++; N.rw = N.rw * 0.98 + R * 0.02;
+  for (const e of m.mem) { const age = mobT - e.t; if (age > 4) continue; const f = netFwd(N, e.x); netLearn(N, e.x, f.h, f.p, e.a, R * Math.pow(0.7, age), 0.03); }
+}
+// движение по тактике (вызывается из погони); возвращает [куда, скорость] или null
+function tacMove(m, d, ang, dt) {
+  const T = m.T, p = hero.position, tac = m.tac || 0;
+  if (m.cd > 0 && d < T.range * 2.6 && tac !== 4 && tac !== 3) { if (Math.random() < dt * 0.4) m.side = -m.side; const a2 = ang + m.side * 0.9, r = T.range * (tac === 1 ? 1.9 : 1.5); return [[p.x + Math.sin(a2) * r, p.z + Math.cos(a2) * r], T.spd * (tac === 1 ? 0.75 : 0.6)]; }
+  if (tac === 1) { const a2 = ang + m.side * 0.7, r = Math.max(T.range * 1.2, d * 0.7); return [[p.x + Math.sin(a2) * r, p.z + Math.cos(a2) * r], T.spd * 0.9]; }
+  if (tac === 2) { m.zzT = (m.zzT || 0) - dt; if (m.zzT <= 0) { m.zz = -(m.zz || 1); m.zzT = 0.45 + Math.random() * 0.4; } const a2 = ang + m.zz * (d > 6 ? 0.75 : 0.3), r = Math.max(T.range * 0.8, d - 4); return [[p.x + Math.sin(a2) * r, p.z + Math.cos(a2) * r], T.spd * 1.15]; }
+  if (tac === 3) { const ab = heroYaw + Math.PI; let df = ab - ang; df = Math.atan2(Math.sin(df), Math.cos(df)); const a2 = ang + Math.max(-0.9, Math.min(0.9, df)), r = Math.abs(df) > 0.5 ? Math.max(T.range * 1.3, Math.min(d, 7)) : T.range * 0.7; return [[p.x + Math.sin(a2) * r, p.z + Math.cos(a2) * r], T.spd * 1.1]; }
+  if (tac === 4) { const r = 13; return d < r - 1 ? [[p.x + Math.sin(ang) * r, p.z + Math.cos(ang) * r], T.spd * 0.85] : null; }
+  // напор: сбоку издалека, в лоб вблизи
+  const fl = d > 8 ? m.flank : m.flank * d / 8, a2 = ang + fl, r = Math.max(T.range * 0.8, d * 0.45);
+  return d > T.range * 0.85 ? [d > T.range * 1.6 ? [p.x + Math.sin(a2) * r, p.z + Math.cos(a2) * r] : [p.x, p.z], T.spd * (d > 25 ? 1.2 : 1.05)] : null;
+}
+
+// команды
+CMD_LIST.push(['bow', 'лук'], ['arrows', 'колчан стрел'], ['sword', 'меч'], ['skate', 'скейт'], ['bigskate', 'большой скейт (донат)'], ['shop', 'донат-магазин'], ['ai', 'что выучили монстры']);
+Object.assign(CMDS, {
+  bow: () => spawnItem('bow'), лук: () => spawnItem('bow'), arrows: () => spawnItem('arrows'), стрелы: () => spawnItem('arrows'), sword: () => spawnItem('sword'), меч: () => spawnItem('sword'),
+  skate: () => spawnSkate(false), скейт: () => spawnSkate(false), bigskate: () => spawnSkate(true), shop: () => openShop(), донат: () => openShop(), магазин: () => openShop(),
+  ai: () => { const s = Object.keys(BRAIN).map(k => `${MOBT[k].name}: ${BRAIN[k].n} уроков`).join(' · '); toast('🧠 ' + s); },
+});
+buildShop(); initBrains();
+(async () => { await null; await whenWorld(); await loadWeapons2(); await loadSkate(); })();
+function updateExtra(dt) {
+  if (P.swingT > 0) { P.swingT -= dt; if (!P.swHit && P.swingT < 0.42 * 0.55) { P.swHit = true; swordStrike(); } }
+  updateArrows(dt);
+  if (SK.riding && (carry || P.swimming)) skateOff();
+  const sf = $('bFire'); if (sf) { const melee = P.weapon && GUN[P.weapon.k] && GUN[P.weapon.k].melee; if (sf.dataset.m !== String(!!melee)) { sf.dataset.m = String(!!melee); const t = sf.querySelector('span') || sf; if (t.childNodes.length) for (const n of t.childNodes) if (n.nodeType === 3 && n.textContent.trim()) n.textContent = melee ? 'УДАР' : 'ОГОНЬ'; } }
+  brainSaveT += dt; if (brainSaveT > 30) { brainSaveT = 0; saveBrains(); }
+}
+
 applyCam(); initSettings(); if (isStandalone()) { const f = $('sFull'); if (f) f.style.display = 'none'; }
 runSteps();
 window.__game = { P, hero, steps };
