@@ -762,7 +762,7 @@ var b64buf = t => { const b = atob(t.trim()), u = new Uint8Array(b.length); for 
     m.scale.multiplyScalar(k); m.position.y = -bb.min.y * k;
     const holder = new THREE.Group(); holder.add(m); body.add(holder);
     if (gltf.animations.length) { mixer = new THREE.AnimationMixer(m); mixer.clipAction(gltf.animations[0]).play(); }
-    for (const c of [...body.children]) if (c !== glider && c !== flame && c !== flame2 && c !== holder) c.visible = false;
+    for (const c of [...body.children]) if (c !== glider && c !== flame && c !== flame2 && c !== holder && c !== backMount && c !== packMesh) c.visible = false;
     heroModel = holder;
     // джетпак на спину
     try {
@@ -880,7 +880,17 @@ function gunPose() {
   armIK('Right', gp, _gU.clone().multiplyScalar(-1).addScaledVector(_gR, 0.9).addScaledVector(_gF, -0.3));
   armIK('Left', fp, _gU.clone().multiplyScalar(-1).addScaledVector(_gR, -0.9).addScaledVector(_gF, -0.2));
 }
-function animateHero(dt, speed, grounded) {
+// крепление на спину: джетпак и рюкзак повторяют поворот груди, как часть модели
+const backMount = new THREE.Group(); backMount.matrixAutoUpdate = false; body.add(backMount); let backRest = null;
+const _bm = new THREE.Matrix4(), _bm2 = new THREE.Matrix4();
+function mountOnBack(o) { if (o && o.parent !== backMount) { if (o.parent) o.parent.remove(o); backMount.add(o); } }
+function updateBackMount() {
+  const sp = bones.Spine2 || bones.Spine1 || bones.Spine; if (!sp || !backRest) return;
+  body.updateMatrixWorld(true); _bm.copy(body.matrixWorld).invert().multiply(sp.matrixWorld); // грудь в осях тела
+  backMount.matrix.copy(_bm).multiply(backRest); backMount.matrixWorldNeedsUpdate = true;
+}
+function animateHero(dt, speed, grounded) { animateHero0(dt, speed, grounded); if (heroModel) { heroModel.updateMatrixWorld(true); updateBackMount(); } }
+function animateHero0(dt, speed, grounded) {
   if (!heroModel) return;
   for (const k in bones) bones[k].quaternion.copy(bones[k].userData.rest);
   heroModel.position.y = 0; pickT = Math.max(0, pickT - dt);
@@ -888,6 +898,7 @@ function animateHero(dt, speed, grounded) {
   if (mixer) mixer.update(dt);
   heroModel.updateMatrixWorld(true);
   if (!P.swimming) standStraight();
+  if (!backRest && (bones.Spine2 || bones.Spine1 || bones.Spine)) { const sp = bones.Spine2 || bones.Spine1 || bones.Spine; heroModel.updateMatrixWorld(true); body.updateMatrixWorld(true); backRest = new THREE.Matrix4().copy(body.matrixWorld).invert().multiply(sp.matrixWorld).invert(); mountOnBack(jetModel); mountOnBack(packMesh); mountOnBack(flame); mountOnBack(flame2); }
   const sw = grounded ? Math.sin(walkPhase) * Math.min(1, speed / 5) : 0;
   const run = Math.min(1, speed / 9);
   if (P.gliding && weaponReady()) { glider.position.set(0, HERO_H + 0.3, 0); gunPose(); rotBone(bones.LeftUpLeg, AX, -0.25); return; } // на парашюте с оружием: планер над головой, руки на оружии
@@ -1206,7 +1217,7 @@ function update(dt) {
   const dvx = tx - P.vel.x, dvz = tz - P.vel.z, dl = Math.hypot(dvx, dvz);
   const rb = riding();
   if (rb && !P.swimming) { const v = bikeDrive(rb, mx, btns.gas ? 1 : btns.brake ? -1 : my, run || btns.gas, dt); P.vel.x = Math.sin(heroYaw) * v; P.vel.z = Math.cos(heroYaw) * v; } // байк едет сам по себе
-  else if (SK.riding && !P.swimming) skateDrive(wx, wz, wl, dt);
+  else if (SK.riding && !P.swimming) skateDrive(wx, wz, wl, dt, run, jet);
   else if (dl <= acc) { P.vel.x = tx; P.vel.z = tz; } else { P.vel.x += dvx / dl * acc; P.vel.z += dvz / dl * acc; }
 
   P.jetting = false;
@@ -1222,7 +1233,7 @@ function update(dt) {
   }
   const vehHold = carry && (carry.kind === 'truck' || carry.kind === 'bike');
   if (jet && vehHold && !P.swimming && !P.indoors) { if (!P.jetWarn) { P.jetWarn = true; toast(carry.kind === 'bike' ? 'На байке джетпак не работает' : 'С тележкой джетпак не работает'); } } else if (!jet) P.jetWarn = false;
-  if (jet && !vehHold && P.fuel > 0 && !P.swimming && !P.indoors) { P.jetting = true; P.gliding = false; P.fuel = P.inf ? 100 : Math.max(0, P.fuel - JET_BURN * dt); P.vel.y = Math.min(Math.max(P.vel.y, 1) + 30 * dt, 10); P.grounded = false; }
+  if (jet && !vehHold && !(SK.riding && SHOP.nitro) && P.fuel > 0 && !P.swimming && !P.indoors) { P.jetting = true; P.gliding = false; P.fuel = P.inf ? 100 : Math.max(0, P.fuel - JET_BURN * dt); P.vel.y = Math.min(Math.max(P.vel.y, 1) + 30 * dt, 10); P.grounded = false; }
 
   const ox = p.x, oz = p.z;
   p.x += P.vel.x * dt; p.z += P.vel.z * dt; p.y += P.vel.y * dt;
@@ -1713,16 +1724,16 @@ function renderInv() {
 }
 $('invX').onclick = closeInv; $('bInv').onclick = () => $('inv').classList.contains('on') ? closeInv() : openInv(null);
 // рюкзак на спине героя
-const packMesh = new THREE.Group(); packMesh.visible = false; body.add(packMesh);
+const packMesh = new THREE.Group(); packMesh.visible = false; body.add(packMesh); if (typeof backRest !== 'undefined' && backRest) mountOnBack(packMesh);
 function attachPackMesh() { // рюкзак на спине прямо поверх джетпака
   if (packMesh.children.length || !itemProto.backpack || !jetModel) return;
   const m = itemProto.backpack.clone(); m.rotation.y = Math.PI; m.scale.set(0.72, 0.76, 0.4); packMesh.add(m); // компактнее и площе, чтобы не торчал
-  const q = hero.quaternion.clone(), ps = hero.position.clone(); hero.quaternion.identity(); hero.position.set(0, 0, 0); hero.updateMatrixWorld(true);
+  const q = hero.quaternion.clone(), ps = hero.position.clone(), bmSave = backMount.matrix.clone(); backMount.matrix.identity(); hero.quaternion.identity(); hero.position.set(0, 0, 0); hero.updateMatrixWorld(true);
   const jb = new THREE.Box3().setFromObject(jetModel), pb = new THREE.Box3().setFromObject(m);
   const jc = jb.getCenter(new THREE.Vector3()), pc = pb.getCenter(new THREE.Vector3());
   // по ширине и высоте по центру джетпака (чуть выше), спереди рюкзак заходит на треть в джетпак
   m.position.set(jc.x - pc.x, jc.y - pc.y + 0.06, jb.min.z - pb.max.z + (pb.max.z - pb.min.z) * 0.8);
-  hero.quaternion.copy(q); hero.position.copy(ps); hero.updateMatrixWorld(true);
+  backMount.matrix.copy(bmSave); hero.quaternion.copy(q); hero.position.copy(ps); hero.updateMatrixWorld(true);
 }
 
 function spawnItem(kind) {
@@ -2360,7 +2371,7 @@ function goFull() {
 
 // ================= лук, меч, скейт, донат-магазин и «мозг» монстров =================
 // --- донат: своя валюта 🪙 (без настоящих денег), большой скейт и супер-прыжок ---
-const SHOP = { coins: 0, bigSkate: false, jump: false };
+const SHOP = { coins: 0, bigSkate: false, jump: false, nitro: false };
 try { Object.assign(SHOP, JSON.parse(localStorage.getItem('island_shop') || '{}')); } catch (e) {}
 function saveShop() { try { localStorage.setItem('island_shop', JSON.stringify(SHOP)); } catch (e) {} const c = $('coinT'); if (c) c.textContent = `🪙 ${SHOP.coins}`; }
 function addCoins(n) { SHOP.coins += n; saveShop(); }
@@ -2371,6 +2382,7 @@ const SHOP_ITEMS = [
   { id: 'pack3', name: '🪙 2000 монет', price: 0, give: 2000, note: 'большой пакет (+33% бонус)' },
   { id: 'bigSkate', name: '🛹 Большой скейт', price: 500, note: 'длиннее, быстрее, прыгает почти вдвое выше' },
   { id: 'jump', name: '🦘 Супер-прыжок', price: 300, note: 'все прыжки на 35% выше' },
+  { id: 'nitro', name: '🔥 Нитро для скейта', price: 400, note: 'на скейте кнопка «Джет» даёт рывок до 26 м/с, баллон сам заправляется' },
 ];
 function buildShop() {
   if ($('shop')) return;
@@ -2392,7 +2404,7 @@ function buildShop() {
 function openShop() {
   const s = $('shop'); s.innerHTML = `<h3>Донат-магазин <span class="bal">🪙 ${SHOP.coins}</span> <button id="shopX">✕</button></h3>`;
   for (const it of SHOP_ITEMS) {
-    const own = (it.id === 'bigSkate' && SHOP.bigSkate) || (it.id === 'jump' && SHOP.jump);
+    const own = (it.id === 'bigSkate' && SHOP.bigSkate) || (it.id === 'jump' && SHOP.jump) || (it.id === 'nitro' && SHOP.nitro);
     const row = document.createElement('div'); row.className = 'it'; row.innerHTML = `<div><b>${it.name}</b><small>${it.note}</small></div>`;
     const bt = document.createElement('button'); bt.className = own ? 'own' : 'buy'; bt.textContent = own ? (it.id === 'bigSkate' ? 'Взять' : 'Куплено') : it.give ? 'Купить' : `${it.price} 🪙`;
     bt.onclick = () => buyShop(it); row.appendChild(bt); s.appendChild(row);
@@ -2405,8 +2417,9 @@ function buyShop(it) {
   if (it.give) { addCoins(it.give); toast(`+${it.give} 🪙`); return openShop(); }
   if (it.id === 'bigSkate' && SHOP.bigSkate) { $('shop').classList.remove('on'); return spawnSkate(true); }
   if (it.id === 'jump' && SHOP.jump) return toast('Супер-прыжок уже куплен');
+  if (it.id === 'nitro' && SHOP.nitro) return toast('Нитро уже есть: на скейте жми «Джет»');
   if (SHOP.coins < it.price) return toast('Не хватает монет: купи пакет 🪙');
-  SHOP.coins -= it.price; if (it.id === 'bigSkate') SHOP.bigSkate = true; if (it.id === 'jump') SHOP.jump = true; saveShop();
+  SHOP.coins -= it.price; if (it.id === 'bigSkate') SHOP.bigSkate = true; if (it.id === 'jump') SHOP.jump = true; if (it.id === 'nitro') SHOP.nitro = true; saveShop();
   toast(`Куплено: ${it.name}`); if (it.id === 'bigSkate') { $('shop').classList.remove('on'); spawnSkate(true); } else openShop();
 }
 
@@ -2534,32 +2547,41 @@ function skateActs(out) {
   if (SK.riding) { if (P.grounded) out.push({ label: 'Сойти со скейта', fn: skateOff, pr: 1, d: 0 }); return; }
   const g = SK.ground; if (g && !carry && Math.hypot(g.o.position.x - p.x, g.o.position.z - p.z) < 2 && Math.abs(g.o.position.y - p.y) < 1.5) out.push({ label: g.big ? 'Встать на большой скейт' : 'Встать на скейт', fn: skateOn, pr: 0, d: 0 });
 }
-function skateDrive(wx, wz, wl, dt) { // возвращает скорость вдоль доски
-  const p = hero.position, max = SK.big ? 14 : 11;
+function skateDrive(wx, wz, wl, dt, run, jet) { // скорость вдоль доски
+  SK.dt = dt; const p = hero.position, max = (SK.big ? 14 : 11) * (run ? 1.4 : 1); const y0 = heroYaw;
+  SK.nitroOn = false;
+  if (jet && SHOP.nitro && SK.nitro > 0 && P.grounded) { SK.nitroOn = true; SK.nitro = Math.max(0, SK.nitro - 30 * dt); SK.v = Math.min((SK.big ? 30 : 26), SK.v + 16 * dt); }
+  else SK.nitro = Math.min(100, (SK.nitro ?? 100) + 9 * dt);
   let push = 0;
   if (wl > 0.25) { const ty = Math.atan2(wx, wz); let d = ty - heroYaw; d = Math.atan2(Math.sin(d), Math.cos(d));
     const fwd = Math.cos(d); if (fwd > -0.3) { heroYaw += Math.max(-1, Math.min(1, d)) * Math.min(1, (1.6 + 1.2 / (1 + Math.abs(SK.v) * 0.3)) * dt) * 2; if (fwd > 0.5 && P.grounded) push = wl; }
     else if (P.grounded) SK.v = Math.max(0, SK.v - 9 * dt); } // тянешь назад — тормозит пяткой
   SK.kicking = push > 0 && SK.v < max;
-  if (SK.kicking) { SK.kick += dt * 2.2; const ph = SK.kick % 1; if (ph > 0.35 && ph < 0.75) SK.v += 9 * push * dt; } // толчок — на опорной части шага
+  if (SK.kicking) { SK.kick += dt * (run ? 2.9 : 2.2); const ph = SK.kick % 1; if (ph > 0.35 && ph < 0.75) SK.v += (run ? 13 : 9) * push * dt; } // толчок — на опорной части шага
   else if (SK.kick % 1 > 0.02) SK.kick = Math.min(Math.ceil(SK.kick), SK.kick + dt * 2.2);
   if (P.grounded) { SK.v -= SK.v * 0.18 * dt + Math.sign(SK.v) * 0.25 * dt; // качение
     if (!P.indoors) { const fx = Math.sin(heroYaw), fz = Math.cos(heroYaw), s = (groundY(p.x + fx, p.z + fz) - groundY(p.x - fx, p.z - fz)) / 2; SK.v -= s * 9.8 * 0.7 * dt; } } // под горку разгоняется
-  SK.v = Math.max(-3, Math.min(max * 1.6, SK.v));
+  SK.v = Math.max(-3, Math.min(Math.max(max * 1.6, SK.nitroOn ? 30 : 0), SK.v)); let dy = heroYaw - y0; SK.turn = Math.atan2(Math.sin(dy), Math.cos(dy)) / Math.max(dt, 1e-3);
   P.vel.x = Math.sin(heroYaw) * SK.v; P.vel.z = Math.cos(heroYaw) * SK.v;
 }
 function skatePose() {
-  const B = bones; if (!B.LeftUpLeg) return; const h = SK.board ? SK.board.userData.h : 0.12; heroModel.position.y = h;
-  const ph = SK.kick % 1, kicking = SK.kicking || (ph > 0.02 && ph < 0.98);
-  rotBone(B.Spine, AX, 0.12); rotBone(B.Hips, new THREE.Vector3(0, 1, 0), 0.5); // стоит чуть боком
-  rotBone(B.LeftUpLeg, AX, -0.25); rotBone(B.LeftLeg, AX, kicking ? 0.55 : 0.35); // опорная нога на доске, колено согнуто
-  if (kicking) { // толчковая: ставится на землю впереди, отталкивается назад, потом поднимается и возвращается
-    let th, kn, dn; if (ph < 0.3) { const t = ph / 0.3; th = 0.5 - 0.85 * t; kn = 0.7 - 0.6 * t; dn = 0.1 * t; }
-    else if (ph < 0.75) { const t = (ph - 0.3) / 0.45; th = -0.35 + 0.9 * t; kn = 0.1; dn = 0.1; }
-    else { const t = (ph - 0.75) / 0.25; th = 0.55 - 0.05 * t; kn = 0.1 + 0.6 * t; dn = 0.1 * (1 - t); }
-    rotBone(B.RightUpLeg, AX, th); rotBone(B.RightLeg, AX, kn); rotBone(B.LeftLeg, AX, 0.35 * dn / 0.1); heroModel.position.y = h - dn; }
-  else { rotBone(B.RightUpLeg, AX, 0.25); rotBone(B.RightLeg, AX, 0.35); }
-  if (!weaponReady()) { rotBone(B.LeftArm, AZ, -0.9); rotBone(B.RightArm, AZ, 0.8); rotBone(B.LeftArm, AX, -0.2); }
+  const B = bones; if (!B.LeftUpLeg) return; const h = SK.board ? SK.board.userData.h : 0.12;
+  const ph = SK.kick % 1, kicking = SK.kicking || (ph > 0.02 && ph < 0.98), Y = new THREE.Vector3(0, 1, 0);
+  SK.st = (SK.st ?? 1) + ((kicking ? 0 : 1) - (SK.st ?? 1)) * Math.min(1, 6 * (SK.dt || 0.016)); const st = SK.st; // 0 — толкается, 1 — едет боком
+  const lean = Math.max(-0.35, Math.min(0.35, (SK.turn || 0) * 0.25)); // в повороте наклоняется внутрь
+  rotBone(B.Hips, Y, -1.15 * st - 0.15 * (1 - st)); rotBone(B.Spine, Y, 0.55 * st); rotBone(B.Hips, new THREE.Vector3(0, 0, 1), lean);
+  rotBone(B.Spine, AX, 0.18 + 0.12 * (1 - st));
+  // передняя (левая) нога на доске, колени согнуты; на ходу ноги расставлены вдоль доски
+  rotBone(B.LeftUpLeg, AX, -0.45 * st - 0.35 * (1 - st)); rotBone(B.LeftLeg, AX, 0.6 * st + 0.55 * (1 - st));
+  let dn = 0.1 * st;
+  if (kicking && st < 0.9) { // толчковая (правая): ставится на землю, отталкивается назад, поднимается и возвращается
+    let th, kn, d2; if (ph < 0.3) { const t = ph / 0.3; th = 0.4 - 0.75 * t; kn = 0.7 - 0.6 * t; d2 = 0.12 * t; }
+    else if (ph < 0.75) { const t = (ph - 0.3) / 0.45; th = -0.35 + 0.95 * t; kn = 0.12; d2 = 0.12; }
+    else { const t = (ph - 0.75) / 0.25; th = 0.6 - 0.2 * t; kn = 0.12 + 0.6 * t; d2 = 0.12 * (1 - t); }
+    rotBone(B.RightUpLeg, AX, th * (1 - st) + 0.35 * st); rotBone(B.RightLeg, AX, kn * (1 - st) + 0.6 * st); dn = d2 * (1 - st) + 0.1 * st;
+  } else { rotBone(B.RightUpLeg, AX, 0.35); rotBone(B.RightLeg, AX, 0.6); }
+  heroModel.position.y = h - dn;
+  if (!weaponReady()) { rotBone(B.LeftArm, AZ, -1.0 * st - 0.4); rotBone(B.RightArm, AZ, 1.0 * st + 0.4); rotBone(B.LeftForeArm, AZ, -0.3); rotBone(B.RightForeArm, AZ, 0.3); } // руки в стороны для равновесия
 }
 
 // --- «мозг» монстров: маленькая нейросеть, которая учится прямо в бою ---
@@ -2641,6 +2663,12 @@ function updateExtra(dt) {
   if (SK.riding && (carry || P.swimming)) skateOff();
   const sf = $('bFire'); if (sf) { const melee = P.weapon && GUN[P.weapon.k] && GUN[P.weapon.k].melee; if (sf.dataset.m !== String(!!melee)) { sf.dataset.m = String(!!melee); const t = sf.querySelector('span') || sf; if (t.childNodes.length) for (const n of t.childNodes) if (n.nodeType === 3 && n.textContent.trim()) n.textContent = melee ? 'УДАР' : 'ОГОНЬ'; } }
   brainSaveT += dt; if (brainSaveT > 30) { brainSaveT = 0; saveBrains(); }
+  // нитро: пламя за доской и полоска баллона
+  if (SK.board && !SK.board.userData.fl) { const f = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.7, 8), new THREE.MeshBasicMaterial({ color: 0x40b8ff, transparent: true, opacity: 0.85 })); f.rotation.x = -Math.PI / 2; f.position.set(0, 0.12, -0.75); SK.board.add(f); SK.board.userData.fl = f; }
+  if (SK.board && SK.board.userData.fl) { const f = SK.board.userData.fl; f.visible = SK.riding && !!SK.nitroOn; if (f.visible) f.scale.set(1, 0.8 + Math.random() * 0.6, 1); }
+  let nt = $('nitroT'); if (!nt) { nt = document.createElement('div'); nt.id = 'nitroT'; nt.style.cssText = 'position:fixed;left:50%;bottom:14px;transform:translateX(-50%);font:900 12px system-ui;color:#9fe0ff;text-shadow:0 1px 3px #000;pointer-events:none;z-index:6'; document.body.appendChild(nt); }
+  const show = SK.riding; nt.style.display = show ? 'block' : 'none';
+  if (show) nt.textContent = `🛹 ${Math.round(Math.abs(SK.v) * 3.6)} км/ч` + (SHOP.nitro ? ` · 🔥 нитро ${Math.round(SK.nitro ?? 100)}% (кнопка «Джет»)` : '');
 }
 
 applyCam(); initSettings(); if (isStandalone()) { const f = $('sFull'); if (f) f.style.display = 'none'; }
