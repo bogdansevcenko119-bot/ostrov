@@ -1242,7 +1242,7 @@ function update(dt) {
   }
   const vehHold = carry && (carry.kind === 'truck' || carry.kind === 'bike');
   if (jet && vehHold && !P.swimming && !P.indoors) { if (!P.jetWarn) { P.jetWarn = true; toast(carry.kind === 'bike' ? 'На байке джетпак не работает' : 'С тележкой джетпак не работает'); } } else if (!jet) P.jetWarn = false;
-  if (jet && !vehHold && !SK.riding && P.fuel > 0 && !P.swimming && !P.indoors) { P.jetting = true; P.gliding = false; P.fuel = P.inf ? 100 : Math.max(0, P.fuel - JET_BURN * dt); P.vel.y = Math.min(Math.max(P.vel.y, 1) + 30 * dt, 10); P.grounded = false; }
+  if (jet && !vehHold && !SK.riding && P.fuel > 0 && !P.swimming && !P.indoors) { P.jetting = true; P.gliding = false; P.fuel = P.inf ? 100 : Math.max(0, P.fuel - JET_BURN * (STORY.flags.jetBoost ? 0.8 : 1) * dt); P.vel.y = Math.min(Math.max(P.vel.y, 1) + (STORY.flags.jetBoost ? 39 : 30) * dt, STORY.flags.jetBoost ? 12 : 10); P.grounded = false; }
 
   // уклон: короткое нажатие «Бег» — рывок в сторону движения, на мгновение неуязвим
   { const rh = btns.run || keys.ShiftLeft || keys.ShiftRight; if (rh && !P.runPrev) P.runDown = performance.now(); if (!rh && P.runPrev && performance.now() - (P.runDown || 0) < 230 && !SK.riding && !riding() && !carry && P.grounded && !P.swimming && mobT - (P.dashEnd || -9) > 0.7) {
@@ -2298,7 +2298,7 @@ function killMob(m) {
   sfx('die', m.x, m.z, m);
   m.dead = true; m.deadT = 0; m.state = 'dead'; m.deathAnim = !!(m.T.an && m.T.an.death); if (m.deathAnim) play(m, 'death', true); else if (m.acts) { m.mixer.stopAllAction(); m.cur = null; }
   if (m.T.boss) { P.hpMax += 50; P.hp = P.hpMax; setTimeout(() => toast('Страж цитадели повержен! +50 к макс. ХП'), 900); }
-  m.bar.sp.visible = false; P.kills = (P.kills || 0) + 1; gainXP(m.T.boss ? 300 : 8 * m.lvl); mobReward(m, -2); addCoins(m.T.boss ? 150 : m.lvl * 2);
+  m.bar.sp.visible = false; P.kills = (P.kills || 0) + 1; gainXP(m.T.boss ? 300 : 8 * m.lvl); mobReward(m, -2); addCoins((m.T.boss ? 150 : m.lvl * 2) * (bloodMoon() ? 2 : 1)); if (bloodMoon() && !m.T.boss) gainXP(8 * m.lvl);
   // добыча: всегда патроны, часто аптечка; подбираются сами, когда проходишь рядом
   const c = m.camp, y0 = groundY(m.x, m.z) + 0.02, drop = [Math.random() < 0.5 ? 'magp' : 'magak'];
   if (Math.random() < (m.T.boss ? 1 : 0.45)) drop.push('heal'); if (m.T.lvl >= 4 && Math.random() < 0.35) drop.push(Math.random() < 0.5 ? 'magak' : 'heal'); if (m.T.boss) drop.push('c4', 'heal', 'magak', 'crystal', 'crystal', 'crystal'); else if (Math.random() < 0.08 + 0.01 * m.lvl) drop.push('crystal'); // кристалл — редкая добыча
@@ -3017,7 +3017,7 @@ addEventListener('pointerdown', e => { const b = e.target.closest && e.target.cl
 
 // ================= СЮЖЕТ «ИСКАТЕЛЬ» =================
 // Седьмой искатель прилетает на аномальный остров за реликвиями. Дом погибшего шестого (Матвея Корна) — теперь его.
-const STORY = { v: 2, relics: {}, pages: {}, seen: {}, ending: '', flags: {} };
+const STORY = { v: 2, relics: {}, pages: {}, seen: {}, ending: '', flags: {}, tokens: {} };
 QTEXT.length = 0; QTEXT.push(
   'Спустись на остров',
   'Войди в дом Матвея на Хуторе',
@@ -3039,7 +3039,7 @@ function voxLoad() { try { const v = speechSynthesis.getVoices().filter(x => /^r
   VOX.f = v.find(x => /Milena|Милена|Katya|Катя|Irina|Ирина|Alena|Алёна|Elena|female|Google/i.test(x.name)) || v[0];
   VOX.m = v.find(x => /Yuri|Юрий|Maxim|Максим|Dmitri|Дмитрий|Pavel|Павел|male/i.test(x.name) && !/female/i.test(x.name)) || null; } catch (e) {} }
 try { voxLoad(); speechSynthesis.onvoiceschanged = voxLoad; } catch (e) {}
-const WHO = { eho: { n: 'ЭХО', c: '#3ee6c9' }, matvey: { n: 'Матвей', c: '#ffd166' }, boss: { n: 'Страж', c: '#ff5a5a' }, corp: { n: '«Грань»', c: '#9fb3ff' }, hero: { n: 'Ты', c: '#fff' } };
+const WHO = { eho: { n: 'ЭХО', c: '#3ee6c9' }, matvey: { n: 'Матвей', c: '#ffd166' }, lexa: { n: 'Лёха', c: '#7dffa8' }, boss: { n: 'Страж', c: '#ff5a5a' }, corp: { n: '«Грань»', c: '#9fb3ff' }, hero: { n: 'Ты', c: '#fff' } };
 function speak(who, text, onend) {
   let done = false; const fin = () => { if (done) return; done = true; onend && onend(); };
   const est = 900 + text.length * 62; // запасной таймер, если голоса нет
@@ -3047,6 +3047,7 @@ function speak(who, text, onend) {
     const u = new SpeechSynthesisUtterance(text.replace(/[«»]/g, '')); u.lang = 'ru-RU';
     if (who === 'eho') { if (VOX.f) u.voice = VOX.f; u.pitch = 1.15; u.rate = 1.04; }
     else if (who === 'matvey') { if (VOX.m) u.voice = VOX.m; else if (VOX.f) u.voice = VOX.f; u.pitch = VOX.m ? 0.9 : 0.55; u.rate = 0.93; }
+    else if (who === 'lexa') { if (VOX.m) u.voice = VOX.m; else if (VOX.f) u.voice = VOX.f; u.pitch = VOX.m ? 1.25 : 0.8; u.rate = 1.08; }
     else if (who === 'boss') { if (VOX.m) u.voice = VOX.m; u.pitch = 0.1; u.rate = 0.72; }
     else if (who === 'corp') { if (VOX.m) u.voice = VOX.m; else if (VOX.f) u.voice = VOX.f; u.pitch = 1.3; u.rate = 1.12; }
     u.volume = Math.min(1, 0.4 + SFX.vol); u.onend = fin; u.onerror = fin; speechSynthesis.speak(u);
@@ -3245,6 +3246,7 @@ function updateWaypoint() {
 const DAY = { len: 720, t: 720 * 0.3 }; // полный круг 12 минут; ночь ~ 30%
 let hemiL = null; for (const o of scene.children) if (o.isHemisphereLight) hemiL = o;
 const _cDay = new THREE.Color(0xbfdff2), _cDusk = new THREE.Color(0xe79a6a), _cNight = new THREE.Color(0x0b1020), _skyN = new THREE.Color(0x1a2240), _tmpC = new THREE.Color();
+function bloodMoon() { return QUEST.step >= 3 && STORY.ending !== 'keeper' && isNight() && Math.floor((DAY.t + DAY.len * 0.28) / DAY.len) % 3 === 2; }
 function isNight() { const ph = (DAY.t % DAY.len) / DAY.len; return ph > 0.72 || ph < 0.02; }
 let stars = null;
 { const n = 600, pos = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, b = Math.random() * 1.3 + 0.12, r = 1850; pos[i * 3] = Math.cos(a) * Math.cos(b) * r; pos[i * 3 + 1] = Math.sin(b) * r; pos[i * 3 + 2] = Math.sin(a) * Math.cos(b) * r; }
@@ -3261,16 +3263,19 @@ function updateDay(dt) {
   if (!P.indoors) { _tmpC.copy(_cDay).lerp(_cDusk, Math.min(1, dusk) * 0.7).lerp(_cNight, night); scene.fog.color.copy(_tmpC); if (scene.background && scene.background.isColor) scene.background.copy(_tmpC);
     skyMesh.material.color.setRGB(1, 1, 1).lerp(_skyN, night * 0.92); if (dusk > 0) skyMesh.material.color.lerp(_cDusk, dusk * 0.35); scene.fog.far = 520 - night * 260; }
   stars.visible = !P.indoors; stars.position.copy(camera.position); stars.material.opacity = Math.max(0, night - 0.3) * 1.3; stars.userData.moon.material.opacity = Math.max(0, night - 0.2);
+  const bm = bloodMoon(); stars.userData.moon.material.color.setHex(bm ? 0xff3a2a : 0xdfe8ff); stars.userData.moon.scale.setScalar(bm ? 1.6 : 1);
+  if (bm && !P.indoors) { scene.fog.color.lerp(_tmpC.setRGB(0.32, 0.03, 0.04), night * 0.6); if (scene.background && scene.background.isColor) scene.background.copy(scene.fog.color); skyMesh.material.color.lerp(_tmpC.setRGB(0.5, 0.08, 0.08), night * 0.5); }
+  if (bm !== DAY.bm) { DAY.bm = bm; if (bm && !CUT.on) { toast('🌕 Кровавая луна: призраков больше, добыча двойная'); if (typeof say === 'function') say('eho', 'Луна краснеет. Матвей писал про такие ночи: остров голоден. Держись света, или зарабатывай вдвое.'); } }
   mystic = night > 0.6 ? 1 : 0; if (CUT.on && !P.indoors) scene.fog.far = 1600;
 }
 var mystic = 0;
 // ---------- ночные призраки ----------
 const GHOSTS = { camp: null, t: 8 };
 function updateGhosts(dt) {
-  if (STORY.ending === 'keeper' || QUEST.step < 3 || P.indoors) return; GHOSTS.t -= dt; if (GHOSTS.t > 0) return; GHOSTS.t = 6;
+  if (STORY.ending === 'keeper' || QUEST.step < 3 || P.indoors) return; GHOSTS.t -= dt; if (GHOSTS.t > 0) return; GHOSTS.t = bloodMoon() ? 3.5 : 6;
   const live = mobs.filter(m => m.tk === 'ghost' && !m.dead);
   if (!isNight()) { for (const m of live) { m.dead = true; m.deadT = 99; m.g.visible = false; m.bar.sp.visible = false; } return; }
-  if (live.length >= 5 || !mobProto.skel) return; const p = hero.position, a = Math.random() * 6.28, r = 45 + Math.random() * 25, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r;
+  if (live.length >= (bloodMoon() ? 9 : 5) || !mobProto.skel) return; const p = hero.position, a = Math.random() * 6.28, r = 45 + Math.random() * 25, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r;
   if (!landAt(x, z)) return; const lv = Math.max(3, Math.min(7, P.lvl || 1));
   const c = { id: 'ghost' + mobT, name: 'Ночные призраки', x, z, type: 'ghost', n: 2, lvl: [lv, lv], roam: true, noRespawn: true, mobs: [] };
   for (let k = 0; k < 2; k++) { const m = mkMob(c, k); if (!m) continue; m.x = x + k * 2; m.z = z; m.home = [m.x, m.z]; m.g.position.set(m.x, groundY(m.x, m.z), m.z); m.state = 'chase'; m.aggroT = 25;
@@ -3401,7 +3406,7 @@ function buildHome() {
   const close = () => mp.classList.remove('on');
   const items = [['🎒', 'Вещи', () => $('bInv').click()], ['📖', 'Дневник', openDiary], ['🗺', 'Карта', () => toggleMap()], ['⚙', 'Настройки', () => $('bSet').click()], ['🛒', 'Донат', () => $('bShop').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))], ['💬', 'Команды', () => $('bChat').click()]];
   const g = mp.querySelector('#menuG'); for (const [ic, t, fn] of items) { const x = document.createElement('button'); x.innerHTML = `<i>${ic}</i>${t}`; x.onclick = e => { e.stopPropagation(); close(); fn(); }; g.appendChild(x); }
-  b.addEventListener('pointerdown', e => { e.stopPropagation(); if (mp.classList.toggle('on')) $('menuS').innerHTML = `<span>Реликвии: ${relicN()}/4</span><span>Дневник: ${Object.keys(STORY.pages).length}/${PAGES.length}</span><span>Сокровища: ${P.treasures || 0}/${chests.length}</span><span>Убито монстров: ${P.kills || 0}</span><span>Уровень: ${P.lvl || 1}</span><span>${isNight() ? '🌙 Ночь' : '☀ День'}</span>`; });
+  b.addEventListener('pointerdown', e => { e.stopPropagation(); if (mp.classList.toggle('on')) $('menuS').innerHTML = `<span>Реликвии: ${relicN()}/4</span><span>Дневник: ${Object.keys(STORY.pages).length}/${PAGES.length}</span><span>Сокровища: ${P.treasures || 0}/${chests.length}</span><span>Жетоны: ${tokN()}/${TOK_N}</span><span>Убито монстров: ${P.kills || 0}</span><span>Уровень: ${P.lvl || 1}</span><span>${isNight() ? '🌙 Ночь' : '☀ День'}</span>`; });
   mp.addEventListener('pointerdown', e => e.stopPropagation()); dp.addEventListener('pointerdown', e => e.stopPropagation());
   mp.querySelector('#menuX').onclick = close; }
 function openDiary() { const dp = $('diaryP');
@@ -3435,6 +3440,53 @@ function deathFx() { let d = $('deathFx'); if (!d) { d = document.createElement(
   say('eho', rpick('Костюм вернул тебя домой. Не в первый раз, кстати.', 'Перезагрузка завершена. Матвей умирал реже. Шучу. Нет.', 'Ты снова у хутора. Мобы запомнили твоё лицо.')); }
 function actSound(l) { if (!SND.ready || !l) return; if (/Взять|Подобрать|Забрать/.test(l)) snd(rpick('leather', 'belt'), 0.6); else if (/Положить|Поставить|Бросить|Выложить/.test(l)) snd('drop', 0.6); else if (/Нажать|кнопк|Ввести код/.test(l)) snd('switch', 0.7); else if (/Открыть|Закрыть/.test(l)) { snd('latch', 0.6); snd('creak', 0.4); }
   else if (/Завести|Заглушить/.test(l)) snd('metalclick', 0.7); else if (/Закрепить|Отцепить/.test(l)) { snd('belt', 0.7); snd('metalclick', 0.4); } else if (/Надеть|Снять|Сесть|Слезть|Встать|Сойти/.test(l)) snd(rpick('cloth1', 'cloth2', 'cloth3'), 0.6); else if (/Спуститься|Подняться/.test(l)) { snd('creak', 0.6); snd('imp_wood', 0.4); } else if (/Заправ|Починить|ремнабор/i.test(l)) snd('metalclick', 0.5); else snd('click', 0.3); }
+// ---------- Лёха, призрак Искателя №4: болтает и даёт побочное задание (жетоны) ----------
+const NPC = { m: null, mixer: null, tokens: [] };
+const TOK_N = 5;
+const tokN = () => Object.keys(STORY.tokens || {}).length;
+function buildNpc() {
+  if (NPC.m || !mobProto.skel) return; const pr = mobProto.skel, inner = THREE.SkeletonUtils.clone(pr.sc), k = 2.3 / (pr.bh * 1.1);
+  inner.scale.multiplyScalar(k); inner.position.set(-pr.cx * k, -pr.by * k, -pr.cz * k);
+  inner.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = 0.6; o.material.depthWrite = false; o.material.color && o.material.color.setRGB(0.7, 1, 0.9); if (o.material.emissive) o.material.emissive.setRGB(0.15, 0.5, 0.35); o.frustumCulled = false; } });
+  const g = new THREE.Group(); g.add(inner); const y = yards[4], fx = Math.sin(y.rot), fz = Math.cos(y.rot), sx = Math.cos(y.rot), sz = -Math.sin(y.rot);
+  const [gx, gz] = hutFront(YARD / 2 + 3.5), x = gx + sx * 3.5, z = gz + sz * 3.5; g.position.set(x, groundY(x, z), z); g.rotation.y = y.rot + 0.6; scene.add(g); NPC.m = g; NPC.x = x; NPC.z = z;
+  if (pr.anims.length) { NPC.mixer = new THREE.AnimationMixer(inner); const a = pr.anims.find(q => /idle/i.test(q.name)) || pr.anims[0]; NPC.mixer.clipAction(a).play(); }
+  const lt = new THREE.PointLight(0x7dffc8, 0.8, 7, 2); lt.position.set(0, 1.6, 0); g.add(lt);
+  act(x, z, groundY(x, z), 'Поговорить с Лёхой', () => !P.indoors && !CUT.on && QUEST.step >= 1, talkNpc, 3.6);
+}
+function talkNpc() {
+  const n = tokN(), p = [NPC.x, groundY(NPC.x, NPC.z), NPC.z], cam = [p[0] + Math.sin(NPC.m.rotation.y) * 3.2 + 1, p[1] + 2.2, p[2] + Math.cos(NPC.m.rotation.y) * 3.2], look = [p[0], p[1] + 1.7, p[2]];
+  const L = [];
+  if (!STORY.seen.npc1) { STORY.seen.npc1 = 1; L.push(['hero', 'Скелет. Говорящий скелет.'], ['lexa', 'Не Матвей я. Лёха. Искатель номер четыре. Был. Теперь вот... на полставки привидение.'], ['lexa', 'По острову валяются наши жетоны, пять штук. Принеси — подарю кое-что для твоего джетпака. Мне он уже, сам понимаешь, ни к чему.']); }
+  else if (n >= TOK_N && !STORY.flags.jetBoost) { STORY.flags.jetBoost = 1; L.push(['lexa', 'Все пять! Пятеро нас было, пятеро и вернулись. Держи усилитель: джетпак тянет сильнее и жрёт меньше.'], ['eho', 'Установлено. Тяга плюс тридцать процентов, расход минус двадцать. Лёха, ты лучший мёртвый инженер.']); }
+  else { const tips = [
+    [1, 'Дом Матвея за мной. Заходи, не стесняйся, он всё равно не вернётся.'], [2, 'Люк под ковром. Матвей всегда прятал самое важное под ковром. И пиво.'],
+    [3, 'В руинах — мои бывшие коллеги. Не обижайся на них, они просто злые от безделья.'], [4, 'Бункер, говоришь? Я туда тоже нёс реликвии. Видишь, чем кончилось.'],
+    [5, 'Матвей в цитадели. Бей его, когда он прыгает. Он всегда так подставлялся, даже живой.'], [6, 'Ну что, герой. Остров теперь твой. Заходи поболтать, мне тут скучно.']];
+    const t = tips.filter(q => q[0] <= QUEST.step).pop(); L.push(['lexa', t ? t[1] : 'Ну привет.']); if (!STORY.flags.jetBoost) L.push(['lexa', `Жетонов у тебя ${n} из ${TOK_N}. Ищи на высоте — мы любили высокие места.`]); }
+  cutPlay(L.map(([who, line]) => ({ from: cam, look, dur: 2, who, line })), null);
+}
+// жетоны: высокие и укромные места
+function buildTokens() {
+  if (NPC.tokens.length) return; const pts = [];
+  // две самые высокие вершины (далеко друг от друга)
+  let best = []; for (let u = 0.05; u < 0.95; u += 0.02) for (let v = 0.05; v < 0.95; v += 0.02) { const x = u * S, z = v * S; best.push([groundY(x, z), x, z]); } best.sort((a, b) => b[0] - a[0]);
+  pts.push([best[0][1], best[0][2]]); const far = best.find(q => Math.hypot(q[1] - best[0][1], q[2] - best[0][2]) > 300); if (far) pts.push([far[1], far[2]]);
+  pts.push([HILL.x, HILL.z]); // крыша бункера в горке
+  const cit = CAMPS.find(q => q.id === 'citadel'); if (cit && cit.fortObj) { const bb = new THREE.Box3().setFromObject(cit.fortObj); pts.push([(bb.min.x + bb.max.x) / 2, (bb.min.z + bb.max.z) / 2, bb.max.y + 0.8]); }
+  const cas = CAMPS.find(q => q.id === 'castle'); if (cas) pts.push([cas.x - 30, cas.z + 20]);
+  pts.forEach((q, i) => { const id = 't' + i, g = new THREE.Group(); const tag = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.5, 0.05), new THREE.MeshLambertMaterial({ color: 0xc8d2da, emissive: 0x2a4a44 })); g.add(tag);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.02, 6, 12), new THREE.MeshLambertMaterial({ color: 0x9aa })); ring.position.y = 0.3; g.add(ring);
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 14, 8, 1, true), new THREE.MeshBasicMaterial({ color: 0x7dffc8, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide })); beam.position.y = 7; g.add(beam);
+    const y = q[2] !== undefined ? q[2] : groundY(q[0], q[1]) + 1.2; g.position.set(q[0], y, q[1]); scene.add(g); NPC.tokens.push({ id, g, x: q[0], y, z: q[1] }); });
+}
+function updateNpc(dt) {
+  if (!NPC.m && mobProto.skel && yards[4] && yards[4].hutObj && CAMPS[0] && CAMPS[0].x !== undefined) { buildNpc(); buildTokens(); }
+  if (NPC.mixer && NPC.m && Math.hypot(NPC.x - hero.position.x, NPC.z - hero.position.z) < 80) NPC.mixer.update(dt);
+  STORY.tokens = STORY.tokens || {}; const p = hero.position;
+  for (const t of NPC.tokens) { if (STORY.tokens[t.id]) { t.g.visible = false; continue; } t.g.visible = !P.indoors; t.g.rotation.y += dt * 2; t.g.position.y = t.y + Math.sin(storyT * 2 + t.x) * 0.12;
+    if (!P.indoors && Math.hypot(t.x - p.x, t.z - p.z) < 1.8 && Math.abs(t.y - p.y - 1) < 2.2) { STORY.tokens[t.id] = 1; if (SND.ready) { snd('metalclick', 0.8, 1.2); snd('glass', 0.5); } toast(`🏷 Жетон искателя ${tokN()}/${TOK_N}`); if (tokN() === 1) say('eho', 'Жетон: «Искатель номер два». Лёха у хутора их собирает.'); if (tokN() >= TOK_N) say('eho', 'Все жетоны. Неси Лёхе.'); saveGame(); } }
+}
 function goHome(fromHatch) { setInside('home'); showInside('home'); if (fromHatch) { const [hx, , hz] = homeHatch(0); placeHero(hx + 0.9, IN_Y, hz - 0.6, Math.PI * 0.75); } else { const [x, z] = homeDoor(); placeHero(x, IN_Y, z + 0.4, 0); } }
 function homePhys(p) { const { x: X, z: Z, w: W, d: D } = HOME, m = 0.4; p.x = Math.max(X - W / 2 + m, Math.min(X + W / 2 - m, p.x)); p.z = Math.max(Z - D / 2 + m, Math.min(Z + D / 2 - m, p.z));
   for (const [bx, bz, hw, hd] of HOME.boxes) { const dx = p.x - bx, dz = p.z - bz; if (Math.abs(dx) < hw && Math.abs(dz) < hd) { if (hw - Math.abs(dx) < hd - Math.abs(dz)) p.x = bx + Math.sign(dx) * hw; else p.z = bz + Math.sign(dz) * hd; } } }
@@ -3443,7 +3495,7 @@ function updateHome(dt) { if (P.indoors !== 'home' || !ind.home) return; const t
   const n = typeof isNight === 'function' && isNight(); HOME.winM.color.setHex(n ? 0x152040 : 0x9fd3ff); }
 
 function updateExtra(dt) {
-  updateHitDir(dt); updateSnd(dt); updateStory(dt); updateHome(dt); updateHomeDecor(dt);
+  updateHitDir(dt); updateSnd(dt); updateStory(dt); updateHome(dt); updateHomeDecor(dt); updateNpc(dt);
   updateSfx(dt);
   saveT += dt; if (saveT > 12) { saveT = 0; saveGame(); }
   P.bloom = Math.max(0, (P.bloom || 0) - dt * 0.09); updatePops(dt);
