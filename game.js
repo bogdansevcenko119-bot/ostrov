@@ -654,7 +654,7 @@ function updatePineLOD(p) {
 steps.push(['Облака', () => {
   const cb = new Batch(); seedR = 99;
   for (let i = 0; i < 26; i++) { const x = R(-200, S + 200), z = R(-200, S + 200), y = R(330, 420); for (let k = 0; k < 4; k++) blob(cb, x + R(-25, 25), y + R(-4, 4), z + R(-12, 12), R(12, 22), C(0xffffff), 1.4, 0.45, 1, 0.3); }
-  const clouds = cb.mesh(new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x9aa6b4, fog: false })); scene.add(clouds);
+  const clouds = cb.mesh(new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x9aa6b4, fog: false })); scene.add(clouds); window.cloudsMesh = clouds;
   scene.add(B.mesh(statMat));
 }]);
 
@@ -2306,7 +2306,7 @@ function ammoDropKind() { const w = P.weapon && P.weapon.k, has = k => P.inv.som
 function killMob(m) {
   if (m.elite) { addCoins(40); gainXP(60 * m.lvl); if (typeof sayOnce === 'function') sayOnce('elite1', 'eho', 'Вожак лёг. Без него логово рассыпается. Забирай реликвию.'); }
   if (m.T.boss && QUEST.step === 5) setTimeout(() => cutFinale(m), 2600);
-  sfx('die', m.x, m.z, m);
+  sfx('die', m.x, m.z, m); (STORY.kills || (STORY.kills = {}))[m.tk] = (STORY.kills[m.tk] || 0) + 1; if (STORY.kills[m.tk] === 1 && typeof toast === 'function') setTimeout(() => toast('💀 Новая запись в бестиарии (☰ Меню)'), 1200);
   if (typeof burst === 'function') burst(m.x, m.g.position.y + m.T.h * 0.5, m.z, m.T.boss ? 60 : 26, PFX_COL[m.tk] || [1, 1, 1], 5, 5);
   m.dead = true; m.deadT = 0; m.state = 'dead'; m.deathAnim = !!(m.T.an && m.T.an.death); if (m.deathAnim) play(m, 'death', true); else if (m.acts) { m.mixer.stopAllAction(); m.cur = null; }
   if (m.T.boss) { P.hpMax += 50; P.hp = P.hpMax; setTimeout(() => toast('Страж цитадели повержен! +50 к макс. ХП'), 900); }
@@ -3276,6 +3276,7 @@ function updateDay(dt) {
   if (!P.indoors) { _tmpC.copy(_cDay).lerp(_cDusk, Math.min(1, dusk) * 0.7).lerp(_cNight, night); scene.fog.color.copy(_tmpC); if (scene.background && scene.background.isColor) scene.background.copy(_tmpC);
     skyMesh.material.color.setRGB(1, 1, 1).lerp(_skyN, night * 0.92); if (dusk > 0) skyMesh.material.color.lerp(_cDusk, dusk * 0.35); scene.fog.far = 520 - night * 260; }
   stars.visible = !P.indoors; stars.position.copy(camera.position); stars.material.opacity = Math.max(0, night - 0.3) * 1.3; stars.userData.moon.material.opacity = Math.max(0, night - 0.2);
+  if (window.cloudsMesh) { const cm = window.cloudsMesh.material; cm.emissive.setHex(0x9aa6b4).multiplyScalar(Math.max(0.06, L * L)); cm.color.setScalar(Math.max(0.25, L)); }
   const bm = bloodMoon(); stars.userData.moon.material.color.setHex(bm ? 0xff3a2a : 0xdfe8ff); stars.userData.moon.scale.setScalar(bm ? 1.6 : 1);
   if (bm && !P.indoors) { scene.fog.color.lerp(_tmpC.setRGB(0.32, 0.03, 0.04), night * 0.6); if (scene.background && scene.background.isColor) scene.background.copy(scene.fog.color); skyMesh.material.color.lerp(_tmpC.setRGB(0.5, 0.08, 0.08), night * 0.5); }
   if (bm !== DAY.bm) { DAY.bm = bm; if (bm && !CUT.on) { toast('🌕 Кровавая луна: призраков больше, добыча двойная'); if (typeof say === 'function') say('eho', 'Луна краснеет. Матвей писал про такие ночи: остров голоден. Держись света, или зарабатывай вдвое.'); } }
@@ -3432,7 +3433,7 @@ function buildHome() {
   const mp = document.createElement('div'); mp.id = 'menuP'; mp.className = 'glass'; mp.innerHTML = '<h3>МЕНЮ <button id="menuX">✕</button></h3><div id="menuG"></div><div id="menuS"></div>'; document.body.appendChild(mp);
   const dp = document.createElement('div'); dp.id = 'diaryP'; dp.className = 'glass'; document.body.appendChild(dp);
   const close = () => mp.classList.remove('on');
-  const items = [['🎒', 'Вещи', () => $('bInv').click()], ['📖', 'Дневник', openDiary], ['🗺', 'Карта', () => toggleMap()], ['⚙', 'Настройки', () => $('bSet').click()], ['🛒', 'Донат', () => $('bShop').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))], ['💬', 'Команды', () => $('bChat').click()]];
+  const items = [['🎒', 'Вещи', () => $('bInv').click()], ['📖', 'Дневник', openDiary], ['🗺', 'Карта', () => toggleMap()], ['⚙', 'Настройки', () => $('bSet').click()], ['🛒', 'Донат', () => $('bShop').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))], ['💬', 'Команды', () => $('bChat').click()], ['💀', 'Бестиарий', openBestiary]];
   const g = mp.querySelector('#menuG'); for (const [ic, t, fn] of items) { const x = document.createElement('button'); x.innerHTML = `<i>${ic}</i>${t}`; x.onclick = e => { e.stopPropagation(); close(); fn(); }; g.appendChild(x); }
   b.addEventListener('pointerdown', e => { e.stopPropagation(); if (mp.classList.toggle('on')) $('menuS').innerHTML = `<span>Реликвии: ${relicN()}/4</span><span>Дневник: ${Object.keys(STORY.pages).length}/${PAGES.length}</span><span>Сокровища: ${P.treasures || 0}/${chests.length}</span><span>Жетоны: ${tokN()}/${TOK_N}</span><span>Ячеек топлива: ${(STORY.craft && STORY.craft.ok) || 0} (шанс ${typeof cellChance === 'function' ? Math.round(cellChance() * 100 - 4) : 0}%)</span><span>Убито монстров: ${P.kills || 0}</span><span>Уровень: ${P.lvl || 1}</span><span>${isNight() ? '🌙 Ночь' : '☀ День'}</span>`; });
   mp.addEventListener('pointerdown', e => e.stopPropagation()); dp.addEventListener('pointerdown', e => e.stopPropagation());
@@ -3637,6 +3638,35 @@ function updateFx(dt) { const a = PFX.pts.geometry.attributes.position.array; le
   for (let i = 0; i < PFX.n; i++) { if (PFX.life[i] <= 0) continue; any = true; PFX.life[i] -= dt; if (PFX.life[i] <= 0) { a[i * 3 + 1] = -9999; continue; }
     PFX.v[i * 3 + 1] -= 14 * dt; a[i * 3] += PFX.v[i * 3] * dt; a[i * 3 + 1] += PFX.v[i * 3 + 1] * dt; a[i * 3 + 2] += PFX.v[i * 3 + 2] * dt; }
   if (any) PFX.pts.geometry.attributes.position.needsUpdate = true; }
+// ================= БЕСТИАРИЙ =================
+const BEAST = [
+  ['skel', '💀', 'Пустые — те, кого остров «забрал» раньше: рабочие базы, туристы, искатели. Ходят стаями у руин и в лесу.', 'Кости плохо держат удар меча (×1,3), а пули проходят насквозь (×0,6). Бей мечом.'],
+  ['archer', '🏹', 'Пустой-стрелок. Помнит, как держать лук, — и больше ничего.', 'Стоит позади стаи. Сближайся зигзагом или снимай его первым издалека.'],
+  ['skel2', '🛡', 'Рыцари Печати охраняют заставу у старого замка. Кто-то научил их парировать.', 'Парируют серию меча — бей с паузами или стреляй. Красный замах можно пережить уклоном (короткий «Бег»).'],
+  ['toad', '🐸', 'Жабы-стражи озера. Прыгают на десятки метров и плюются ядом.', 'Под обстрелом плюют веером из трёх — уходи вбок, а не назад. Прыжок виден заранее: уклон в момент приземления.'],
+  ['ape', '❄', 'Ледяные громилы. Матвей называл их «шкафами». Самые живучие звери острова.', 'Рычит перед рывком — это твой сигнал уйти в сторону. После промаха шатается: самое время бить.'],
+  ['ghost', '👻', 'Призраки искателей. Приходят только ночью, в кровавую луну — толпой.', 'Быстрые, но хрупкие. С них падает смола-янтарь для топлива.'],
+  ['boss', '👑', 'Страж цитадели. Когда-то — Матвей Корн, Искатель №6.', 'Бросает валуны, прыгает с ударом, зовёт рыцарей на половине и четверти здоровья. Бей, когда он приземляется.']];
+function openBestiary() { const dp = $('diaryP'), K = STORY.kills || {};
+  let h = '<h3>БЕСТИАРИЙ <button id="diaX">✕</button></h3>';
+  for (const [tk, ic, lore, tip] of BEAST) { const T = MOBT[tk], n = K[tk] || 0;
+    h += n ? `<div class="pg"><b>${ic} ${T.name} · убито ${n}</b>${lore}<br><span style="color:#3ee6c9">Совет ЭХО: ${tip}</span></div>` : `<div class="pg no"><b>${ic} ???</b>Убей, чтобы узнать больше</div>`; }
+  dp.innerHTML = h; dp.classList.add('on'); $('diaX').onclick = () => dp.classList.remove('on'); }
+// ================= СВЕТЛЯЧКИ ночью =================
+const FLY = { n: 70, pts: null, ph: null, base: null, k: 0 };
+{ const n = FLY.n, pos = new Float32Array(n * 3); FLY.ph = new Float32Array(n); FLY.base = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { FLY.ph[i] = Math.random() * 100; FLY.base.set([(Math.random() - 0.5) * 50, 0.5 + Math.random() * 2.2, (Math.random() - 0.5) * 50], i * 3); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  FLY.pts = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xe6ff70, size: 4.6, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false, fog: false, blending: THREE.AdditiveBlending })); FLY.pts.frustumCulled = false; scene.add(FLY.pts); }
+function updateFlies(dt) {
+  const p = hero.position, reg = P.indoors ? '' : (regionAt(p.x / S, p.z / S) || ''), want = !P.indoors && isNight() && !/Снеж|Море/.test(reg) && (typeof WX === 'undefined' || WX.r < 0.3) ? 1 : 0;
+  FLY.k += Math.max(-dt / 3, Math.min(dt / 3, want - FLY.k)); FLY.pts.visible = FLY.k > 0.01; if (!FLY.pts.visible) return;
+  const a = FLY.pts.geometry.attributes.position.array, t = performance.now() / 1000;
+  for (let i = 0; i < FLY.n; i++) { const b = i * 3; let bx = FLY.base[b], bz = FLY.base[b + 2];
+    const md = v => ((v % 50) + 50) % 50 - 25, x = p.x + md(bx - p.x), z = p.z + md(bz - p.z); // светлячки стоят в мире (сетка 50 м), а не бегут за героем
+    const ph = FLY.ph[i] + t; const fx = x + Math.sin(ph * 0.7) * 1.2, fz = z + Math.cos(ph * 0.53) * 1.2;
+    a[b] = fx; a[b + 1] = groundY(fx, fz) + FLY.base[b + 1] + Math.sin(ph * 1.3) * 0.4; a[b + 2] = fz; }
+  FLY.pts.geometry.attributes.position.needsUpdate = true; FLY.pts.material.opacity = FLY.k * (0.65 + Math.sin(t * 3) * 0.2); }
 function goHome(fromHatch) { setInside('home'); showInside('home'); if (fromHatch) { const [hx, , hz] = homeHatch(0); placeHero(hx + 0.9, IN_Y, hz - 0.6, Math.PI * 0.75); } else { const [x, z] = homeDoor(); placeHero(x, IN_Y, z + 0.4, 0); } }
 function homePhys(p) { const { x: X, z: Z, w: W, d: D } = HOME, m = 0.4; p.x = Math.max(X - W / 2 + m, Math.min(X + W / 2 - m, p.x)); p.z = Math.max(Z - D / 2 + m, Math.min(Z + D / 2 - m, p.z));
   for (const [bx, bz, hw, hd] of HOME.boxes) { const dx = p.x - bx, dz = p.z - bz; if (Math.abs(dx) < hw && Math.abs(dz) < hd) { if (hw - Math.abs(dx) < hd - Math.abs(dz)) p.x = bx + Math.sign(dx) * hw; else p.z = bz + Math.sign(dz) * hd; } } }
@@ -3645,7 +3675,7 @@ function updateHome(dt) { if (P.indoors !== 'home' || !ind.home) return; if (QUE
   const n = typeof isNight === 'function' && isNight(); HOME.winM.color.setHex(n ? 0x152040 : 0x9fd3ff); }
 
 function updateExtra(dt) {
-  updateHitDir(dt); updateSnd(dt); updateStory(dt); updateHome(dt); updateHomeDecor(dt); updateNpc(dt); updateCraft(dt); updateWeather(dt); updateFx(dt);
+  updateHitDir(dt); updateSnd(dt); updateStory(dt); updateHome(dt); updateHomeDecor(dt); updateNpc(dt); updateCraft(dt); updateWeather(dt); updateFx(dt); updateFlies(dt);
   updateSfx(dt);
   saveT += dt; if (saveT > 12) { saveT = 0; saveGame(); }
   P.bloom = Math.max(0, (P.bloom || 0) - dt * 0.09); updatePops(dt);
