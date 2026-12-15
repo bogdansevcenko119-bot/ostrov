@@ -2383,7 +2383,7 @@ function updateMobs(dt) {
         if (m.detourT > 0) { m.detourT -= dt; const c = Math.cos(m.detourA), s2 = Math.sin(m.detourA); [ex, ez] = [ex * c - ez * s2, ex * s2 + ez * c]; }
         const g0 = groundY(m.x, m.z); let ok = false;
         for (const da of [0, 0.5 * m.side, -0.5 * m.side, 1.0 * m.side, -1.0 * m.side, 1.6 * m.side, -1.6 * m.side]) { const c = Math.cos(da), s2 = Math.sin(da), qx = ex * c - ez * s2, qz = ex * s2 + ez * c, px = m.x + qx * 1.6, pz = m.z + qz * 1.6, gy = groundY(px, pz);
-          if (gy > waterLevel(px, pz) - 0.3 && gy - g0 < 1.3 && !blockedAt(px, pz, gy, T.h)) { ex = qx; ez = qz; ok = true; break; } }
+          if (gy > waterLevel(px, pz) - 0.3 && gy - g0 < 1.3 && (d > 90 || !blockedAt(px, pz, gy, T.h))) { ex = qx; ez = qz; ok = true; break; } }
         if (ok) { vx = ex * spd; vz = ez * spd; } } }
       if (m.dodgeT > 0) { m.dodgeT -= dt; vx = -dz / (d || 1) * 7 * m.dodgeDir; vz = dx / (d || 1) * 7 * m.dodgeDir; }
       if (m.stagT > 0) { vx = 0; vz = 0; }
