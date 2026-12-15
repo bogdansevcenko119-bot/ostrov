@@ -1171,6 +1171,8 @@ function inside(c, x, z, pad) {
   if (c.t === 1) return Math.hypot(x - c.x, z - c.z) < c.r + pad;
   const dx = x - c.x, dz = z - c.z, lx = dx * c.c - dz * c.s, lz = dx * c.s + dz * c.c; return Math.abs(lx) < c.hx + pad && Math.abs(lz) < c.hz + pad;
 }
+const _bv = new THREE.Vector3();
+function blockedAt(x, z, feet, h) { _bv.set(x, 0, z); pushOut(_bv, feet, feet + h); return Math.abs(_bv.x - x) + Math.abs(_bv.z - z) > 0.05; }
 function pushOut(p, feet, head) {
   const rad = 0.35; const seen = new Set();
   for (let gx = Math.floor((p.x - 1) / CG); gx <= Math.floor((p.x + 1) / CG); gx++) for (let gz = Math.floor((p.z - 1) / CG); gz <= Math.floor((p.z + 1) / CG); gz++) {
@@ -1863,7 +1865,7 @@ function explodeItem(it) {
 function hurt(dmg, from) {
   if (P.iframe > 0) { toast('Уклонился!'); return; }
   if (typeof sfx === 'function') sfx('hurt');
-  P.lastHurt = mobT; P.hp = Math.max(0, P.hp - dmg); if (dmg >= 25) toast(`-${dmg} ХП: ${from}`); if (typeof hurtFlash === 'function') hurtFlash(dmg);
+  P.lastHurt = mobT; if (typeof hitDir === 'function') hitDir(); P.hp = Math.max(0, P.hp - dmg); if (dmg >= 25) toast(`-${dmg} ХП: ${from}`); if (typeof hurtFlash === 'function') hurtFlash(dmg);
   if (P.hp <= 0) setTimeout(() => { // смерть: снова у калитки хутора
     if (carry) dropCarry(); P.weapon = null; P.pour = null; P.busyT = 0; if (P.indoors) { setInside(null); showInside(null); }
     hero.position.set(spawn[0], groundY(...spawn) + 0.5, spawn[1]); P.vel.set(0, 0, 0); P.hp = P.hpMax; toast('Ты погиб. Снова у хутора');
@@ -2255,9 +2257,12 @@ function showEnding() {
 const _mv = new THREE.Vector3();
 function alertNear(m) { for (const o of mobs) if (o !== m && !o.dead && (o.state === 'idle' || o.state === 'home') && Math.hypot(o.x - m.x, o.z - m.z) < 28) { o.state = 'alert'; o.alertT = 0.3 + Math.random() * 0.5; o.aggroT = 10; } }
 function mobHit(m, dmg, why) {
-  if (m.dead) return; sfx(m.T.res ? 'bone' : 'hit', m.x, m.z); if (m.T.res) { dmg = Math.round(dmg * (m.T.res[why || 'gun'] || 1)); if (!why && !P.resHint) { P.resHint = 1; toast('Пули плохо берут скелетов: кости пропускают их. Мечом — сильнее'); } }
+  if (m.dead) return; sfx(m.T.res ? 'bone' : 'hit', m.x, m.z);
+  const heavy = !m.T.boss && (why === 'melee' ? dmg >= m.hpMax * 0.22 || P.combo % 3 === 2 : dmg >= m.hpMax * 0.3); if (m.T.res) { dmg = Math.round(dmg * (m.T.res[why || 'gun'] || 1)); if (!why && !P.resHint) { P.resHint = 1; toast('Пули плохо берут скелетов: кости пропускают их. Мечом — сильнее'); } }
   if (why !== 'melee') m.shotAt = mobT; dmgPop(m, dmg); mobReward(m, -Math.min(1.5, dmg / m.hpMax * 2.5)); m.hp = Math.max(0, m.hp - dmg); m.flash = 0.15; if (m.state === 'idle' || m.state === 'home') m.state = 'chase'; m.aggroT = 10; alertNear(m);
-  if (!m.T.boss && m.state === 'chase' && Math.random() < (m.tac === 2 ? 0.55 : 0.3)) { m.dodgeT = 0.35; m.dodgeDir = Math.random() < 0.5 ? 1 : -1; } // отскок в сторону
+  if (heavy && m.atkT > 0 && mobT < (m.hitAt || 0)) { m.atkT = 0; m.hitAt = 0; m.shootAt = 0; m.stagT = 0.55; m.cd = Math.max(m.cd, 0.8); dmgPop(m, 'сбит!'); } // сильный удар сбивает замах
+  else if (heavy && !m.T.boss) m.stagT = 0.3;
+  if (!m.T.boss && m.state === 'chase' && !(m.stagT > 0) && Math.random() < (m.tac === 2 ? 0.55 : 0.3)) { m.dodgeT = 0.35; m.dodgeDir = Math.random() < 0.5 ? 1 : -1; } // отскок в сторону
   if (!m.fled && !m.T.boss && m.hp < m.hpMax * 0.25 && Math.random() < 0.4) { m.fled = true; m.state = 'flee'; m.fleeT = 2.5; }
   if (m.T.boss && !m.dead) { const f = m.hp / m.hpMax; for (const th of [0.5, 0.25]) if (f < th && !(m.summ || (m.summ = {}))[th]) { m.summ[th] = 1; bossSummon(m); } if (f < 0.25 && !m.enraged) { m.enraged = true; toast('Страж в ярости!'); } }
   if (m.hp <= 0) killMob(m);
@@ -2318,7 +2323,7 @@ function updateMobs(dt) {
     m.g.visible = !far && !(m.dead && m.deadT > (m.deathAnim ? 9 : 6)); if (far && !m.dead) continue;
     if (m.dead && m.deathAnim) { m.deadT += dt; m.mixer.update(dt); if (m.deadT > 5) m.turn.position.y = -(m.deadT - 5) * 0.6; continue; }
     if (m.dead) { m.deadT += dt; if (m.deadT < 0.6) m.turn.rotation.x = -Math.PI / 2 * (m.deadT / 0.6); else if (m.deadT > 3) m.turn.position.y = -(m.deadT - 3) * 0.5; continue; }
-    m.cd -= dt; m.atkT = Math.max(0, (m.atkT || 0) - dt); m.aggroT = Math.max(0, (m.aggroT || 0) - dt);
+    m.cd -= dt; m.atkT = Math.max(0, (m.atkT || 0) - dt); if (m.stagT > 0) { m.stagT -= dt; m.cd = Math.max(m.cd, 0.2); } m.aggroT = Math.max(0, (m.aggroT || 0) - dt);
     const hd = Math.hypot(m.x - m.home[0], m.z - m.home[1]), T = m.T;
     let want = null, spd = 0, face = null; // куда хочет идти, с какой скоростью, куда смотреть
     if (m.state === 'leap') { m.leapT += dt; const k = Math.min(1, m.leapT / 0.7); m.x += m.lv[0] * dt; m.z += m.lv[1] * dt; m.g.position.y = groundY(m.x, m.z) + Math.sin(Math.PI * k) * 2.2;
@@ -2332,9 +2337,9 @@ function updateMobs(dt) {
       if (m.state === 'home') { want = m.home; spd = T.spd * 0.75; if (hd < 2) m.state = 'idle'; m.hp = Math.min(m.hpMax, m.hp + m.hpMax * 0.05 * dt); }
       else if (m.state === 'flee') { m.fleeT -= dt; want = [m.x - dx, m.z - dz]; spd = T.spd * 1.05; if (m.fleeT <= 0) { m.state = 'chase'; m.aggroT = 10; } }
       else if (m.state === 'charge') { // громила несётся напролом
-        m.chT -= dt; want = [m.x + m.chD[0] * 10, m.z + m.chD[1] * 10]; spd = T.spd * 2.3; face = m.chD;
+        if (m.chW > 0) { m.chW -= dt; m.chD = [dx / (d || 1), dz / (d || 1)]; face = m.chD; spd = 0; if (m.chW <= 0) sfx('growl', m.x, m.z); } else { m.chT -= dt; want = [m.x + m.chD[0] * 10, m.z + m.chD[1] * 10]; spd = T.spd * 2.3; face = m.chD; }
         if (d < T.range + 0.6) { m.state = 'chase'; m.cd = T.cd; if (alive) { hurt(Math.round(m.dmg * 1.25), T.name); mobReward(m, 2.5); P.vel.x += m.chD[0] * 14; P.vel.z += m.chD[1] * 14; P.vel.y = Math.max(P.vel.y, 6); } } // удар с отбрасыванием
-        else if (m.chT <= 0) m.state = 'chase'; }
+        else if (m.chT <= 0 && !(m.chW > 0)) { m.state = 'chase'; m.stagT = 0.9; dmgPop(m, 'промах!'); } }
       else if (m.state === 'chase') {
         face = [dx, dz]; const ang = Math.atan2(-dx, -dz); // угол от героя к монстру
         m.thinkT = (m.thinkT || 0) - dt; if (m.thinkT <= 0) { mobThink(m, d); m.thinkT = 0.45 + Math.random() * 0.3; } // нейросеть выбирает тактику
@@ -2355,10 +2360,10 @@ function updateMobs(dt) {
         if (alive && m.cd <= 0 && m.atkT <= 0 && T.bow) { if (d < T.range && d > 3 && losTo(m)) { m.cd = T.cd * (0.85 + Math.random() * 0.4); m.atkT = 0.95; m.shootAt = mobT + 0.85; MSTAT.atk++; } }
         else if (alive && m.cd <= 0 && m.atkT <= 0 && T.boss && d > 6 && d < 34 && (m.hp < m.hpMax * 0.6 || d > 16) && Math.random() < 0.55) { m.cd = T.cd * 1.1; m.atkT = 1.0; m.shootAt = mobT + 0.8; m.rock = true; MSTAT.atk++; sfx('growl', m.x, m.z); } // бросает валун
         else if (alive && m.cd <= 0 && m.atkT <= 0 && T.boss && d > 5 && d < 15 && Math.random() < 0.45) { MSTAT.leap++; m.state = 'leap'; m.leapT = 0; m.cd = T.cd * 1.4; m.lv = [dx / 0.7, dz / 0.7]; sfx('growl', m.x, m.z); } // прыжок с ударом о землю
-        else if (alive && m.cd <= 0 && m.atkT <= 0 && T.spit && d > 7 && d < 19 && Math.random() < 0.45 && losTo(m)) { m.cd = T.cd * 1.3; m.atkT = 0.7; m.shootAt = mobT + 0.55; MSTAT.atk++; } // жаба плюётся ядом
+        else if (alive && m.cd <= 0 && m.atkT <= 0 && T.spit && d > 7 && d < 25 && Math.random() < 0.5 && losTo(m)) { m.fan = mobT - (m.shotAt || -9) < 3; m.cd = T.cd * 1.3; m.atkT = 0.7; m.shootAt = mobT + 0.55; MSTAT.atk++; } // жаба плюётся ядом
         else if (alive && m.cd <= 0 && m.atkT <= 0 && !waitRing) {
           if (T.leap && d > 4 && d < 10 && Math.random() < 0.6) { MSTAT.leap++; m.state = 'leap'; m.leapT = 0; m.cd = T.cd * 1.8; m.lv = [dx / 0.7, dz / 0.7]; play(m, 'jump-attack', true); }
-          else if (T.model === 'ape' && d > 7 && d < (mobT - (m.shotAt || -9) < 3 ? 24 : 16) && Math.random() < 0.6) { MSTAT.charge++; m.state = 'charge'; m.chT = 0.4 + d / (T.spd * 2.3); m.chD = [dx / d, dz / d]; m.cd = T.cd * 1.5; }
+          else if (T.model === 'ape' && d > 7 && d < (mobT - (m.shotAt || -9) < 3 ? 24 : 16) && Math.random() < 0.6) { MSTAT.charge++; m.state = 'charge'; m.chT = 0.4 + d / (T.spd * 2.3); m.chW = 0.55; m.chD = [dx / d, dz / d]; m.cd = T.cd * 1.5; }
           else if (d < T.range + 0.4 && Math.abs(p.y - m.g.position.y) < 2.5) { m.cd = T.cd * (0.8 + Math.random() * 0.5); MSTAT.atk++; sfx('growl', m.x, m.z); m.atkT = 0.75; m.hitAt = mobT + (T.model === 'ape' || T.boss ? 0.6 : 0.42); if (m.acts) play(m, 'attack', true); }
         }
       }
@@ -2366,21 +2371,23 @@ function updateMobs(dt) {
         m.wt -= dt; if (m.wt <= 0) { m.wt = 3 + Math.random() * 6; const a = Math.random() * 6.28, r = Math.random() * (m.camp.roam ? 18 : 7); m.wp = [m.home[0] + Math.cos(a) * r, m.home[1] + Math.sin(a) * r]; }
         if (m.wp && Math.hypot(m.wp[0] - m.x, m.wp[1] - m.z) > 0.8) { want = m.wp; spd = T.spd * 0.33; } }
       if (m.shootAt && mobT >= m.shootAt) { m.shootAt = 0; if (alive) mobShoot(m); else m.rock = false; }
-      if (m.hitAt && mobT >= m.hitAt) { m.hitAt = 0; if (alive && Math.hypot(p.x - m.x, p.z - m.z) < T.range + 0.7 && Math.abs(p.y - m.g.position.y) < 2.6) { hurt(m.dmg, T.name); MSTAT.hit++; MSTAT.dmg += m.dmg; mobReward(m, 1.5 + m.dmg / P.hpMax * 3); } else { MSTAT.miss++; mobReward(m, -0.2); } } // от замаха можно увернуться
+      if (m.hitAt && mobT >= m.hitAt) { m.hitAt = 0; if (T.lvl >= 4 && T.sword && !m.combo2 && Math.random() < 0.45) { m.combo2 = true; m.atkT = 0.6; m.hitAt = mobT + 0.45; } else m.combo2 = false; // рыцарь бьёт дважды
+        if (alive && Math.hypot(p.x - m.x, p.z - m.z) < T.range + 0.7 && Math.abs(p.y - m.g.position.y) < 2.6) { hurt(m.dmg, T.name); MSTAT.hit++; MSTAT.dmg += m.dmg; mobReward(m, 1.5 + m.dmg / P.hpMax * 3); } else { MSTAT.miss++; mobReward(m, -0.2); } } // от замаха можно увернуться
       // рулёжка: обойти воду, кручи и стены, не застревать
       let vx = 0, vz = 0;
       if (want && spd > 0) { let ex = want[0] - m.x, ez = want[1] - m.z; const el = Math.hypot(ex, ez); if (el > 0.3) { ex /= el; ez /= el;
         if (m.detourT > 0) { m.detourT -= dt; const c = Math.cos(m.detourA), s2 = Math.sin(m.detourA); [ex, ez] = [ex * c - ez * s2, ex * s2 + ez * c]; }
         const g0 = groundY(m.x, m.z); let ok = false;
         for (const da of [0, 0.5 * m.side, -0.5 * m.side, 1.0 * m.side, -1.0 * m.side, 1.6 * m.side, -1.6 * m.side]) { const c = Math.cos(da), s2 = Math.sin(da), qx = ex * c - ez * s2, qz = ex * s2 + ez * c, px = m.x + qx * 1.6, pz = m.z + qz * 1.6, gy = groundY(px, pz);
-          if (gy > waterLevel(px, pz) - 0.3 && gy - g0 < 1.3) { ex = qx; ez = qz; ok = true; break; } }
+          if (gy > waterLevel(px, pz) - 0.3 && gy - g0 < 1.3 && !blockedAt(px, pz, gy, T.h)) { ex = qx; ez = qz; ok = true; break; } }
         if (ok) { vx = ex * spd; vz = ez * spd; } } }
       if (m.dodgeT > 0) { m.dodgeT -= dt; vx = -dz / (d || 1) * 7 * m.dodgeDir; vz = dx / (d || 1) * 7 * m.dodgeDir; }
+      if (m.stagT > 0) { vx = 0; vz = 0; }
       const acc = Math.min(1, (m.state === 'charge' ? 4 : 9) * dt); m.vx = (m.vx || 0) + (vx - (m.vx || 0)) * acc; m.vz = (m.vz || 0) + (vz - (m.vz || 0)) * acc;
       const nx = m.x + m.vx * dt, nz = m.z + m.vz * dt; if (groundY(nx, nz) > waterLevel(nx, nz) - 0.3) { m.x = nx; m.z = nz; } else { m.vx = m.vz = 0; }
       _mv.set(m.x, 0, m.z); const gy0 = groundY(m.x, m.z); pushOut(_mv, gy0, gy0 + T.h); m.x = _mv.x; m.z = _mv.z; // стены и постройки
       // застрял — пробует обойти
-      m.stT = (m.stT || 0) + dt; if (m.stT > 1.2) { const moved = Math.hypot(m.x - (m.sx ?? m.x), m.z - (m.sz ?? m.z)); if (want && spd > 1 && moved < 0.5 && !(m.detourT > 0)) { m.detourT = 1.4; m.detourA = (Math.random() < 0.5 ? 1 : -1) * (1.2 + Math.random() * 0.6); m.side = -m.side; } m.stT = 0; m.sx = m.x; m.sz = m.z; }
+      if (!want || spd <= 1 || m.atkT > 0 || m.stagT > 0) { m.stT = 0; m.sx = m.x; m.sz = m.z; } m.stT = (m.stT || 0) + dt; if (m.stT > 1.2) { const moved = Math.hypot(m.x - (m.sx ?? m.x), m.z - (m.sz ?? m.z)); if (want && spd > 1 && moved < 0.5 && !(m.detourT > 0) && d > T.range + 2 && !(m.stagT > 0) && m.atkT <= 0) { MSTAT.stuck++;   m.detourT = 1.4; m.detourA = (Math.random() < 0.5 ? 1 : -1) * (1.2 + Math.random() * 0.6); m.side = -m.side; } m.stT = 0; m.sx = m.x; m.sz = m.z; }
       if (!face && Math.hypot(m.vx, m.vz) > 0.4) face = [m.vx, m.vz]; if (face) m.yaw = Math.atan2(face[0], face[1]);
       if (d < m.T.r + 0.45 && d > 1e-3) { m.x -= dx / d * (m.T.r + 0.45 - d); m.z -= dz / d * (m.T.r + 0.45 - d); }
       if (d < 120) for (const o of active) if (o !== m) { const ox = m.x - o.x, oz = m.z - o.z, od = Math.hypot(ox, oz), mm = T.r + o.T.r; if (od < mm && od > 1e-3) { m.x += ox / od * (mm - od) * 0.5; m.z += oz / od * (mm - od) * 0.5; } }
@@ -2719,13 +2726,16 @@ function losTo(m) { // нет ли горы между лучником и ге�
 const MARROWS = [];
 const rockMesh = new THREE.Mesh(new THREE.DodecahedronGeometry(0.55), new THREE.MeshLambertMaterial({ color: 0x6d6a66 }));
 const spitMesh = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), new THREE.MeshBasicMaterial({ color: 0x7dff3a }));
+const _upY = new THREE.Vector3(0, 1, 0);
 function mobShoot(m) {
   if (typeof arrowMesh === 'undefined') return; const p = hero.position, s0 = new THREE.Vector3(m.x, m.g.position.y + m.T.h * 0.62, m.z), rock = !!m.rock, spit = !!m.T.spit || rock; m.rock = false;
   const d = Math.hypot(p.x - m.x, p.z - m.z), sp = rock ? 28 : spit ? 24 : 46, t = d / sp;
   const tgt = new THREE.Vector3(p.x + P.vel.x * t * 0.9, p.y + 1.2, p.z + P.vel.z * t * 0.9); // целится с упреждением, но не идеально
   const v = tgt.sub(s0); v.y += 0.5 * 6 * t * t; v.normalize(); const err = 0.012 + d / 1600; v.x += (Math.random() - 0.5) * err * 2; v.y += (Math.random() - 0.5) * err; v.z += (Math.random() - 0.5) * err * 2; v.normalize().multiplyScalar(sp);
   sfx(spit ? 'spit' : 'mbow', m.x, m.z);
-  const a = (rock ? rockMesh : spit ? spitMesh : arrowMesh).clone(); a.position.copy(s0); itemRoot.add(a); MARROWS.push({ m: a, v, t: 0, dmg: spit ? Math.round(m.dmg * 0.8) : m.dmg, src: m, stuck: false, spit, rock, r: rock ? 1.1 : spit ? 0.8 : 0.6 });
+  const fan = spit && !rock && m.fan; m.fan = false; // жаба под обстрелом плюёт веером из 3 капель
+  for (const yo of fan ? [-0.13, 0, 0.13] : [0]) { const vv = v.clone().applyAxisAngle(_upY, yo);
+    const a = (rock ? rockMesh : spit ? spitMesh : arrowMesh).clone(); a.position.copy(s0); itemRoot.add(a); MARROWS.push({ m: a, v: vv, t: 0, dmg: spit ? Math.round(m.dmg * (fan ? 0.6 : 0.8)) : m.dmg, src: m, stuck: false, spit, rock, r: rock ? 1.1 : spit ? 0.8 : 0.6 }); }
 }
 function updateMobArrows(dt) {
   const p = hero.position;
@@ -2734,7 +2744,7 @@ function updateMobArrows(dt) {
     a.v.y -= 6 * dt; const o = a.m.position, ox = o.x, oy = o.y, oz = o.z; o.addScaledVector(a.v, dt); a.m.lookAt(_wv.copy(o).add(a.v));
     // ближайшая к герою точка отрезка полёта за кадр (стрела быстрая и может «перескочить»)
     const sx = o.x - ox, sz = o.z - oz, sl = sx * sx + sz * sz || 1, k = Math.max(0, Math.min(1, ((p.x - ox) * sx + (p.z - oz) * sz) / sl)), cx = ox + sx * k, cy = oy + (o.y - oy) * k, cz = oz + sz * k;
-    if (P.hp > 0 && !P.indoors && Math.hypot(cx - p.x, cz - p.z) < (a.r || 0.6) && cy > p.y - 0.3 && cy < p.y + HERO_H * 0.95) { hurt(a.dmg, a.rock ? 'валун Стража' : a.spit ? 'яд жабы' : 'стрела лучника'); if (a.rock) { P.vel.x += a.v.x * 0.3; P.vel.z += a.v.z * 0.3; P.vel.y = 5; } MSTAT.hit++; MSTAT.dmg += a.dmg; mobReward(a.src, 1.5); itemRoot.remove(a.m); MARROWS.splice(i, 1); continue; }
+    if (P.hp > 0 && !P.indoors && Math.hypot(cx - p.x, cz - p.z) < (a.r || 0.6) && cy > p.y - 0.3 && cy < p.y + HERO_H * 0.95) { P.hitSrc = [p.x - a.v.x, p.z - a.v.z, mobT]; hurt(a.dmg, a.rock ? 'валун Стража' : a.spit ? 'яд жабы' : 'стрела лучника'); if (a.rock) { P.vel.x += a.v.x * 0.3; P.vel.z += a.v.z * 0.3; P.vel.y = 5; } MSTAT.hit++; MSTAT.dmg += a.dmg; mobReward(a.src, 1.5); itemRoot.remove(a.m); MARROWS.splice(i, 1); continue; }
     if (o.y < groundY(o.x, o.z) + 0.05 || a.t > 4) { if (a.rock) { sfx('hit', o.x, o.z); if (Math.hypot(o.x - p.x, o.z - p.z) < 2.5 && P.hp > 0) hurt(Math.round(a.dmg * 0.4), 'осколки валуна'); } a.stuck = true; a.t = a.spit ? 5.5 : 0; MSTAT.miss++; }
   }
 }
@@ -2750,7 +2760,8 @@ function updatePops(dt) {
     q.el.style.display = 'block'; q.el.style.left = ((_wv.x + 1) / 2 * innerWidth) + 'px'; q.el.style.top = ((1 - _wv.y) / 2 * innerHeight) + 'px'; q.el.style.opacity = String(Math.min(1, (0.8 - q.t) * 3)); }
 }
 { const st = document.createElement('style'); st.textContent = `.dpop{position:fixed;transform:translate(-50%,-50%);font:900 15px system-ui;color:#ffe27a;text-shadow:0 0 3px #000,0 1px 2px #000;pointer-events:none;z-index:5}.dpop.big{color:#ff7a3a;font-size:19px}
-#hurtFx{position:fixed;inset:0;pointer-events:none;z-index:4;opacity:0;box-shadow:inset 0 0 120px 30px rgba(220,20,30,.75);transition:opacity .35s}`; document.head.appendChild(st);
+#hurtFx{position:fixed;inset:0;pointer-events:none;z-index:4;opacity:0;box-shadow:inset 0 0 120px 30px rgba(220,20,30,.75);transition:opacity .35s}
+.hdir{position:fixed;left:50%;top:50%;width:26vmin;height:5vmin;pointer-events:none;z-index:5;opacity:0;border-radius:50%/100% 100% 0 0;border-top:1.4vmin solid rgba(255,40,40,.9);filter:drop-shadow(0 0 6px rgba(255,0,0,.8))}`; document.head.appendChild(st);
   const hf = document.createElement('div'); hf.id = 'hurtFx'; document.body.appendChild(hf); }
 function hurtFlash(dmg) { const el = $('hurtFx'); if (!el) return; el.style.transition = 'none'; el.style.opacity = String(Math.min(1, 0.35 + dmg / 40)); void el.offsetWidth; el.style.transition = 'opacity .5s'; el.style.opacity = '0'; }
 // --- сохранение игры: место, здоровье, вещи, рюкзак, задание, сундуки ---
@@ -2836,7 +2847,21 @@ function updateSfx(dt) {
     row.innerHTML = `<label>Звук <b id="sVolV"></b></label><input type="range" id="sVol" min="0" max="1" step="0.05">`; sf.parentNode.insertBefore(row, sf);
     const r = $('sVol'); r.value = SFX.on ? SFX.vol : 0; $('sVolV').textContent = Math.round(r.value * 100) + '%';
     r.oninput = () => { SFX.vol = +r.value; SFX.on = SFX.vol > 0; $('sVolV').textContent = Math.round(SFX.vol * 100) + '%'; sfxInit(); sfxSetVol(); }; } }
+
+// индикатор: откуда прилетел удар (красная дуга у края экрана)
+const HDIR = [];
+function hitDir() {
+  const p = hero.position; let src = null;
+  if (P.hitSrc && mobT - P.hitSrc[2] < 0.05) src = P.hitSrc;
+  else { let bd = 40; for (const m of mobs) { if (m.dead || m.state === 'idle' || m.state === 'home') continue; const d = Math.hypot(m.x - p.x, m.z - p.z); if (d < bd) { bd = d; src = [m.x, m.z]; } } }
+  if (!src) return; const vx = src[0] - p.x, vz = src[1] - p.z; if (Math.hypot(vx, vz) < 0.3) return;
+  const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw), ang = Math.atan2(vx * -fz + vz * fx, vx * fx + vz * fz);
+  let el = HDIR.find(e => e.t <= 0); if (!el) { if (HDIR.length >= 4) el = HDIR[0]; else { const d = document.createElement('div'); d.className = 'hdir'; document.body.appendChild(d); el = { el: d, t: 0 }; HDIR.push(el); } }
+  el.t = 1.1; el.el.style.transform = `translate(-50%,-50%) rotate(${ang}rad) translateY(-30vmin)`; el.el.style.opacity = '1';
+}
+function updateHitDir(dt) { for (const e of HDIR) if (e.t > 0) { e.t -= dt; e.el.style.opacity = String(Math.max(0, Math.min(1, e.t / 0.6))); } }
 function updateExtra(dt) {
+  updateHitDir(dt);
   updateSfx(dt);
   saveT += dt; if (saveT > 12) { saveT = 0; saveGame(); }
   P.bloom = Math.max(0, (P.bloom || 0) - dt * 0.09); updatePops(dt);
