@@ -1030,14 +1030,14 @@ function restoreBuilt() { try { const a = JSON.parse(localStorage.getItem('islan
 
 // ================= HUD =================
 const mapC = $('map'), mctx = mapC.getContext('2d'); let bigMap = false, toastT = 0;
-function toggleMap() { bigMap = !bigMap; mapC.classList.toggle('big', bigMap); $('mapUI').classList.toggle('on', bigMap); if (bigMap) toast('Нажми на карту, чтобы поставить метку'); if (mapBase) drawMap(); }
+function toggleMap() { bigMap = !bigMap; if (!bigMap && $('ftB')) $('ftB').style.display = 'none'; mapC.classList.toggle('big', bigMap); $('mapUI').classList.toggle('on', bigMap); if (bigMap) toast('Нажми на карту, чтобы поставить метку'); if (mapBase) drawMap(); }
 // метка на карте: своя для острова и для каждого внутреннего места
 let mark = null, mapXf = null;
 function placeMark(e) {
   if (!mapXf) return; const r = mapC.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * mapC.width, py = (e.clientY - r.top) / r.height * mapC.height, f = mapXf;
   if (f.indoor) mark = { space: f.space, x: f.cx + (px - f.cw / 2) / f.kk, z: f.cz - (py - f.cw / 2) / f.kk };
   else mark = { space: 'out', x: (px / f.k + f.ox) / f.N * S, z: (1 - (py / f.k + f.oy) / f.N) * S };
-  toast('Метка поставлена'); drawMap();
+  toast('Метка поставлена'); drawMap(); if (typeof ftOffer === 'function') ftOffer(mark);
 }
 $('mapX').onclick = () => { if (bigMap) toggleMap(); };
 $('mapClr').onclick = () => { mark = null; toast('Метка убрана'); drawMap(); };
@@ -1124,9 +1124,9 @@ function drawMap() {
   mctx.imageSmoothingEnabled = true; mctx.imageSmoothingQuality = 'high';
   mctx.drawImage(mapBase, ox, oy, span, span, 0, 0, cw, cw);
   for (const c of chests) if (!c.open && bigMap) { const x = (c.g.position.x / S * N - ox) * k, y = ((1 - c.g.position.z / S) * N - oy) * k; mctx.fillStyle = '#ffd23a'; mctx.strokeStyle = '#5a3500'; mctx.lineWidth = 2; mctx.beginPath(); mctx.rect(x - 5 * dpr, y - 4 * dpr, 10 * dpr, 8 * dpr); mctx.fill(); mctx.stroke(); }
-  if (typeof CAMPS !== 'undefined') for (const c of CAMPS) { if (c.x === undefined) continue; const x = (c.x / S * N - ox) * k, y = ((1 - c.z / S) * N - oy) * k, alive = c.mobs && c.mobs.some(m => !m.dead), part = c.partObj && c.partObj.visible; if (!alive && !part) continue; // логова монстров
-    const r = (bigMap ? 9 : 6) * dpr; mctx.fillStyle = part ? '#3ee6c9' : '#ff4d6a'; mctx.strokeStyle = '#0b0f1a'; mctx.lineWidth = 2 * dpr; mctx.beginPath(); mctx.arc(x, y, r, 0, 7); mctx.fill(); mctx.stroke();
-    mctx.fillStyle = '#fff'; mctx.font = `800 ${Math.round(r * 1.3)}px system-ui`; mctx.textAlign = 'center'; mctx.textBaseline = 'middle'; mctx.fillText(part ? '!' : '☠', x, y + dpr); }
+  if (typeof CAMPS !== 'undefined') for (const c of CAMPS) { if (c.x === undefined) continue; const x = (c.x / S * N - ox) * k, y = ((1 - c.z / S) * N - oy) * k, alive = c.mobs && c.mobs.some(m => !m.dead), part = c.partObj && c.partObj.visible, ft = !alive && !part && QUEST.cleared[c.id]; if (!alive && !part && !ft) continue; // логова монстров; 🔥 — свой костёр для перехода
+    const r = (bigMap ? 9 : 6) * dpr; mctx.fillStyle = ft ? '#ff9f40' : part ? '#3ee6c9' : '#ff4d6a'; mctx.strokeStyle = '#0b0f1a'; mctx.lineWidth = 2 * dpr; mctx.beginPath(); mctx.arc(x, y, r, 0, 7); mctx.fill(); mctx.stroke();
+    mctx.fillStyle = '#fff'; mctx.font = `800 ${Math.round(r * 1.3)}px system-ui`; mctx.textAlign = 'center'; mctx.textBaseline = 'middle'; mctx.fillText(ft ? '▲' : part ? '!' : '☠', x, y + dpr); }
   if (STORY.relics.ruins) for (const po of pageObjs) if (!STORY.pages[po.pg.id] && po.pg.camp) { const x = (po.x / S * N - ox) * k, y = ((1 - po.z / S) * N - oy) * k; mctx.fillStyle = '#fff1b0'; mctx.font = `${Math.round(12 * dpr)}px system-ui`; mctx.textAlign = 'center'; mctx.fillText('📖', x, y); }
   if (mark && mark.space === 'out') drawMarkAt((mark.x / S * N - ox) * k, ((1 - mark.z / S) * N - oy) * k, cw, dpr);
   const x = (p.x / S * N - ox) * k, y = ((1 - p.z / S) * N - oy) * k, a = 8 * dpr;
@@ -2318,7 +2318,7 @@ function killMob(m) {
   if (Math.random() < 0.35) P.hp = Math.min(P.hpMax, P.hp + 10);
   if (c.mobs.every(x => x.dead)) { // логово зачищено
     c.respawnT = c.noRespawn ? 0 : c.roam ? 90 : 180;
-    if (c.part && !QUEST.cleared[c.id]) { QUEST.cleared[c.id] = true; c.partObj.visible = true; setTimeout(() => toast(`${c.name} зачищено! Забери реликвию у костра`), 1600); }
+    if (c.part && !QUEST.cleared[c.id]) { QUEST.cleared[c.id] = true; c.partObj.visible = true; setTimeout(() => toast(`${c.name} зачищено! Забери реликвию у костра`), 1600); setTimeout(() => { if (typeof sayOnce === 'function') sayOnce('ft1', 'eho', 'Это логово теперь твоё. У костра можно отдохнуть, а на большой карте он отмечен оранжевым треугольником: тапни по нему — и костюм перенесёт тебя сюда с хутора или от другого костра.'); }, 9000); }
   }
 }
 function mobRot(m, b, axis, ang) { // повернуть кость вокруг оси в осях монстра
@@ -3601,13 +3601,27 @@ function updateWeather(dt) {
 var rainK = () => WX.r; // мобам под дождём хуже слышно
 // ================= ПРИВАЛ У КОСТРА =================
 const REST = { on: false };
+function restOv() { let ov = $('restOv'); if (!ov) { ov = document.createElement('div'); ov.id = 'restOv'; ov.style.cssText = 'position:fixed;inset:0;background:#000;opacity:0;transition:opacity 1.1s;z-index:60;pointer-events:none;display:flex;align-items:center;justify-content:center;color:#ffd9a0;font:600 18px system-ui;text-align:center;text-shadow:0 2px 8px #000'; document.body.appendChild(ov); } return ov; }
 function restAt(c) {
-  REST.on = true; let ov = $('restOv'); if (!ov) { ov = document.createElement('div'); ov.id = 'restOv'; ov.style.cssText = 'position:fixed;inset:0;background:#000;opacity:0;transition:opacity 1.1s;z-index:60;pointer-events:none;display:flex;align-items:center;justify-content:center;color:#ffd9a0;font:600 18px system-ui;text-align:center;text-shadow:0 2px 8px #000'; document.body.appendChild(ov); }
+  REST.on = true; const ov = restOv();
   const night = isNight(); ov.textContent = night ? 'Ночь у костра… 🔥' : 'Привал у костра… 🔥'; ov.style.opacity = '0.92'; if (typeof snd === 'function') { snd('cloth2', 0.6); snd('fire', 0.5); }
   setTimeout(() => { P.hp = P.hpMax; if (night) { const L = DAY.len, ph = (DAY.t % L) / L; DAY.t += ((ph > 0.5 ? 1.04 : 0.04) - ph) * L; } else DAY.t += DAY.len * 0.08;
     for (const cc of CAMPS) if (cc !== c && cc.respawnT > 0) cc.respawnT = Math.max(1, cc.respawnT - 120); // пока спишь, остров оживает
     if (typeof saveGame === 'function') saveGame(); ov.textContent = night ? 'Утро. Сохранено' : 'Силы восстановлены. Сохранено'; }, 1300);
   setTimeout(() => { ov.style.opacity = '0'; REST.on = false; if (typeof sayOnce === 'function') sayOnce('rest1', 'eho', 'Костры зачищенных логов — твои. Отдых лечит, сохраняет игру, а если умрёшь, костюм вернёт тебя к ближайшему из них.'); }, 2900);
+}
+// ================= БЫСТРЫЙ ПЕРЕХОД между своими кострами и хутором (тап по ▲ на большой карте) =================
+function ftTargets() { const t = [{ name: 'Хутор', x: spawn[0], z: spawn[1] }]; for (const c of CAMPS) if (QUEST.cleared[c.id]) t.push({ name: c.name, x: c.x - 4, z: c.z + 3 }); return t; }
+function ftOffer(mk) {
+  let b = $('ftB'); if (!b) { b = document.createElement('button'); b.id = 'ftB'; b.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:40;padding:12px 18px;border-radius:14px;border:1px solid #ff9f40;background:rgba(40,22,8,.9);color:#ffd9a0;font:700 15px system-ui;display:none'; document.body.appendChild(b); }
+  b.style.display = 'none'; if (!mk || mk.space !== 'out' || P.indoors) return;
+  let best = null, bd = 45; for (const t of ftTargets()) { const d = Math.hypot(t.x - mk.x, t.z - mk.z); if (d < bd) { bd = d; best = t; } } if (!best) return;
+  b.textContent = '🔥 Перейти: ' + best.name; b.style.display = 'block';
+  b.onclick = () => { b.style.display = 'none';
+    if (mobs.some(m => !m.dead && (m.state === 'chase' || m.state === 'charge' || m.state === 'alert') && Math.hypot(m.x - hero.position.x, m.z - hero.position.z) < 45)) return toast('Нельзя: рядом враги');
+    if (typeof riding === 'function' && riding()) return toast('Слезь с байка'); if (carry) dropCarry(); if (bigMap) toggleMap();
+    const ov = restOv(); ov.textContent = '🔥 ' + best.name; ov.style.opacity = '1'; if (typeof snd === 'function') snd('whoosh2', 0.7, 0.8);
+    setTimeout(() => { placeHero(best.x, groundY(best.x, best.z) + 0.3, best.z, 0); DAY.t += DAY.len * 0.03; }, 700); setTimeout(() => { ov.style.opacity = '0'; }, 1300); };
 }
 function goHome(fromHatch) { setInside('home'); showInside('home'); if (fromHatch) { const [hx, , hz] = homeHatch(0); placeHero(hx + 0.9, IN_Y, hz - 0.6, Math.PI * 0.75); } else { const [x, z] = homeDoor(); placeHero(x, IN_Y, z + 0.4, 0); } }
 function homePhys(p) { const { x: X, z: Z, w: W, d: D } = HOME, m = 0.4; p.x = Math.max(X - W / 2 + m, Math.min(X + W / 2 - m, p.x)); p.z = Math.max(Z - D / 2 + m, Math.min(Z + D / 2 - m, p.z));
