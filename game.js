@@ -1128,6 +1128,7 @@ function drawMap() {
     const r = (bigMap ? 9 : 6) * dpr; mctx.fillStyle = ft ? '#ff9f40' : part ? '#3ee6c9' : '#ff4d6a'; mctx.strokeStyle = '#0b0f1a'; mctx.lineWidth = 2 * dpr; mctx.beginPath(); mctx.arc(x, y, r, 0, 7); mctx.fill(); mctx.stroke();
     mctx.fillStyle = '#fff'; mctx.font = `800 ${Math.round(r * 1.3)}px system-ui`; mctx.textAlign = 'center'; mctx.textBaseline = 'middle'; mctx.fillText(ft ? '▲' : part ? '!' : '☠', x, y + dpr); }
   if (STORY.relics.ruins) for (const po of pageObjs) if (!STORY.pages[po.pg.id] && po.pg.camp) { const x = (po.x / S * N - ox) * k, y = ((1 - po.z / S) * N - oy) * k; mctx.fillStyle = '#fff1b0'; mctx.font = `${Math.round(12 * dpr)}px system-ui`; mctx.textAlign = 'center'; mctx.fillText('📖', x, y); }
+  if (bigMap && STORY.seen.npc1 && typeof NPC !== 'undefined') for (const t of NPC.tokens) if (!(STORY.tokens || {})[t.id]) { const x = (t.x / S * N - ox) * k, y = ((1 - t.z / S) * N - oy) * k; mctx.font = `${Math.round(13 * dpr)}px system-ui`; mctx.textAlign = 'center'; mctx.fillText('⭐', x, y); } // жетоны Лёхи после разговора с ним
   if (mark && mark.space === 'out') drawMarkAt((mark.x / S * N - ox) * k, ((1 - mark.z / S) * N - oy) * k, cw, dpr);
   const x = (p.x / S * N - ox) * k, y = ((1 - p.z / S) * N - oy) * k, a = 8 * dpr;
   mctx.save(); mctx.translate(x, y); mctx.rotate(heroYaw); mctx.fillStyle = '#e8262b'; mctx.strokeStyle = '#fff'; mctx.lineWidth = 2 * dpr;
@@ -3486,7 +3487,7 @@ function buildNpc() {
 function talkNpc() {
   const n = tokN(), p = [NPC.x, groundY(NPC.x, NPC.z), NPC.z], cam = [p[0] + Math.sin(NPC.m.rotation.y) * 3.2 + 1, p[1] + 2.2, p[2] + Math.cos(NPC.m.rotation.y) * 3.2], look = [p[0], p[1] + 1.7, p[2]];
   const L = [];
-  if (!STORY.seen.npc1) { STORY.seen.npc1 = 1; L.push(['hero', 'Скелет. Говорящий скелет.'], ['lexa', 'Не Матвей я. Лёха. Искатель номер четыре. Был. Теперь вот... на полставки привидение.'], ['lexa', 'По острову валяются наши жетоны, пять штук. Принеси — подарю кое-что для твоего джетпака. Мне он уже, сам понимаешь, ни к чему.']); }
+  if (!STORY.seen.npc1) { STORY.seen.npc1 = 1; L.push(['hero', 'Скелет. Говорящий скелет.'], ['lexa', 'Не Матвей я. Лёха. Искатель номер четыре. Был. Теперь вот... на полставки привидение.'], ['lexa', 'По острову валяются наши жетоны, пять штук. Принеси — подарю кое-что для твоего джетпака. Мне он уже, сам понимаешь, ни к чему.'], ['lexa', 'Где лежат — отметил тебе на большой карте звёздочками. Высоко лежат, без джетпака не достанешь.']); }
   else if (n >= TOK_N && !STORY.flags.jetBoost) { STORY.flags.jetBoost = 1; L.push(['lexa', 'Все пять! Пятеро нас было, пятеро и вернулись. Держи усилитель: джетпак тянет сильнее и жрёт меньше.'], ['eho', 'Установлено. Тяга плюс тридцать процентов, расход минус двадцать. Лёха, ты лучший мёртвый инженер.']); }
   else { const tips = [
     [1, 'Дом Матвея за мной. Заходи, не стесняйся, он всё равно не вернётся.'], [2, 'Люк под ковром. Матвей всегда прятал самое важное под ковром. И пиво.'],
