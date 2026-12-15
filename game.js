@@ -3172,6 +3172,7 @@ function cutBunker() {
   ], () => { STORY.pages.p8 = 1; QUEST.step = 5; updateQuestUI(); saveGame(); });
 }
 function cutBossIntro(m) {
+  const over = Math.max(0, (P.lvl || 1) - 8); if (over && !m.scaled) { m.scaled = 1; m.hpMax = Math.round(m.hpMax * (1 + Math.min(1, 0.15 * over))); m.hp = m.hpMax; m.dmg = Math.round(m.dmg * (1 + Math.min(0.4, 0.06 * over))); } // Страж растёт вместе с героем, если тот пришёл прокачанным
   const bp = [m.x, m.g.position.y, m.z];
   cutPlay([
     { from: heroP(2.5), to: offP(bp, 9, 4, 9), look: offP(bp, 0, 3, 0), dur: 4, who: 'boss', line: 'СЕДЬМОЙ. ТЫ ПРИНЁС ИХ.', fn: () => { mobVoice(m, 'alert'); P.shake = 0.6; } },
