@@ -2263,6 +2263,7 @@ function buildCamps() {
     const cloth = new THREE.MeshLambertMaterial({ map: tentTex(), color: c.type === 'ape' ? 0xdfe6ec : c.type === 'toad' ? 0x8fb07a : 0xb08a66, side: THREE.DoubleSide });
     for (let i = 0; i < 2; i++) { const a = 1.2 + i * 2.6, tx = c.x + Math.cos(a) * 7, tz = c.z + Math.sin(a) * 7; if (!landAt(tx, tz)) continue;
       const tent = new THREE.Mesh(new THREE.ConeGeometry(2.1, 2.8, 7, 1, true), cloth); tent.position.set(tx, groundY(tx, tz) + 1.4, tz); tent.rotation.y = a; mobRoot.add(tent); }
+    act(c.x - 1.9, c.z + 0.6, y, 'Отдохнуть у костра', () => !P.indoors && !CUT.on && !REST.on && c.mobs && c.mobs.length && c.mobs.every(m => m.dead) && !mobs.some(m => !m.dead && Math.hypot(m.x - c.x, m.z - c.z) < 35), () => restAt(c));
     // деталь рации появляется на костре, когда логово зачищено
     if (c.part) { const R = RELICS[c.id], p = new THREE.Group(); const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), new THREE.MeshLambertMaterial({ color: R.col, emissive: R.col, emissiveIntensity: 0.6 })); gem.position.y = 0.35; gem.scale.y = 1.5; p.add(gem); p.userData.gem = gem;
       const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, 0.3, 8), new THREE.MeshLambertMaterial({ color: 0x55504a })); ped.position.y = -0.25; p.add(ped);
@@ -2363,7 +2364,7 @@ function updateMobs(dt) {
     else {
       const seeHero = alive && !P.indoors && Math.abs(p.y - groundY(m.x, m.z)) < (T.boss ? 30 : 16);
       // заметил героя: короткая пауза с разворотом, потом зовёт своих и бежит
-      if ((m.state === 'idle' || m.state === 'home') && seeHero && d < 70 && hd < 75 && (d < T.aggro || m.aggroT > 0)) { m.state = 'alert'; m.alertT = 0.55; alertNear(m); if (SND.ready && mobT - (SND.lastAlert || -9) > 1.5) { SND.lastAlert = mobT; mobVoice(m, 'alert'); } }
+      if ((m.state === 'idle' || m.state === 'home') && seeHero && d < 70 && hd < 75 && (d < T.aggro * (1 - 0.3 * (typeof WX !== 'undefined' ? WX.r : 0)) || m.aggroT > 0)) { m.state = 'alert'; m.alertT = 0.55; alertNear(m); if (SND.ready && mobT - (SND.lastAlert || -9) > 1.5) { SND.lastAlert = mobT; mobVoice(m, 'alert'); } }
       if (m.state === 'alert') { face = [dx, dz]; m.alertT -= dt; if (m.alertT <= 0) m.state = 'chase'; }
       if ((m.state === 'chase' || m.state === 'charge' || m.state === 'flee') && (!seeHero || hd > 80 || d > 75)) { m.state = 'home'; m.fled = false; }
       if (m.state === 'home') { want = m.home; spd = T.spd * 0.75; if (hd < 2) m.state = 'idle'; m.hp = Math.min(m.hpMax, m.hp + m.hpMax * 0.05 * dt); }
@@ -3573,6 +3574,41 @@ function ammoChest() {
     mkItem('bow', ...g2w(1.9, 0.9), 0.3, true); mkItem('arrows', ...g2w(2.15, 0.6), 0, true); mkItem('arrows', ...g2w(2.15, 1.1), 0, true); }, 700); }
 CMDS.resin = () => { for (let i = 0; i < 3; i++) invGive('resin'); for (let i = 0; i < 9; i++) invGive('crystal'); toast('+3 🟠 смолы и +9 💎'); }; CMDS.cell = () => { invGive('cell'); toast('+1 🔋 ячейка'); };
 CMD_LIST.push(['resin', 'смола и кристаллы для крафта'], ['cell', 'топливная ячейка']);
+// ================= ПОГОДА: дождь и гроза =================
+const WX = { r: 0, tgt: 0, t: 150, mesh: null, noise: null, ng: null, flash: 0, boltT: 8, firstSaid: false };
+{ const n = 2600, pos = new Float32Array(n * 6); for (let i = 0; i < n; i++) { const x = (Math.random() - 0.5) * 50, y = Math.random() * 40 - 20, z = (Math.random() - 0.5) * 50; pos.set([x, y, z, x + 0.06, y - 1.1, z + 0.04], i * 6); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  WX.mesh = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xd0dceb, transparent: true, opacity: 0, depthWrite: false })); WX.mesh.frustumCulled = false; WX.mesh.visible = false; scene.add(WX.mesh); }
+function rainNoise() { const c = SFX.ctx; if (!c || WX.noise) return; const len = c.sampleRate * 2, b = c.createBuffer(1, len, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  const s = c.createBufferSource(); s.buffer = b; s.loop = true; const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600; const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 300;
+  const g = c.createGain(); g.gain.value = 0; s.connect(hp); hp.connect(lp); lp.connect(g); g.connect(SFX.master); s.start(); WX.noise = s; WX.ng = g; }
+function updateWeather(dt) {
+  if (CUT.on && WX.tgt > 0 && WX.r < 0.05) WX.tgt = 0; // кат-сцены без дождя
+  WX.t -= dt; if (WX.t <= 0) { if (WX.tgt > 0) { WX.tgt = 0; WX.t = 240 + Math.random() * 300; } else if (Math.random() < 0.45 && !CUT.on && QUEST.step >= 3) { WX.tgt = Math.random() < 0.35 ? 1 : 0.6; WX.t = 120 + Math.random() * 150; } else WX.t = 180 + Math.random() * 200; }
+  WX.r += Math.max(-dt / 12, Math.min(dt / 12, WX.tgt - WX.r));
+  const r = WX.r, out = !P.indoors; WX.mesh.visible = r > 0.02 && out;
+  if (WX.mesh.visible) { const c = camera.position, pa = WX.mesh.geometry.attributes.position, a = pa.array, fall = dt * 26;
+    for (let i = 0; i < a.length; i += 6) { a[i + 1] -= fall; a[i + 4] -= fall; if (a[i + 4] < -20) { const nx = (Math.random() - 0.5) * 50, nz = (Math.random() - 0.5) * 50, ny = 14 + Math.random() * 8; a.set([nx, ny, nz, nx + 0.06, ny - 1.1, nz + 0.04], i); } }
+    pa.needsUpdate = true; WX.mesh.position.set(c.x, c.y, c.z); WX.mesh.material.opacity = 0.8 * r; }
+  if (r > 0.01) { sun.intensity *= 1 - 0.62 * r; if (hemiL) hemiL.intensity *= 1 - 0.42 * r;
+    if (out) { scene.fog.color.lerp(_tmpC.setRGB(0.42, 0.46, 0.5).multiplyScalar(Math.max(0.25, sun.intensity / 0.95 + 0.2)), r * 0.7); if (scene.background && scene.background.isColor) scene.background.copy(scene.fog.color); if (!CUT.on) scene.fog.far *= 1 - 0.38 * r; skyMesh.material.color.lerp(_tmpC.setRGB(0.55, 0.58, 0.62), r * 0.6); } }
+  if (SFX.ctx && SFX.ctx.state === 'running') { if (!WX.noise && r > 0.01) rainNoise(); if (WX.ng) WX.ng.gain.value = r * (out ? 0.22 : 0.07); }
+  if (r > 0.05 && !WX.firstSaid && out && typeof say === 'function') { WX.firstSaid = true; say('eho', 'Дождь. Костюм не промокнет, а вот звери под дождём слышат хуже — подкрадываться проще.'); }
+  // гроза: молнии при сильном дожде
+  if (r > 0.8 && out) { WX.boltT -= dt; if (WX.boltT <= 0) { WX.boltT = 9 + Math.random() * 16; WX.flash = 1; const d = 300 + Math.random() * 900; setTimeout(() => { if (typeof snd === 'function') { snd('boom', 0.55 * (1 - d / 1400), 0.42); snd('boom', 0.3 * (1 - d / 1400), 0.3); } }, d / 343 * 1000); } }
+  if (WX.flash > 0) { WX.flash -= dt * 4; const f = Math.max(0, WX.flash) * (Math.random() < 0.5 ? 1 : 0.4); if (hemiL) hemiL.intensity += f * 1.6; if (out) scene.fog.color.lerp(_tmpC.setRGB(0.85, 0.88, 1), f * 0.5); }
+}
+var rainK = () => WX.r; // мобам под дождём хуже слышно
+// ================= ПРИВАЛ У КОСТРА =================
+const REST = { on: false };
+function restAt(c) {
+  REST.on = true; let ov = $('restOv'); if (!ov) { ov = document.createElement('div'); ov.id = 'restOv'; ov.style.cssText = 'position:fixed;inset:0;background:#000;opacity:0;transition:opacity 1.1s;z-index:60;pointer-events:none;display:flex;align-items:center;justify-content:center;color:#ffd9a0;font:600 18px system-ui;text-align:center;text-shadow:0 2px 8px #000'; document.body.appendChild(ov); }
+  const night = isNight(); ov.textContent = night ? 'Ночь у костра… 🔥' : 'Привал у костра… 🔥'; ov.style.opacity = '0.92'; if (typeof snd === 'function') { snd('cloth2', 0.6); snd('fire', 0.5); }
+  setTimeout(() => { P.hp = P.hpMax; if (night) { const L = DAY.len, ph = (DAY.t % L) / L; DAY.t += ((ph > 0.5 ? 1.04 : 0.04) - ph) * L; } else DAY.t += DAY.len * 0.08;
+    for (const cc of CAMPS) if (cc !== c && cc.respawnT > 0) cc.respawnT = Math.max(1, cc.respawnT - 120); // пока спишь, остров оживает
+    if (typeof saveGame === 'function') saveGame(); ov.textContent = night ? 'Утро. Сохранено' : 'Силы восстановлены. Сохранено'; }, 1300);
+  setTimeout(() => { ov.style.opacity = '0'; REST.on = false; if (typeof sayOnce === 'function') sayOnce('rest1', 'eho', 'Костры зачищенных логов — твои. Отдых лечит, сохраняет игру, а если умрёшь, костюм вернёт тебя к ближайшему из них.'); }, 2900);
+}
 function goHome(fromHatch) { setInside('home'); showInside('home'); if (fromHatch) { const [hx, , hz] = homeHatch(0); placeHero(hx + 0.9, IN_Y, hz - 0.6, Math.PI * 0.75); } else { const [x, z] = homeDoor(); placeHero(x, IN_Y, z + 0.4, 0); } }
 function homePhys(p) { const { x: X, z: Z, w: W, d: D } = HOME, m = 0.4; p.x = Math.max(X - W / 2 + m, Math.min(X + W / 2 - m, p.x)); p.z = Math.max(Z - D / 2 + m, Math.min(Z + D / 2 - m, p.z));
   for (const [bx, bz, hw, hd] of HOME.boxes) { const dx = p.x - bx, dz = p.z - bz; if (Math.abs(dx) < hw && Math.abs(dz) < hd) { if (hw - Math.abs(dx) < hd - Math.abs(dz)) p.x = bx + Math.sign(dx) * hw; else p.z = bz + Math.sign(dz) * hd; } } }
@@ -3581,7 +3617,7 @@ function updateHome(dt) { if (P.indoors !== 'home' || !ind.home) return; if (QUE
   const n = typeof isNight === 'function' && isNight(); HOME.winM.color.setHex(n ? 0x152040 : 0x9fd3ff); }
 
 function updateExtra(dt) {
-  updateHitDir(dt); updateSnd(dt); updateStory(dt); updateHome(dt); updateHomeDecor(dt); updateNpc(dt); updateCraft(dt);
+  updateHitDir(dt); updateSnd(dt); updateStory(dt); updateHome(dt); updateHomeDecor(dt); updateNpc(dt); updateCraft(dt); updateWeather(dt);
   updateSfx(dt);
   saveT += dt; if (saveT > 12) { saveT = 0; saveGame(); }
   P.bloom = Math.max(0, (P.bloom || 0) - dt * 0.09); updatePops(dt);
