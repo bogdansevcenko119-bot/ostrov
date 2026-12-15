@@ -621,7 +621,7 @@ const protos = {};
   try {
     const hut = fitModel((await loadGLB('hut.txt')).scene, 4.96 * HUT_K, 'y', true); protos.hut = hut;
     hut.traverse(o => { if (o.isMesh) { o.material.side = THREE.DoubleSide; if (o.material.transparent) { o.material.transparent = false; o.material.alphaTest = 0.4; } } });
-    for (const yd of yards) { const h = hut.clone(); h.position.set(yd.x, yd.y - 0.15, yd.z); h.rotation.y = yd.rot; scene.add(h); }
+    for (const yd of yards) { const h = hut.clone(); h.position.set(yd.x, yd.y - 0.15, yd.z); h.rotation.y = yd.rot; scene.add(h); yd.hutObj = h; } if (typeof decorHome === 'function') decorHome();
   } catch (e) { console.warn('хижина не загрузилась', e); }
   try {
     const root = fitModel((await loadGLB('fence.txt')).scene, FENCE_L + 0.04, 'x', true); root.updateMatrixWorld(true); protos.fence = root; restoreBuilt();
@@ -2092,13 +2092,13 @@ function updateIndoor(dt) {
 
 // ================= монстры, логова и сюжет «Объект-7» =================
 const MOBT = {
-  skel:  { name: 'Скелет',          model: 'skel', h: 2.3, hp: 80,  dmg: 8,  spd: 4.9, range: 2.0, cd: 1.3, aggro: 20, r: 0.55, lvl: 1, sword: true, res: { gun: 0.6, arrow: 0.8, melee: 1.3 } },
-  archer: { name: 'Скелет-лучник',  model: 'skel', h: 2.3, hp: 70,  dmg: 12, spd: 4.6, range: 24, cd: 2.6, aggro: 32, r: 0.55, lvl: 2, bow: true, tint: [0.62, 0.78, 1.0], res: { gun: 0.6, arrow: 0.8, melee: 1.3 } },
-  skel2: { name: 'Скелет-рыцарь',   model: 'skel', h: 2.8, hp: 260, dmg: 20, spd: 5.2, range: 2.3, cd: 1.1, aggro: 24, r: 0.65, lvl: 4, sword: true, tint: [0.95, 0.38, 0.32], res: { gun: 0.6, arrow: 0.8, melee: 1.3 } },
-  toad:  { name: 'Жаба-воин',       model: 'toad', h: 2.2, hp: 200, dmg: 15, spd: 5.5, range: 2.1, cd: 1.6, aggro: 26, r: 0.7,  lvl: 3, leap: 25, spit: true },
-  boss:  { name: 'Страж цитадели', model: 'boss', h: 4.4, hp: 2000, dmg: 45, spd: 4.2, range: 3.6, cd: 2.0, aggro: 34, r: 1.5, lvl: 8, boss: true, leap: 40, an: { idle: 'Idle', run: 'Run', attack: ['Attack.Powerfull', 'Attack.Light'], death: 'Death' } },
+  skel:  { name: 'Пустой',          model: 'skel', h: 2.3, hp: 80,  dmg: 8,  spd: 4.9, range: 2.0, cd: 1.3, aggro: 20, r: 0.55, lvl: 1, sword: true, res: { gun: 0.6, arrow: 0.8, melee: 1.3 } },
+  archer: { name: 'Пустой-стрелок',  model: 'skel', h: 2.3, hp: 70,  dmg: 12, spd: 4.6, range: 24, cd: 2.6, aggro: 32, r: 0.55, lvl: 2, bow: true, tint: [0.62, 0.78, 1.0], res: { gun: 0.6, arrow: 0.8, melee: 1.3 } },
+  skel2: { name: 'Рыцарь Печати',   model: 'skel', h: 2.8, hp: 260, dmg: 20, spd: 5.2, range: 2.3, cd: 1.1, aggro: 24, r: 0.65, lvl: 4, sword: true, tint: [0.95, 0.38, 0.32], res: { gun: 0.6, arrow: 0.8, melee: 1.3 } },
+  toad:  { name: 'Жаба-страж',       model: 'toad', h: 2.2, hp: 200, dmg: 15, spd: 5.5, range: 2.1, cd: 1.6, aggro: 26, r: 0.7,  lvl: 3, leap: 25, spit: true },
+  boss:  { name: 'Страж-Матвей', model: 'boss', h: 4.4, hp: 2000, dmg: 45, spd: 4.2, range: 3.6, cd: 2.0, aggro: 34, r: 1.5, lvl: 8, boss: true, leap: 40, an: { idle: 'Idle', run: 'Run', attack: ['Attack.Powerfull', 'Attack.Light'], death: 'Death' } },
   ghost: { name: 'Призрак искателя', model: 'skel', h: 2.4, hp: 90, dmg: 14, spd: 6.0, range: 2.1, cd: 1.2, aggro: 45, r: 0.55, lvl: 3, sword: true, tint: [0.55, 0.9, 1.0], res: { gun: 0.8, arrow: 0.8, melee: 1.2 } },
-  ape:   { name: 'Снежный громила', model: 'ape',  h: 3.4, hp: 600, dmg: 30, spd: 4.6, range: 2.9, cd: 2.4, aggro: 26, r: 1.1,  lvl: 5 },
+  ape:   { name: 'Ледяной громила', model: 'ape',  h: 3.4, hp: 600, dmg: 30, spd: 4.6, range: 2.9, cd: 2.4, aggro: 26, r: 1.1,  lvl: 5 },
 };
 const CAMPS = [
   { id: 'ruins',  name: 'Логово в руинах',      u: 0.79, v: 0.26, off: [0.0, 0.07], type: 'skel',  archers: 2, n: 8, lvl: [1, 2], part: true },
@@ -2812,6 +2812,7 @@ try { const v = JSON.parse(localStorage.getItem('island_snd') || 'null'); if (v)
 // iPhone: звук WebAudio глушится переключателем «без звука», если сессия не «playback»; включаем её и тихую дорожку <audio>
 const SILENT_WAV = 'data:audio/wav;base64,UklGRl4RAABXQVZFZm10IBAAAAABAAEAIlYAAESsAAACABAAZGF0YToRAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=';
 function sfxUnlockIOS() {
+  if (!SFX.ttsOk && window.speechSynthesis) { SFX.ttsOk = 1; try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch (e) {} }
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
   if (!SFX.tag) { try { const a = SFX.tag = document.createElement('audio'); a.src = SILENT_WAV; a.loop = true; a.setAttribute('playsinline', ''); a.volume = 0.01; } catch (e) {} }
   if (SFX.tag && SFX.tag.paused) { const pr = SFX.tag.play(); if (pr && pr.catch) pr.catch(() => {}); }
@@ -2856,6 +2857,8 @@ function sfx(name, x, z, m) {
     case 'dash': _noise(t, 0.18, 0.25, 1200, 'bandpass', 400, 2); break;
     case 'nitro': _noise(t, 0.8, 0.5, 2000, 'bandpass', 300, 1.5); break;
     case 'click': _tone(t, 660, 0.04, 'square', 0.08); break;
+    case 'splash': _noise(t, 0.6, 0.7, 1800, 'lowpass', 250); _noise(t + 0.05, 0.4, 0.25, 4000, 'highpass'); break;
+    case 'swim': _noise(t, 0.35, 0.22, 900, 'bandpass', 500, 1.2); break;
   }
 }
 function updateSfx(dt) {
@@ -2868,7 +2871,10 @@ function updateSfx(dt) {
   const sf = $('sFull'); if (sf) { const row = document.createElement('div'); row.className = 'row';
     row.innerHTML = `<label>Звук <b id="sVolV"></b></label><input type="range" id="sVol" min="0" max="1" step="0.05">`; sf.parentNode.insertBefore(row, sf);
     const r = $('sVol'); r.value = SFX.on ? SFX.vol : 0; $('sVolV').textContent = Math.round(r.value * 100) + '%';
-    r.oninput = () => { SFX.vol = +r.value; SFX.on = SFX.vol > 0; $('sVolV').textContent = Math.round(SFX.vol * 100) + '%'; sfxInit(); sfxSetVol(); }; } }
+    r.oninput = () => { SFX.vol = +r.value; SFX.on = SFX.vol > 0; $('sVolV').textContent = Math.round(SFX.vol * 100) + '%'; sfxInit(); sfxSetVol(); };
+    const row2 = document.createElement('div'); row2.className = 'row'; row2.innerHTML = `<label>Музыка <b id="sMusV"></b></label><input type="range" id="sMus" min="0" max="1" step="0.05">`; sf.parentNode.insertBefore(row2, sf);
+    const r2 = $('sMus'); setTimeout(() => { r2.value = MUS.vol; $('sMusV').textContent = Math.round(MUS.vol * 100) + '%'; }, 0);
+    r2.oninput = () => { MUS.vol = +r2.value; $('sMusV').textContent = Math.round(MUS.vol * 100) + '%'; try { localStorage.setItem('island_mus', JSON.stringify(MUS.vol)); } catch (e) {} }; } }
 
 // индикатор: откуда прилетел удар (красная дуга у края экрана)
 const HDIR = [];
@@ -2900,7 +2906,13 @@ function sndLoop(key, vol = 0) {
 function sndStartLoops() {
   const L = SND.loops; L.jet = sndLoop('jet'); L.engine = sndLoop('engine');
   for (const k of ['wind', 'birds', 'crickets', 'river', 'fire', 'drone']) SND.amb[k] = sndLoop(k);
+  // музыка грузится отдельно, после звуков
+  fetch('mus.txt?v=' + (window.APP_V || 1)).then(r => r.text()).then(t => { const j = JSON.parse(t), c = SFX.ctx; let left = 2;
+    for (const k in j) { const b = atob(j[k]), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+      const done = buf => { if (buf) SND.buf[k] = buf; if (--left === 0) SND.mus = { calm: sndLoop('m_calm'), fight: sndLoop('m_fight') }; };
+      try { const pr = c.decodeAudioData(u.buffer, done, () => done(null)); if (pr && pr.catch) pr.catch(() => {}); } catch (e) { done(null); } } }).catch(() => {});
 }
+const MUS = { vol: 0.6, fight: 0 }; try { const v = JSON.parse(localStorage.getItem('island_mus') || 'null'); if (v !== null) MUS.vol = v; } catch (e) {}
 // проиграть запись: громкость, высота, точка в мире (затухание и панорама)
 function snd(key, vol = 1, rate = 1, x, z) {
   const c = SFX.ctx; if (!c || !SFX.on || c.state !== 'running') return; const b = SND.buf[key]; if (!b) return false;
@@ -2927,8 +2939,8 @@ function sfxSample(name, x, z, m) {
     case 'mbow': snd('bow', 0.5, 1.15, x, z); return true;
     case 'spit': snd('spit', 0.6, 1.3, x, z); return true;
     case 'swing': snd(rpick('swing1', 'swing2', 'swing3'), 0.8); snd(rpick('whoosh', 'whoosh2'), 0.35, 1.2); snd(rpick('cloth1', 'cloth2'), 0.25); return true;
-    case 'hit': snd('slash', 0.7, 1, x, z); snd('imp_soft', 0.5, 1, x, z); if (m && Math.random() < 0.35) mobVoice(m, 'hurt'); return true;
-    case 'bone': snd('imp_bone', 0.9, 0.9, x, z); snd('imp_punch', 0.35, 1.2, x, z); if (m && Math.random() < 0.3) mobVoice(m, 'hurt'); return true;
+    case 'hit': if (P.weapon && P.weapon.k === 'sword') snd('slash', 0.7, 1, x, z); else snd('imp_punch', 0.45, 1.3, x, z); snd('imp_soft', 0.5, 1, x, z); if (m && Math.random() < 0.35) mobVoice(m, 'hurt'); return true;
+    case 'bone': if (P.weapon && P.weapon.k === 'sword') snd('slash', 0.5, 1.1, x, z); snd('imp_bone', 0.9, 0.9, x, z); snd('imp_punch', 0.35, 1.2, x, z); if (m && Math.random() < 0.3) mobVoice(m, 'hurt'); return true;
     case 'hurt': snd(rpick('grunt1', 'grunt2', 'grunt3', 'grunt4'), 0.7); snd('imp_punch', 0.45); return true;
     case 'die': if (m) mobVoice(m, 'die'); else snd('grunt5', 0.8); snd('drop', 0.5, 0.8, x, z); return true;
     case 'boom': snd('boom', 1, 1, x, z); return true;
@@ -2943,7 +2955,7 @@ function sfxSample(name, x, z, m) {
 }
 // поверхность под ногами
 function surfaceAt() {
-  const p = hero.position; if (P.indoors) return P.indoors === 'garage' && !inR(R_G2, p.x, p.z) && !/Туннель/.test(($('region') || {}).textContent || '') ? 'wood' : 'stone';
+  const p = hero.position; if (P.indoors) return P.indoors === 'home' ? 'wood' : 'stone';
   const u = p.x / S, v = p.z / S; if (roadDist(u, v) < RHW * 1.1) return 'stone'; const r = regionAt(u, v) || ''; if (/Снеж/.test(r)) return 'snow'; if (/Руин|Замок|Цитад/.test(r) && slopeAt(u, v) > 0.25) return 'stone'; return 'grass';
 }
 let _ambT = 0;
@@ -2967,6 +2979,7 @@ function updateSnd(dt) {
   if (pr.tr !== undefined && P.treasures > pr.tr) { snd('latch', 0.8); snd('creak', 0.6); setTimeout(() => snd('coins', 0.8), 350); } pr.tr = P.treasures;
   if (pr.fu !== undefined && P.fuel - pr.fu > 3 && !P.inf) { snd('glass', 0.7, 1.3); snd('glass2', 0.3, 1.6); } pr.fu = P.fuel;
   if (pr.co !== undefined && SHOP.coins > pr.co) snd('coins', 0.5, 1.1); pr.co = SHOP.coins;
+  if (pr.sw !== undefined && P.swimming && !pr.sw) { sfx('splash'); } pr.sw = P.swimming; if (P.swimming && hs > 0.5) { SND.swD = (SND.swD || 0) + hs * dt; if (SND.swD > 1.6) { SND.swD = 0; sfx('swim'); } }
   // мотор байка
   const on = rb && rb.eng === 2; if (pr.eng !== on) { if (on) { snd('metalclick', 0.6); } pr.eng = on; }
   const L = SND.loops;
@@ -2981,6 +2994,10 @@ function updateSnd(dt) {
     let wd = 1e9; if (out) { const rd = riverDist(u, v); wd = rd.r >= 0 ? Math.max(0, rd.d - rd.hw) * S : 1e9; for (let i = 0; i < 6 && wd > 8; i++) { const a = i * 1.047, x = p.x + Math.cos(a) * 18, z = p.z + Math.sin(a) * 18; if (waterLevel(x, z) > groundY(x, z)) wd = 18; } }
     set('river', out ? Math.max(0, 0.45 * (1 - wd / 45)) : 0);
     let fd = 1e9; if (out) for (const c2 of CAMPS) if (c2.fire && c2.fire.visible) fd = Math.min(fd, Math.hypot(c2.x - p.x, c2.z - p.z)); set('fire', Math.max(0, 0.5 * (1 - fd / 22)), 0.6);
+    // музыка: спокойная днём, боевая — когда рядом дерутся
+    if (SND.mus) { let ch = 0; for (const m of mobs) if (!m.dead && (m.state === 'chase' || m.state === 'charge' || m.state === 'leap') && Math.hypot(m.x - p.x, m.z - p.z) < (m.T.boss ? 70 : 35)) ch += m.T.boss ? 3 : 1;
+      MUS.fight = ch >= 2 ? Math.min(1, MUS.fight + 0.25) : Math.max(0, MUS.fight - 0.06); const calm = (P.indoors === 'home' ? 0.6 : out && !night ? 1 : 0.15) * (1 - MUS.fight);
+      if (SND.mus.calm) SND.mus.calm.g.gain.setTargetAtTime(0.32 * MUS.vol * calm, t, 1.5); if (SND.mus.fight) SND.mus.fight.g.gain.setTargetAtTime(0.4 * MUS.vol * MUS.fight, t, MUS.fight > 0.5 ? 0.6 : 2); }
     set('drone', P.indoors && P.indoors !== 'garage' || (typeof mystic === 'number' && mystic > 0) ? 0.22 : (P.indoors ? 0.08 : 0), 1.5); }
   // шаги ближних мобов
   for (const m of mobs) { if (m.dead || !m.g.visible) continue; const d = Math.hypot(m.x - p.x, m.z - p.z); if (d > 26) continue; const sp = Math.hypot(m.vx || 0, m.vz || 0); if (sp < 1) continue;
@@ -3045,7 +3062,7 @@ function voxStop() { try { speechSynthesis.cancel(); } catch (e) {} }
 #cutChoice button{padding:14px 16px;border-radius:14px;border:1px solid rgba(255,255,255,.25);background:rgba(10,14,22,.82);color:#fff;font:700 16px system-ui;text-align:left}
 #cutChoice button small{display:block;font-weight:500;color:#9ab;margin-top:4px;font-size:12px}
 body.cut #hud,body.cut #quest,body.cut .b,body.cut .pill,body.cut #map,body.cut #joy,body.cut #ring,body.cut #knob,body.cut #xhair,body.cut #wp,body.cut #radio,body.cut #menuB,body.cut #coinT,body.cut #toast{visibility:hidden!important}
-#radio{position:fixed;left:50%;top:max(8px,env(safe-area-inset-top));transform:translateX(-50%);z-index:30;max-width:min(70vw,560px);padding:7px 14px 8px;border-radius:12px;background:rgba(8,12,20,.72);border:1px solid rgba(62,230,201,.35);color:#eef;font:600 13px/1.35 system-ui;opacity:0;transition:opacity .35s;pointer-events:none;text-align:center}
+#radio{position:fixed;left:50%;top:max(8px,env(safe-area-inset-top));transform:translateX(-50%);z-index:30;width:max-content;max-width:max(220px,calc(100vw - 500px));padding:7px 14px 8px;border-radius:12px;background:rgba(8,12,20,.72);border:1px solid rgba(62,230,201,.35);color:#eef;font:600 13px/1.35 system-ui;opacity:0;transition:opacity .35s;pointer-events:none;text-align:center}
 #radio b{font-size:10px;letter-spacing:.16em;margin-right:6px}
 #wp{position:fixed;left:0;top:0;z-index:6;pointer-events:none;display:none;transform:translate(-50%,-50%);text-align:center;color:#ffe9a8;font:800 12px system-ui;text-shadow:0 1px 3px #000}
 #wp i{display:block;width:16px;height:16px;margin:0 auto 2px;border:2px solid #ffd166;transform:rotate(45deg);background:rgba(255,209,102,.25);box-shadow:0 0 10px rgba(255,209,102,.6)}
@@ -3102,7 +3119,9 @@ function cutIntro() {
     { from: offP(h, 30, 26, 34), to: offP(h, 14, 12, 18), look: offP(h, 0, 2, 0), dur: 5, who: 'eho', line: 'Говорят, ночью здесь встают мёртвые. Не верь всему, что слышишь. Особенно мне. Раскрываю планер.' },
   ], () => introDrop());
 }
-function introDrop() { const y = yards[4], [x, z] = hutFront(4.4 * HUT_K + 14); placeHero(x, groundY(x, z) + 46, z, y.rot); P.grounded = false; P.gliding = true; QUEST.step = 1; STORY.flags.introDone = 1; updateQuestUI(); saveGame(); }
+const CAMP_LINES = { forest: 'Стоянка в лесу. Пустые здесь слабые, хорошее место размяться.', ruins: 'Древние руины. Лучники на камнях, держи их в поле зрения. Реликвия где-то у костра.', lake: 'Гнездо жаб. Они плюются ядом и прыгают. Уходи вбок, когда видишь замах.', castle: 'Застава у замка. Рыцари Печати парируют удары. Бей, когда они замахиваются.', snow: 'Берлога громил. Громила рычит перед рывком — это твой сигнал отпрыгнуть.', citadel: 'Тёмная цитадель. Пульс Матвея... он здесь.' };
+function campLines() { if (P.indoors || CUT.on) return; const p = hero.position; for (const c of CAMPS) { if (c.x === undefined || STORY.seen['camp_' + c.id]) continue; if (Math.hypot(c.x - p.x, c.z - p.z) < 85) sayOnce('camp_' + c.id, 'eho', CAMP_LINES[c.id] || 'Логово рядом.'); } }
+function introDrop() { const y = yards[4], [x, z] = hutFront(4.4 * HUT_K + 14); placeHero(x, groundY(x, z) + 46, z, y.rot); P.grounded = false; P.gliding = true; QUEST.step = 1; STORY.flags.introDone = 1; updateQuestUI(); saveGame(); setTimeout(() => say('eho', 'Джойстик слева — идти, правая половина экрана — камера. Прыжок в воздухе раскрывает и складывает планер. Дом Матвея прямо под тобой.'), 2500); }
 function cutHome() {
   const t = homeTable();
   cutPlay([
@@ -3263,6 +3282,7 @@ function updateStory(dt) {
   if (s === 2 && P.inv.some(e => GUN[e.k])) { QUEST.step = 3; updateQuestUI(); say('eho', 'Оружие Матвея. Он ухаживал за ним лучше, чем за собой. Логова отмечены на карте черепами.'); saveGame(); }
   if (s >= 3 && s < 4 && relicN() >= 4 && !CUT.on && !STORY.flags.allRel) { STORY.flags.allRel = 1; cutAllRelics(); }
   if (s === 5 && !CUT.on && !STORY.flags.bossIntro) { const c = CAMPS.find(q => q.id === 'citadel'), m = c && c.mobs[0]; if (m && !m.dead && Math.hypot(m.x - hero.position.x, m.z - hero.position.z) < 48) { STORY.flags.bossIntro = 1; cutBossIntro(m); } }
+  if (storyT % 1 < dt) campLines();
   // перки реликвий
   if (STORY.relics.snow && !P.jetting && P.fuel < 100) P.fuel = Math.min(100, P.fuel + dt * 0.25);
   // подсказки
@@ -3273,7 +3293,7 @@ function updateStory(dt) {
   for (const po of pageObjs) if (po.o.visible) { po.o.userData.leaf.rotation.y += dt * 1.2; po.o.children[1].material.opacity = 0.12 + Math.sin(storyT * 3) * 0.06; if (STORY.pages[po.pg.id]) po.o.visible = false; }
 }
 // титул и сюжет на стартовом экране
-{ const tg = document.querySelector('#start .tag'); if (tg) tg.textContent = 'ИСКАТЕЛЬ №7'; const sp = document.querySelector('#start .story'); if (sp) sp.textContent = 'Корпорация «Грань» отправила тебя на остров, которого нет на картах, — за четырьмя реликвиями. Твой предшественник Матвей нашёл их все и пропал. Его дом на хуторе теперь твой. По ночам здесь встают мёртвые.'; }
+{ const sh = document.querySelector('#settings h3'); if (sh && sh.firstChild && sh.firstChild.nodeType === 3) sh.firstChild.textContent = 'Настройки '; const tg = document.querySelector('#start .tag'); if (tg) tg.textContent = 'ИСКАТЕЛЬ №7'; const sp = document.querySelector('#start .story'); if (sp) sp.textContent = 'Корпорация «Грань» отправила тебя на остров, которого нет на картах, — за четырьмя реликвиями. Твой предшественник Матвей нашёл их все и пропал. Его дом на хуторе теперь твой. По ночам здесь встают мёртвые.'; }
 
 // ================= ДОМ МАТВЕЯ (комната внутри избы, люк в подвал) =================
 const HOME = { x: -860, z: -960, w: 9, d: 7, h: 3.3 };
@@ -3382,6 +3402,27 @@ function openDiary() { const dp = $('diaryP');
   for (const pg of PAGES) h += STORY.pages[pg.id] ? `<div class="pg" data-id="${pg.id}"><b>${pg.t} ▶</b>${pg.x}</div>` : `<div class="pg no"><b>???</b>Страница не найдена</div>`;
   dp.innerHTML = h; dp.classList.add('on'); $('diaX').onclick = () => dp.classList.remove('on');
   dp.querySelectorAll('.pg[data-id]').forEach(el => el.onclick = () => { const pg = PAGES.find(q => q.id === el.dataset.id); voxStop(); RADIO.q.length = 0; say('matvey', pg.x); }); }
+
+// ---------- дом Матвея снаружи: дым из трубы, фонарь, табличка ----------
+const HDEC = { smoke: [], lamp: null };
+function decorHome() { const yd = yards[4], h = yd.hutObj; if (!h) return; h.updateMatrixWorld(true);
+  let top = null; const v = new THREE.Vector3(); h.traverse(o => { if (!o.isMesh) return; const pa = o.geometry.attributes.position; for (let i = 0; i < pa.count; i += 3) { v.fromBufferAttribute(pa, i).applyMatrix4(o.matrixWorld); if (!top || v.y > top.y) top = v.clone(); } });
+  const tex = cvTex(64, 64, (x, w) => { const g = x.createRadialGradient(32, 32, 2, 32, 32, 30); g.addColorStop(0, 'rgba(230,230,230,.9)'); g.addColorStop(1, 'rgba(230,230,230,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); });
+  for (let i = 0; i < 14; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 0 })); sp.userData.t = i / 14; scene.add(sp); HDEC.smoke.push(sp); } HDEC.top = top;
+  const fx = Math.sin(yd.rot), fz = Math.cos(yd.rot), sx = Math.cos(yd.rot), sz = -Math.sin(yd.rot);
+  const [dx, dz] = hutFront(4.4 * HUT_K + 1.6), lx = dx + sx * 2.2, lz = dz + sz * 2.2, gy = groundY(lx, lz);
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 2.6, 8), new THREE.MeshLambertMaterial({ color: 0x2b2420 })); post.position.set(lx, gy + 1.3, lz); scene.add(post);
+  const lampM = new THREE.MeshBasicMaterial({ color: 0x6a5a40 }); const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.42, 0.32), lampM); lamp.position.set(lx, gy + 2.75, lz); scene.add(lamp);
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.22, 4), new THREE.MeshLambertMaterial({ color: 0x1d1a18 })); cap.position.set(lx, gy + 3.07, lz); cap.rotation.y = Math.PI / 4; scene.add(cap);
+  const pl = new THREE.PointLight(0xffb45a, 0, 16, 2); pl.position.set(lx, gy + 2.6, lz); scene.add(pl); HDEC.lamp = { m: lampM, l: pl };
+  const sgn = cvTex(256, 96, (x, w, hh) => { x.fillStyle = '#6b4a2a'; x.fillRect(0, 0, w, hh); x.strokeStyle = '#3a2412'; x.lineWidth = 6; x.strokeRect(3, 3, w - 6, hh - 6); x.fillStyle = '#f1dfb0'; x.font = 'bold 30px serif'; x.textAlign = 'center'; x.fillText('ДОМ М. КОРНА', w / 2, 44); x.font = '20px serif'; x.fillText('искатель №6', w / 2, 74); });
+  const [gx, gz] = hutFront(YARD / 2 + 1.5), qx = gx - sx * 2.4, qz = gz - sz * 2.4, qy = groundY(qx, qz);
+  const sp2 = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.6, 6), new THREE.MeshLambertMaterial({ color: 0x3a2412 })); sp2.position.set(qx, qy + 0.8, qz); scene.add(sp2);
+  const board = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.52), new THREE.MeshLambertMaterial({ map: sgn, side: THREE.DoubleSide })); board.position.set(qx, qy + 1.55, qz); board.rotation.y = yd.rot; scene.add(board);
+}
+function updateHomeDecor(dt) { if (!HDEC.top) return; const n = isNight(), t0 = HDEC.top, near = Math.hypot(t0.x - hero.position.x, t0.z - hero.position.z) < 260 && !P.indoors;
+  for (const sp of HDEC.smoke) { sp.visible = near; if (!near) continue; sp.userData.t = (sp.userData.t + dt * 0.12) % 1; const k = sp.userData.t; sp.position.set(t0.x + Math.sin(k * 5 + sp.id) * 0.4 + k * 2.2, t0.y + 0.3 + k * 7, t0.z + k * 1.2); const sc = 0.8 + k * 3.2; sp.scale.set(sc, sc, 1); sp.material.opacity = Math.min(1, k * 6) * (1 - k) * (n ? 0.35 : 0.55); }
+  if (HDEC.lamp) { HDEC.lamp.l.intensity = n ? 1.4 + Math.sin(performance.now() / 160) * 0.06 : 0; HDEC.lamp.m.color.setHex(n ? 0xffd28a : 0x6a5a40); } }
 function goHome(fromHatch) { setInside('home'); showInside('home'); if (fromHatch) { const [hx, , hz] = homeHatch(0); placeHero(hx + 0.9, IN_Y, hz - 0.6, Math.PI * 0.75); } else { const [x, z] = homeDoor(); placeHero(x, IN_Y, z + 0.4, 0); } }
 function homePhys(p) { const { x: X, z: Z, w: W, d: D } = HOME, m = 0.4; p.x = Math.max(X - W / 2 + m, Math.min(X + W / 2 - m, p.x)); p.z = Math.max(Z - D / 2 + m, Math.min(Z + D / 2 - m, p.z));
   for (const [bx, bz, hw, hd] of HOME.boxes) { const dx = p.x - bx, dz = p.z - bz; if (Math.abs(dx) < hw && Math.abs(dz) < hd) { if (hw - Math.abs(dx) < hd - Math.abs(dz)) p.x = bx + Math.sign(dx) * hw; else p.z = bz + Math.sign(dz) * hd; } } }
@@ -3390,7 +3431,7 @@ function updateHome(dt) { if (P.indoors !== 'home' || !ind.home) return; const t
   const n = typeof isNight === 'function' && isNight(); HOME.winM.color.setHex(n ? 0x152040 : 0x9fd3ff); }
 
 function updateExtra(dt) {
-  updateHitDir(dt); updateSnd(dt); updateStory(dt); updateHome(dt);
+  updateHitDir(dt); updateSnd(dt); updateStory(dt); updateHome(dt); updateHomeDecor(dt);
   updateSfx(dt);
   saveT += dt; if (saveT > 12) { saveT = 0; saveGame(); }
   P.bloom = Math.max(0, (P.bloom || 0) - dt * 0.09); updatePops(dt);
