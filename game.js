@@ -2110,7 +2110,11 @@ const QTEXT = [
 function updateQuestUI() {
   const el = $('quest'); if (!el) return;
   const t = QTEXT[QUEST.step] + (QUEST.step === 1 ? ` (${QUEST.parts}/4)` : '');
-  if (el.dataset.t !== t) { el.dataset.t = t; el.querySelector('.qt').textContent = t; el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
+  if (!el.dataset.mini) { el.dataset.mini = '1'; el.style.pointerEvents = 'auto'; el.querySelector('.ql').textContent = 'ЗАДАНИЕ ▾'; if (localStorage.getItem('island_qmini') === '1') el.classList.add('mini');
+    el.addEventListener('click', () => { const on = el.classList.toggle('mini'); el.querySelector('.ql').textContent = on ? 'ЗАДАНИЕ ▸' : 'ЗАДАНИЕ ▾'; try { localStorage.setItem('island_qmini', on ? '1' : '0'); } catch (e) {} });
+    if (el.classList.contains('mini')) el.querySelector('.ql').textContent = 'ЗАДАНИЕ ▸';
+    const st = document.createElement('style'); st.textContent = '#quest.mini .qt{display:none}#quest.mini{width:auto!important}'; document.head.appendChild(st); }
+  if (el.dataset.t !== t) { if (el.dataset.t && el.classList.contains('mini')) toast('Задание: ' + t); el.dataset.t = t; el.querySelector('.qt').textContent = t; el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
 }
 function landAt(x, z) { const g = groundY(x, z); return g > waterLevel(x, z) + 0.4 && Math.abs(groundY(x + 2, z) - groundY(x - 2, z)) < 1.8 && Math.abs(groundY(x, z + 2) - groundY(x, z - 2)) < 1.8; }
 function campPoint(c) { // ровная сухая точка рядом с логовом
