@@ -1029,7 +1029,7 @@ function saveBuilt() { try { localStorage.setItem('island_built', JSON.stringify
 function restoreBuilt() { try { const a = JSON.parse(localStorage.getItem('island_built') || '[]'); for (const [k, x, z, r] of a) if (protos[k]) placeAt(k, x, z, r, false); } catch (e) {} }
 
 // ================= HUD =================
-const mapC = $('map'), mctx = mapC.getContext('2d'); let bigMap = false, toastT = 0;
+const mapC = $('map'), mctx = mapC.getContext('2d'); let bigMap = false, toastT = 0, mapT = 0;
 function toggleMap() { bigMap = !bigMap; if (!bigMap && $('ftB')) $('ftB').style.display = 'none'; mapC.classList.toggle('big', bigMap); $('mapUI').classList.toggle('on', bigMap); if (bigMap) toast('Нажми на карту, чтобы поставить метку'); if (mapBase) drawMap(); }
 // метка на карте: своя для острова и для каждого внутреннего места
 let mark = null, mapXf = null;
@@ -1042,8 +1042,9 @@ function placeMark(e) {
 $('mapX').onclick = () => { if (bigMap) toggleMap(); };
 $('mapClr').onclick = () => { mark = null; toast('Метка убрана'); drawMap(); };
 function drawMarkAt(x, y, cw, dpr) { // на миникарте метка за краем прижимается к краю
-  const m = 7 * dpr; x = Math.max(m, Math.min(cw - m, x)); y = Math.max(m, Math.min(cw - m, y));
-  mctx.save(); mctx.translate(x, y); mctx.fillStyle = '#ffcc00'; mctx.strokeStyle = '#000'; mctx.lineWidth = 2 * dpr;
+  let edge = false; if (!bigMap) { const c = cw / 2, dx = x - c, dy = y - c, d = Math.hypot(dx, dy), R = c - 14 * dpr; if (d > R) { x = c + dx / d * R; y = c + dy / d * R; edge = true; } } // круглая миникарта: метка за краем — на ободке
+  else { const m = 7 * dpr; x = Math.max(m, Math.min(cw - m, x)); y = Math.max(m, Math.min(cw - m, y)); }
+  const pu = 1 + Math.sin(performance.now() / 180) * 0.12; mctx.save(); mctx.translate(x, y + (edge ? 6 * dpr : 0)); mctx.scale(pu, pu); mctx.fillStyle = '#ffcc00'; mctx.strokeStyle = '#000'; mctx.lineWidth = 2 * dpr;
   mctx.beginPath(); mctx.moveTo(0, 0); mctx.lineTo(-5 * dpr, -11 * dpr); mctx.arc(0, -12 * dpr, 5 * dpr, Math.PI, 0); mctx.closePath(); mctx.fill(); mctx.stroke(); mctx.restore();
 }
 function drawIndoorMap(cw, dpr) { // схема избы или туннеля с гаражом
@@ -1119,18 +1120,27 @@ function drawMap() {
   const N = 1024, p = hero.position;
   // большая карта — весь остров; миникарта — 320 м вокруг героя
   const span = bigMap ? N : 320 / S * N;
-  const ox = bigMap ? 0 : Math.max(0, Math.min(N - span, p.x / S * N - span / 2)), oy = bigMap ? 0 : Math.max(0, Math.min(N - span, (1 - p.z / S) * N - span / 2));
+  const ox = bigMap ? 0 : p.x / S * N - span / 2, oy = bigMap ? 0 : (1 - p.z / S) * N - span / 2; // миникарта всегда по центру на герое
   const k = cw / span; mapXf = { indoor: false, ox, oy, k, N };
-  mctx.imageSmoothingEnabled = true; mctx.imageSmoothingQuality = 'high';
-  mctx.drawImage(mapBase, ox, oy, span, span, 0, 0, cw, cw);
+  mctx.imageSmoothingEnabled = true; mctx.imageSmoothingQuality = bigMap ? 'high' : 'medium';
+  if (bigMap) mctx.drawImage(mapBase, 0, 0, N, N, 0, 0, cw, cw);
+  else { mctx.fillStyle = '#3d7fae'; mctx.fillRect(0, 0, cw, cw); const sx = Math.max(0, ox), sy = Math.max(0, oy), ex = Math.min(N, ox + span), ey = Math.min(N, oy + span);
+    if (ex > sx && ey > sy) mctx.drawImage(mapBase, sx, sy, ex - sx, ey - sy, (sx - ox) * k, (sy - oy) * k, (ex - sx) * k, (ey - sy) * k); }
   for (const c of chests) if (!c.open && bigMap) { const x = (c.g.position.x / S * N - ox) * k, y = ((1 - c.g.position.z / S) * N - oy) * k; mctx.fillStyle = '#ffd23a'; mctx.strokeStyle = '#5a3500'; mctx.lineWidth = 2; mctx.beginPath(); mctx.rect(x - 5 * dpr, y - 4 * dpr, 10 * dpr, 8 * dpr); mctx.fill(); mctx.stroke(); }
   if (typeof CAMPS !== 'undefined') for (const c of CAMPS) { if (c.x === undefined) continue; const x = (c.x / S * N - ox) * k, y = ((1 - c.z / S) * N - oy) * k, alive = c.mobs && c.mobs.some(m => !m.dead), part = c.partObj && c.partObj.visible, ft = !alive && !part && QUEST.cleared[c.id]; if (!alive && !part && !ft) continue; // логова монстров; 🔥 — свой костёр для перехода
     const r = (bigMap ? 9 : 6) * dpr; mctx.fillStyle = ft ? '#ff9f40' : part ? '#3ee6c9' : '#ff4d6a'; mctx.strokeStyle = '#0b0f1a'; mctx.lineWidth = 2 * dpr; mctx.beginPath(); mctx.arc(x, y, r, 0, 7); mctx.fill(); mctx.stroke();
     mctx.fillStyle = '#fff'; mctx.font = `800 ${Math.round(r * 1.3)}px system-ui`; mctx.textAlign = 'center'; mctx.textBaseline = 'middle'; mctx.fillText(ft ? '▲' : part ? '!' : '☠', x, y + dpr); }
   if (STORY.relics.ruins) for (const po of pageObjs) if (!STORY.pages[po.pg.id] && po.pg.camp) { const x = (po.x / S * N - ox) * k, y = ((1 - po.z / S) * N - oy) * k; mctx.fillStyle = '#fff1b0'; mctx.font = `${Math.round(12 * dpr)}px system-ui`; mctx.textAlign = 'center'; mctx.fillText('📖', x, y); }
   if (bigMap && STORY.seen.npc1 && typeof NPC !== 'undefined') for (const t of NPC.tokens) if (!(STORY.tokens || {})[t.id]) { const x = (t.x / S * N - ox) * k, y = ((1 - t.z / S) * N - oy) * k; mctx.font = `${Math.round(13 * dpr)}px system-ui`; mctx.textAlign = 'center'; mctx.fillText('⭐', x, y); } // жетоны Лёхи после разговора с ним
+  { const t = performance.now() / 1000, R2 = bigMap ? 160 : 175; // мобы рядом: красные точки, вожаки золотые, призраки бирюзовые, кто гонится — пульсирует
+    for (const m of mobs) { if (m.dead || !m.g.visible || Math.abs(m.x - p.x) > R2 || Math.abs(m.z - p.z) > R2) continue; const x = (m.x / S * N - ox) * k, y = ((1 - m.z / S) * N - oy) * k;
+      if (!bigMap && Math.hypot(x - cw / 2, y - cw / 2) > cw / 2 - 3 * dpr) continue; const chase = m.state === 'chase' || m.state === 'charge' || m.state === 'alert';
+      const r = (m.T.boss ? 5 : m.elite ? 3.6 : 2.6) * dpr * (chase ? 1 + 0.25 * Math.sin(t * 10) : 1); mctx.fillStyle = m.T.boss ? '#ff2040' : m.elite ? '#ffc233' : m.tk === 'ghost' ? '#6ff' : '#ff4d5e';
+      mctx.strokeStyle = 'rgba(0,0,0,.7)'; mctx.lineWidth = 1.2 * dpr; mctx.beginPath(); mctx.arc(x, y, r, 0, 7); mctx.fill(); mctx.stroke(); } }
   if (mark && mark.space === 'out') drawMarkAt((mark.x / S * N - ox) * k, ((1 - mark.z / S) * N - oy) * k, cw, dpr);
   const x = (p.x / S * N - ox) * k, y = ((1 - p.z / S) * N - oy) * k, a = 8 * dpr;
+  if (!bigMap) { const va = Math.PI + camYaw; mctx.save(); mctx.translate(x, y); mctx.rotate(va); const gr = mctx.createRadialGradient(0, 0, 0, 0, 0, cw * 0.32); gr.addColorStop(0, 'rgba(255,255,255,.32)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); // конус обзора камеры
+    mctx.fillStyle = gr; mctx.beginPath(); mctx.moveTo(0, 0); mctx.arc(0, 0, cw * 0.32, -Math.PI / 2 - 0.5, -Math.PI / 2 + 0.5); mctx.closePath(); mctx.fill(); mctx.restore(); }
   mctx.save(); mctx.translate(x, y); mctx.rotate(heroYaw); mctx.fillStyle = '#e8262b'; mctx.strokeStyle = '#fff'; mctx.lineWidth = 2 * dpr;
   mctx.beginPath(); mctx.moveTo(0, -a); mctx.lineTo(a * 0.7, a * 0.7); mctx.lineTo(-a * 0.7, a * 0.7); mctx.closePath(); mctx.fill(); mctx.stroke(); mctx.restore();
 }
@@ -1321,7 +1331,8 @@ function update(dt) {
   if (!P.indoors) for (const im of chunkMeshes) { const d = Math.hypot(im.userData.c.x - p.x, im.userData.c.z - p.z); im.visible = d < (im.userData.kind === 2 ? 220 : 480); }
 
   // HUD
-  regionT -= dt; if (regionT <= 0) { regionT = 0.5; $('region').textContent = P.indoors ? (P.indoors === 'home' ? 'Дом Матвея' : P.indoors === 'garage' ? 'Подвал' : inR(R_G2, p.x, p.z) ? 'Гараж' : 'Туннель') : regionAt(p.x / S, p.z / S); $('tre').textContent = `Сокровища: ${P.treasures}/${chests.length}`; $('hpT').textContent = `ХП ${Math.round(P.hp)}/${P.hpMax}`; $('hpFill').style.width = (100 * P.hp / P.hpMax) + '%'; $('quest').style.setProperty('--qy', ($('hud').offsetHeight + 18) + 'px'); $('markT').textContent = mark && mark.space === (P.indoors || 'out') ? `Метка: ${Math.round(Math.hypot(mark.x - p.x, mark.z - p.z))} м` : ''; drawMap(); }
+  regionT -= dt; if (regionT <= 0) { regionT = 0.5; $('region').textContent = P.indoors ? (P.indoors === 'home' ? 'Дом Матвея' : P.indoors === 'garage' ? 'Подвал' : inR(R_G2, p.x, p.z) ? 'Гараж' : 'Туннель') : regionAt(p.x / S, p.z / S); $('tre').textContent = `Сокровища: ${P.treasures}/${chests.length}`; $('hpT').textContent = `ХП ${Math.round(P.hp)}/${P.hpMax}`; $('hpFill').style.width = (100 * P.hp / P.hpMax) + '%'; $('quest').style.setProperty('--qy', ($('hud').offsetHeight + 18) + 'px'); $('markT').textContent = mark && mark.space === (P.indoors || 'out') ? `Метка: ${Math.round(Math.hypot(mark.x - p.x, mark.z - p.z))} м` : ''; }
+  mapT -= dt; if (mapT <= 0) { mapT = bigMap ? 0.2 : 0; drawMap(); } // миникарта каждый кадр — плавно
   $('fuel').style.width = P.fuel + '%'; $('fuelT').textContent = `💎 ${fuelCr()}/20`;
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').style.opacity = 0; }
 }
