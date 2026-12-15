@@ -3692,6 +3692,18 @@ function updateAch(dt) {
 function openAch() { const dp = $('diaryP'), A = STORY.ach || {}; let h = `<h3>ДОСТИЖЕНИЯ ${Object.keys(A).length}/${ACH.length} <button id="diaX">✕</button></h3>`;
   for (const [id, ic, name, desc, , coins] of ACH) h += `<div class="pg${A[id] ? '' : ' no'}"><b>${A[id] ? '🏆' : '🔒'} ${ic} ${name} · ${coins} 🪙</b>${desc}</div>`;
   dp.innerHTML = h; dp.classList.add('on'); $('diaX').onclick = () => dp.classList.remove('on'); }
+// ================= ПТИЦЫ днём: стайки кружат над островом =================
+const BIRDS = [];
+{ const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, 0.25, -0.9, 0.12, -0.2, 0, 0, -0.25, 0, 0, 0.25, 0.9, 0.12, -0.2, 0, 0, -0.25]), 3)); geo.computeVertexNormals();
+  const mat = new THREE.MeshBasicMaterial({ color: 0x1c2026, side: THREE.DoubleSide, transparent: true, opacity: 1 });
+  for (let f = 0; f < 4; f++) { const fl = { cx: (Math.random() - 0.5) * 900, cz: (Math.random() - 0.5) * 900, r: 40 + Math.random() * 60, h: 32 + Math.random() * 30, a: Math.random() * 6.28, w: (0.12 + Math.random() * 0.1) * (Math.random() < 0.5 ? 1 : -1), b: [] };
+    for (let i = 0; i < 5 + (f % 3); i++) { const m = new THREE.Mesh(geo, mat); m.scale.setScalar(2 + Math.random() * 0.8); m.userData = { o: [(Math.random() - 0.5) * 16, (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 16], ph: Math.random() * 6 }; scene.add(m); fl.b.push(m); }
+    BIRDS.push(fl); } }
+function updateBirds(dt) { const day = !isNight() && !P.indoors, t = performance.now() / 1000;
+  for (const fl of BIRDS) { fl.a += fl.w * dt; if (Math.random() < dt * 0.02) { fl.cx += (Math.random() - 0.5) * 200; fl.cx = Math.max(-500, Math.min(500, fl.cx)); }
+    const x = fl.cx + Math.cos(fl.a) * fl.r, z = fl.cz + Math.sin(fl.a) * fl.r, y = Math.max(groundY(fl.cx, fl.cz), groundY(x, z)) + fl.h, dir = fl.a + (fl.w > 0 ? Math.PI / 2 : -Math.PI / 2);
+    for (const m of fl.b) { m.visible = day; if (!day) continue; const o = m.userData.o; m.position.set(x + o[0], y + o[1] + Math.sin(t * 1.3 + m.userData.ph) * 0.6, z + o[2]); m.rotation.set(0, -dir + Math.PI / 2, 0);
+      const fp = Math.sin(t * 9 + m.userData.ph * 3); m.scale.y = m.scale.x * (0.3 + Math.abs(fp) * 1.2); } } }
 function goHome(fromHatch) { setInside('home'); showInside('home'); if (fromHatch) { const [hx, , hz] = homeHatch(0); placeHero(hx + 0.9, IN_Y, hz - 0.6, Math.PI * 0.75); } else { const [x, z] = homeDoor(); placeHero(x, IN_Y, z + 0.4, 0); } }
 function homePhys(p) { const { x: X, z: Z, w: W, d: D } = HOME, m = 0.4; p.x = Math.max(X - W / 2 + m, Math.min(X + W / 2 - m, p.x)); p.z = Math.max(Z - D / 2 + m, Math.min(Z + D / 2 - m, p.z));
   for (const [bx, bz, hw, hd] of HOME.boxes) { const dx = p.x - bx, dz = p.z - bz; if (Math.abs(dx) < hw && Math.abs(dz) < hd) { if (hw - Math.abs(dx) < hd - Math.abs(dz)) p.x = bx + Math.sign(dx) * hw; else p.z = bz + Math.sign(dz) * hd; } } }
@@ -3700,7 +3712,7 @@ function updateHome(dt) { if (P.indoors !== 'home' || !ind.home) return; if (QUE
   const n = typeof isNight === 'function' && isNight(); HOME.winM.color.setHex(n ? 0x152040 : 0x9fd3ff); }
 
 function updateExtra(dt) {
-  updateHitDir(dt); updateSnd(dt); updateStory(dt); updateHome(dt); updateHomeDecor(dt); updateNpc(dt); updateCraft(dt); updateWeather(dt); updateFx(dt); updateFlies(dt); updateAch(dt);
+  updateHitDir(dt); updateSnd(dt); updateStory(dt); updateHome(dt); updateHomeDecor(dt); updateNpc(dt); updateCraft(dt); updateWeather(dt); updateFx(dt); updateFlies(dt); updateAch(dt); updateBirds(dt);
   updateSfx(dt);
   saveT += dt; if (saveT > 12) { saveT = 0; saveGame(); }
   P.bloom = Math.max(0, (P.bloom || 0) - dt * 0.09); updatePops(dt);
