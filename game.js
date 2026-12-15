@@ -2285,7 +2285,7 @@ function showEnding() {
 const _mv = new THREE.Vector3();
 function alertNear(m) { for (const o of mobs) if (o !== m && !o.dead && (o.state === 'idle' || o.state === 'home') && Math.hypot(o.x - m.x, o.z - m.z) < 28) { o.state = 'alert'; o.alertT = 0.3 + Math.random() * 0.5; o.aggroT = 10; } }
 function mobHit(m, dmg, why) {
-  if (m.dead) return; sfx(m.T.res ? 'bone' : 'hit', m.x, m.z, m);
+  if (m.dead) return; if (typeof burst === 'function') burst(m.x, m.g.position.y + m.T.h * 0.55, m.z, why === 'melee' ? 10 : 6, PFX_COL[m.tk] || [1, 1, 1], why === 'melee' ? 4.5 : 3); sfx(m.T.res ? 'bone' : 'hit', m.x, m.z, m);
   const heavy = !m.T.boss && (why === 'melee' ? dmg >= m.hpMax * 0.22 || P.combo % 3 === 2 : dmg >= m.hpMax * 0.3); if (m.T.res) { dmg = Math.round(dmg * (m.T.res[why || 'gun'] || 1)); if (!why && !P.resHint) { P.resHint = 1; toast('Пули плохо берут скелетов: кости пропускают их. Мечом — сильнее'); } }
   if (why !== 'melee') m.shotAt = mobT; dmgPop(m, dmg); mobReward(m, -Math.min(1.5, dmg / m.hpMax * 2.5)); m.hp = Math.max(0, m.hp - dmg); m.flash = 0.15; if (m.state === 'idle' || m.state === 'home') m.state = 'chase'; m.aggroT = 10; alertNear(m);
   if (heavy && m.atkT > 0 && mobT < (m.hitAt || 0)) { m.atkT = 0; m.hitAt = 0; m.shootAt = 0; m.stagT = 0.55; m.cd = Math.max(m.cd, 0.8); dmgPop(m, 'сбит!'); } // сильный удар сбивает замах
@@ -2307,6 +2307,7 @@ function killMob(m) {
   if (m.elite) { addCoins(40); gainXP(60 * m.lvl); if (typeof sayOnce === 'function') sayOnce('elite1', 'eho', 'Вожак лёг. Без него логово рассыпается. Забирай реликвию.'); }
   if (m.T.boss && QUEST.step === 5) setTimeout(() => cutFinale(m), 2600);
   sfx('die', m.x, m.z, m);
+  if (typeof burst === 'function') burst(m.x, m.g.position.y + m.T.h * 0.5, m.z, m.T.boss ? 60 : 26, PFX_COL[m.tk] || [1, 1, 1], 5, 5);
   m.dead = true; m.deadT = 0; m.state = 'dead'; m.deathAnim = !!(m.T.an && m.T.an.death); if (m.deathAnim) play(m, 'death', true); else if (m.acts) { m.mixer.stopAllAction(); m.cur = null; }
   if (m.T.boss) { P.hpMax += 50; P.hp = P.hpMax; setTimeout(() => toast('Страж цитадели повержен! +50 к макс. ХП'), 900); }
   m.bar.sp.visible = false; P.kills = (P.kills || 0) + 1; gainXP(m.T.boss ? 300 : 8 * m.lvl); mobReward(m, -2); addCoins((m.T.boss ? 150 : m.lvl * 2) * (bloodMoon() ? 2 : 1)); if (bloodMoon() && !m.T.boss) gainXP(8 * m.lvl);
@@ -3623,6 +3624,19 @@ function ftOffer(mk) {
     const ov = restOv(); ov.textContent = '🔥 ' + best.name; ov.style.opacity = '1'; if (typeof snd === 'function') snd('whoosh2', 0.7, 0.8);
     setTimeout(() => { placeHero(best.x, groundY(best.x, best.z) + 0.3, best.z, 0); DAY.t += DAY.len * 0.03; }, 700); setTimeout(() => { ov.style.opacity = '0'; }, 1300); };
 }
+// ================= ЧАСТИЦЫ: осколки при попадании и смерти =================
+const PFX = { n: 420, i: 0, v: null, life: null, pts: null };
+{ const n = PFX.n, pos = new Float32Array(n * 3).fill(-9999), col = new Float32Array(n * 3); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  PFX.pts = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.13, vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false })); PFX.pts.frustumCulled = false; scene.add(PFX.pts); PFX.v = new Float32Array(n * 3); PFX.life = new Float32Array(n); }
+const PFX_COL = { skel: [0.92, 0.9, 0.82], archer: [0.8, 0.88, 1], skel2: [1, 0.45, 0.35], toad: [0.45, 0.85, 0.3], ape: [0.8, 0.95, 1], ghost: [0.5, 1, 0.95], boss: [1, 0.6, 0.25] };
+function burst(x, y, z, n, col, spd = 4, up = 3) { const pa = PFX.pts.geometry.attributes.position, ca = PFX.pts.geometry.attributes.color;
+  for (let k = 0; k < n; k++) { const i = PFX.i; PFX.i = (PFX.i + 1) % PFX.n; pa.array.set([x, y, z], i * 3); const a = Math.random() * 6.28, s = spd * (0.3 + Math.random());
+    PFX.v.set([Math.cos(a) * s, up * (0.4 + Math.random()), Math.sin(a) * s], i * 3); PFX.life[i] = 0.5 + Math.random() * 0.5; const j = 0.8 + Math.random() * 0.3; ca.array.set([col[0] * j, col[1] * j, col[2] * j], i * 3); }
+  pa.needsUpdate = ca.needsUpdate = true; }
+function updateFx(dt) { const a = PFX.pts.geometry.attributes.position.array; let any = false;
+  for (let i = 0; i < PFX.n; i++) { if (PFX.life[i] <= 0) continue; any = true; PFX.life[i] -= dt; if (PFX.life[i] <= 0) { a[i * 3 + 1] = -9999; continue; }
+    PFX.v[i * 3 + 1] -= 14 * dt; a[i * 3] += PFX.v[i * 3] * dt; a[i * 3 + 1] += PFX.v[i * 3 + 1] * dt; a[i * 3 + 2] += PFX.v[i * 3 + 2] * dt; }
+  if (any) PFX.pts.geometry.attributes.position.needsUpdate = true; }
 function goHome(fromHatch) { setInside('home'); showInside('home'); if (fromHatch) { const [hx, , hz] = homeHatch(0); placeHero(hx + 0.9, IN_Y, hz - 0.6, Math.PI * 0.75); } else { const [x, z] = homeDoor(); placeHero(x, IN_Y, z + 0.4, 0); } }
 function homePhys(p) { const { x: X, z: Z, w: W, d: D } = HOME, m = 0.4; p.x = Math.max(X - W / 2 + m, Math.min(X + W / 2 - m, p.x)); p.z = Math.max(Z - D / 2 + m, Math.min(Z + D / 2 - m, p.z));
   for (const [bx, bz, hw, hd] of HOME.boxes) { const dx = p.x - bx, dz = p.z - bz; if (Math.abs(dx) < hw && Math.abs(dz) < hd) { if (hw - Math.abs(dx) < hd - Math.abs(dz)) p.x = bx + Math.sign(dx) * hw; else p.z = bz + Math.sign(dz) * hd; } } }
@@ -3631,7 +3645,7 @@ function updateHome(dt) { if (P.indoors !== 'home' || !ind.home) return; if (QUE
   const n = typeof isNight === 'function' && isNight(); HOME.winM.color.setHex(n ? 0x152040 : 0x9fd3ff); }
 
 function updateExtra(dt) {
-  updateHitDir(dt); updateSnd(dt); updateStory(dt); updateHome(dt); updateHomeDecor(dt); updateNpc(dt); updateCraft(dt); updateWeather(dt);
+  updateHitDir(dt); updateSnd(dt); updateStory(dt); updateHome(dt); updateHomeDecor(dt); updateNpc(dt); updateCraft(dt); updateWeather(dt); updateFx(dt);
   updateSfx(dt);
   saveT += dt; if (saveT > 12) { saveT = 0; saveGame(); }
   P.bloom = Math.max(0, (P.bloom || 0) - dt * 0.09); updatePops(dt);
