@@ -2304,7 +2304,7 @@ function ammoDropKind() { const w = P.weapon && P.weapon.k, has = k => P.inv.som
   if (w === 'bow' || (!w && has('bow'))) return Math.random() < 0.7 ? 'arrows' : 'magak'; if (w === 'pistol') return Math.random() < 0.7 ? 'magp' : 'magak';
   if (w === 'ak' || has('ak')) return Math.random() < 0.75 ? 'magak' : 'magp'; return Math.random() < 0.5 ? 'magp' : 'magak'; }
 function killMob(m) {
-  if (m.elite) { addCoins(40); gainXP(60 * m.lvl); if (typeof sayOnce === 'function') sayOnce('elite1', 'eho', 'Вожак лёг. Без него логово рассыпается. Забирай реликвию.'); }
+  if (m.elite) { STORY.flags.eliteKill = 1; addCoins(40); gainXP(60 * m.lvl); if (typeof sayOnce === 'function') sayOnce('elite1', 'eho', 'Вожак лёг. Без него логово рассыпается. Забирай реликвию.'); }
   if (m.T.boss && QUEST.step === 5) setTimeout(() => cutFinale(m), 2600);
   sfx('die', m.x, m.z, m); (STORY.kills || (STORY.kills = {}))[m.tk] = (STORY.kills[m.tk] || 0) + 1; if (STORY.kills[m.tk] === 1 && typeof toast === 'function') setTimeout(() => toast('💀 Новая запись в бестиарии (☰ Меню)'), 1200);
   if (typeof burst === 'function') burst(m.x, m.g.position.y + m.T.h * 0.5, m.z, m.T.boss ? 60 : 26, PFX_COL[m.tk] || [1, 1, 1], 5, 5);
@@ -3433,7 +3433,7 @@ function buildHome() {
   const mp = document.createElement('div'); mp.id = 'menuP'; mp.className = 'glass'; mp.innerHTML = '<h3>МЕНЮ <button id="menuX">✕</button></h3><div id="menuG"></div><div id="menuS"></div>'; document.body.appendChild(mp);
   const dp = document.createElement('div'); dp.id = 'diaryP'; dp.className = 'glass'; document.body.appendChild(dp);
   const close = () => mp.classList.remove('on');
-  const items = [['🎒', 'Вещи', () => $('bInv').click()], ['📖', 'Дневник', openDiary], ['🗺', 'Карта', () => toggleMap()], ['⚙', 'Настройки', () => $('bSet').click()], ['🛒', 'Донат', () => $('bShop').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))], ['💬', 'Команды', () => $('bChat').click()], ['💀', 'Бестиарий', openBestiary]];
+  const items = [['🎒', 'Вещи', () => $('bInv').click()], ['📖', 'Дневник', openDiary], ['🗺', 'Карта', () => toggleMap()], ['⚙', 'Настройки', () => $('bSet').click()], ['🛒', 'Донат', () => $('bShop').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))], ['💬', 'Команды', () => $('bChat').click()], ['💀', 'Бестиарий', openBestiary], ['🏆', 'Достижения', openAch]];
   const g = mp.querySelector('#menuG'); for (const [ic, t, fn] of items) { const x = document.createElement('button'); x.innerHTML = `<i>${ic}</i>${t}`; x.onclick = e => { e.stopPropagation(); close(); fn(); }; g.appendChild(x); }
   b.addEventListener('pointerdown', e => { e.stopPropagation(); if (mp.classList.toggle('on')) $('menuS').innerHTML = `<span>Реликвии: ${relicN()}/4</span><span>Дневник: ${Object.keys(STORY.pages).length}/${PAGES.length}</span><span>Сокровища: ${P.treasures || 0}/${chests.length}</span><span>Жетоны: ${tokN()}/${TOK_N}</span><span>Ячеек топлива: ${(STORY.craft && STORY.craft.ok) || 0} (шанс ${typeof cellChance === 'function' ? Math.round(cellChance() * 100 - 4) : 0}%)</span><span>Убито монстров: ${P.kills || 0}</span><span>Уровень: ${P.lvl || 1}</span><span>${isNight() ? '🌙 Ночь' : '☀ День'}</span>`; });
   mp.addEventListener('pointerdown', e => e.stopPropagation()); dp.addEventListener('pointerdown', e => e.stopPropagation());
@@ -3667,6 +3667,31 @@ function updateFlies(dt) {
     const ph = FLY.ph[i] + t; const fx = x + Math.sin(ph * 0.7) * 1.2, fz = z + Math.cos(ph * 0.53) * 1.2;
     a[b] = fx; a[b + 1] = groundY(fx, fz) + FLY.base[b + 1] + Math.sin(ph * 1.3) * 0.4; a[b + 2] = fz; }
   FLY.pts.geometry.attributes.position.needsUpdate = true; FLY.pts.material.opacity = FLY.k * (0.65 + Math.sin(t * 3) * 0.2); }
+// ================= ДОСТИЖЕНИЯ =================
+const ACH = [
+  ['k1', '🗡', 'Первая кровь', 'Убей первого монстра', () => (P.kills || 0) >= 1, 20],
+  ['k100', '☠', 'Чистильщик', 'Убей 100 монстров', () => (P.kills || 0) >= 100, 300],
+  ['elite', '👑', 'Без вожака', 'Убей вожака логова', () => !!STORY.flags.eliteKill, 80],
+  ['r4', '✦', 'Четыре реликвии', 'Собери все реликвии', () => relicN() >= 4, 250],
+  ['pg', '📖', 'Летописец', 'Найди все страницы дневника', () => Object.keys(STORY.pages).length >= PAGES.length, 200],
+  ['tr', '💰', 'Кладоискатель', 'Открой все сокровища', () => (P.treasures || 0) >= chests.length && chests.length > 0, 300],
+  ['tok', '⭐', 'Пятеро вернулись', 'Отдай Лёхе все жетоны', () => !!STORY.flags.jetBoost, 150],
+  ['cell', '🔋', 'Инженер', 'Собери 5 топливных ячеек', () => ((STORY.craft && STORY.craft.ok) || 0) >= 5, 150],
+  ['bm', '🌕', 'Пережил кровавую луну', 'Дождись утра после кровавой луны', () => !!STORY.flags.bmSurv, 150],
+  ['bike', '🏍', 'Дальнобой', 'Проедь на байке 5 км', () => items.some(it => it.kind === 'bike' && (it.odo || 0) >= 5000), 120],
+  ['jet', '🚀', 'Пилот', 'Пролети на джетпаке 3 минуты', () => (STORY.jetT || 0) >= 180, 120],
+  ['lvl', '⬆', 'Ветеран', 'Достигни 10 уровня', () => (P.lvl || 1) >= 10, 200],
+  ['end', '🏁', 'Седьмой', 'Пройди сюжет', () => !!STORY.ending, 500]];
+let achT = 0;
+function updateAch(dt) {
+  if (P.jetting) STORY.jetT = (STORY.jetT || 0) + dt;
+  const bmNow = bloodMoon(); if (updateAch.bm && !bmNow && !isNight() && P.hp > 0) STORY.flags.bmSurv = 1; updateAch.bm = bmNow;
+  achT -= dt; if (achT > 0 || CUT.on) return; achT = 1; const A = STORY.ach || (STORY.ach = {});
+  for (const [id, ic, name, , ok, coins] of ACH) if (!A[id] && ok()) { A[id] = 1; addCoins(coins); toast(`🏆 Достижение: ${ic} ${name} (+${coins} 🪙)`); if (typeof snd === 'function') snd('bell', 0.6, 1.2); break; }
+}
+function openAch() { const dp = $('diaryP'), A = STORY.ach || {}; let h = `<h3>ДОСТИЖЕНИЯ ${Object.keys(A).length}/${ACH.length} <button id="diaX">✕</button></h3>`;
+  for (const [id, ic, name, desc, , coins] of ACH) h += `<div class="pg${A[id] ? '' : ' no'}"><b>${A[id] ? '🏆' : '🔒'} ${ic} ${name} · ${coins} 🪙</b>${desc}</div>`;
+  dp.innerHTML = h; dp.classList.add('on'); $('diaX').onclick = () => dp.classList.remove('on'); }
 function goHome(fromHatch) { setInside('home'); showInside('home'); if (fromHatch) { const [hx, , hz] = homeHatch(0); placeHero(hx + 0.9, IN_Y, hz - 0.6, Math.PI * 0.75); } else { const [x, z] = homeDoor(); placeHero(x, IN_Y, z + 0.4, 0); } }
 function homePhys(p) { const { x: X, z: Z, w: W, d: D } = HOME, m = 0.4; p.x = Math.max(X - W / 2 + m, Math.min(X + W / 2 - m, p.x)); p.z = Math.max(Z - D / 2 + m, Math.min(Z + D / 2 - m, p.z));
   for (const [bx, bz, hw, hd] of HOME.boxes) { const dx = p.x - bx, dz = p.z - bz; if (Math.abs(dx) < hw && Math.abs(dz) < hd) { if (hw - Math.abs(dx) < hd - Math.abs(dz)) p.x = bx + Math.sign(dx) * hw; else p.z = bz + Math.sign(dz) * hd; } } }
@@ -3675,7 +3700,7 @@ function updateHome(dt) { if (P.indoors !== 'home' || !ind.home) return; if (QUE
   const n = typeof isNight === 'function' && isNight(); HOME.winM.color.setHex(n ? 0x152040 : 0x9fd3ff); }
 
 function updateExtra(dt) {
-  updateHitDir(dt); updateSnd(dt); updateStory(dt); updateHome(dt); updateHomeDecor(dt); updateNpc(dt); updateCraft(dt); updateWeather(dt); updateFx(dt); updateFlies(dt);
+  updateHitDir(dt); updateSnd(dt); updateStory(dt); updateHome(dt); updateHomeDecor(dt); updateNpc(dt); updateCraft(dt); updateWeather(dt); updateFx(dt); updateFlies(dt); updateAch(dt);
   updateSfx(dt);
   saveT += dt; if (saveT > 12) { saveT = 0; saveGame(); }
   P.bloom = Math.max(0, (P.bloom || 0) - dt * 0.09); updatePops(dt);
