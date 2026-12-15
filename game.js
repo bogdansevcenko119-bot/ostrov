@@ -3590,7 +3590,7 @@ function updateWeather(dt) {
   if (CUT.on && WX.tgt > 0 && WX.r < 0.05) WX.tgt = 0; // кат-сцены без дождя
   WX.t -= dt; if (WX.t <= 0) { if (WX.tgt > 0) { WX.tgt = 0; WX.t = 240 + Math.random() * 300; } else if (Math.random() < 0.45 && !CUT.on && QUEST.step >= 3) { WX.tgt = Math.random() < 0.35 ? 1 : 0.6; WX.t = 120 + Math.random() * 150; } else WX.t = 180 + Math.random() * 200; }
   WX.r += Math.max(-dt / 12, Math.min(dt / 12, WX.tgt - WX.r));
-  const r = WX.r, out = !P.indoors; WX.mesh.visible = r > 0.02 && out;
+  const r = WX.r, out = !P.indoors; WX.mesh.visible = r > 0.02 && out && FXQ > 0;
   if (WX.mesh.visible) { const c = camera.position, pa = WX.mesh.geometry.attributes.position, a = pa.array, fall = dt * 26;
     for (let i = 0; i < a.length; i += 6) { a[i + 1] -= fall; a[i + 4] -= fall; if (a[i + 4] < -20) { const nx = (Math.random() - 0.5) * 50, nz = (Math.random() - 0.5) * 50, ny = 14 + Math.random() * 8; a.set([nx, ny, nz, nx + 0.06, ny - 1.1, nz + 0.04], i); } }
     pa.needsUpdate = true; WX.mesh.position.set(c.x, c.y, c.z); WX.mesh.material.opacity = 0.8 * r; }
@@ -3632,7 +3632,7 @@ const PFX = { n: 420, i: 0, v: null, life: null, pts: null };
 { const n = PFX.n, pos = new Float32Array(n * 3).fill(-9999), col = new Float32Array(n * 3); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   PFX.pts = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.13, vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false })); PFX.pts.frustumCulled = false; scene.add(PFX.pts); PFX.v = new Float32Array(n * 3); PFX.life = new Float32Array(n); }
 const PFX_COL = { skel: [0.92, 0.9, 0.82], archer: [0.8, 0.88, 1], skel2: [1, 0.45, 0.35], toad: [0.45, 0.85, 0.3], ape: [0.8, 0.95, 1], ghost: [0.5, 1, 0.95], boss: [1, 0.6, 0.25] };
-function burst(x, y, z, n, col, spd = 4, up = 3) { const pa = PFX.pts.geometry.attributes.position, ca = PFX.pts.geometry.attributes.color;
+function burst(x, y, z, n, col, spd = 4, up = 3) { if (!FXQ) n = Math.ceil(n / 3); const pa = PFX.pts.geometry.attributes.position, ca = PFX.pts.geometry.attributes.color;
   for (let k = 0; k < n; k++) { const i = PFX.i; PFX.i = (PFX.i + 1) % PFX.n; pa.array.set([x, y, z], i * 3); const a = Math.random() * 6.28, s = spd * (0.3 + Math.random());
     PFX.v.set([Math.cos(a) * s, up * (0.4 + Math.random()), Math.sin(a) * s], i * 3); PFX.life[i] = 0.5 + Math.random() * 0.5; const j = 0.8 + Math.random() * 0.3; ca.array.set([col[0] * j, col[1] * j, col[2] * j], i * 3); }
   pa.needsUpdate = ca.needsUpdate = true; }
@@ -3661,7 +3661,7 @@ const FLY = { n: 70, pts: null, ph: null, base: null, k: 0 };
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   FLY.pts = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xe6ff70, size: 4.6, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false, fog: false, blending: THREE.AdditiveBlending })); FLY.pts.frustumCulled = false; scene.add(FLY.pts); }
 function updateFlies(dt) {
-  const p = hero.position, reg = P.indoors ? '' : (regionAt(p.x / S, p.z / S) || ''), want = !P.indoors && isNight() && !/Снеж|Море/.test(reg) && (typeof WX === 'undefined' || WX.r < 0.3) ? 1 : 0;
+  const p = hero.position, reg = P.indoors ? '' : (regionAt(p.x / S, p.z / S) || ''), want = FXQ > 0 && !P.indoors && isNight() && !/Снеж|Море/.test(reg) && (typeof WX === 'undefined' || WX.r < 0.3) ? 1 : 0;
   FLY.k += Math.max(-dt / 3, Math.min(dt / 3, want - FLY.k)); FLY.pts.visible = FLY.k > 0.01; if (!FLY.pts.visible) return;
   const a = FLY.pts.geometry.attributes.position.array, t = performance.now() / 1000;
   for (let i = 0; i < FLY.n; i++) { const b = i * 3; let bx = FLY.base[b], bz = FLY.base[b + 2];
@@ -3701,11 +3701,15 @@ const BIRDS = [];
   for (let f = 0; f < 4; f++) { const fl = { cx: (Math.random() - 0.5) * 900, cz: (Math.random() - 0.5) * 900, r: 40 + Math.random() * 60, h: 32 + Math.random() * 30, a: Math.random() * 6.28, w: (0.12 + Math.random() * 0.1) * (Math.random() < 0.5 ? 1 : -1), b: [] };
     for (let i = 0; i < 5 + (f % 3); i++) { const m = new THREE.Mesh(geo, mat); m.scale.setScalar(2 + Math.random() * 0.8); m.userData = { o: [(Math.random() - 0.5) * 16, (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 16], ph: Math.random() * 6 }; scene.add(m); fl.b.push(m); }
     BIRDS.push(fl); } }
-function updateBirds(dt) { const day = !isNight() && !P.indoors, t = performance.now() / 1000;
+function updateBirds(dt) { const day = !isNight() && !P.indoors && FXQ > 0, t = performance.now() / 1000;
   for (const fl of BIRDS) { fl.a += fl.w * dt; if (Math.random() < dt * 0.02) { fl.cx += (Math.random() - 0.5) * 200; fl.cx = Math.max(-500, Math.min(500, fl.cx)); }
     const x = fl.cx + Math.cos(fl.a) * fl.r, z = fl.cz + Math.sin(fl.a) * fl.r, y = Math.max(groundY(fl.cx, fl.cz), groundY(x, z)) + fl.h, dir = fl.a + (fl.w > 0 ? Math.PI / 2 : -Math.PI / 2);
     for (const m of fl.b) { m.visible = day; if (!day) continue; const o = m.userData.o; m.position.set(x + o[0], y + o[1] + Math.sin(t * 1.3 + m.userData.ph) * 0.6, z + o[2]); m.rotation.set(0, -dir + Math.PI / 2, 0);
       const fp = Math.sin(t * 9 + m.userData.ph * 3); m.scale.y = m.scale.x * (0.3 + Math.abs(fp) * 1.2); } } }
+// ================= КАЧЕСТВО ЭФФЕКТОВ (для слабых телефонов) =================
+let FXQ = 1; try { const v = localStorage.getItem('island_fx'); if (v !== null) FXQ = +v; } catch (e) {}
+{ const sf = $('sFull'); if (sf) { const row = document.createElement('div'); row.className = 'row'; row.innerHTML = '<label>Эффекты</label><select id="sFx" style="background:rgba(255,255,255,.08);color:#fff;border:1px solid rgba(255,255,255,.15);border-radius:8px;padding:4px 8px"><option value="1">Полные</option><option value="0">Лёгкие (быстрее)</option></select>'; sf.parentNode.insertBefore(row, sf);
+  const s = $('sFx'); s.value = String(FXQ); s.onchange = () => { FXQ = +s.value; try { localStorage.setItem('island_fx', String(FXQ)); } catch (e) {} toast(FXQ ? 'Эффекты: полные' : 'Эффекты: лёгкие — без капель дождя, птиц и светлячков'); }; } }
 function goHome(fromHatch) { setInside('home'); showInside('home'); if (fromHatch) { const [hx, , hz] = homeHatch(0); placeHero(hx + 0.9, IN_Y, hz - 0.6, Math.PI * 0.75); } else { const [x, z] = homeDoor(); placeHero(x, IN_Y, z + 0.4, 0); } }
 function homePhys(p) { const { x: X, z: Z, w: W, d: D } = HOME, m = 0.4; p.x = Math.max(X - W / 2 + m, Math.min(X + W / 2 - m, p.x)); p.z = Math.max(Z - D / 2 + m, Math.min(Z + D / 2 - m, p.z));
   for (const [bx, bz, hw, hd] of HOME.boxes) { const dx = p.x - bx, dz = p.z - bz; if (Math.abs(dx) < hw && Math.abs(dz) < hd) { if (hw - Math.abs(dx) < hd - Math.abs(dz)) p.x = bx + Math.sign(dx) * hw; else p.z = bz + Math.sign(dz) * hd; } } }
