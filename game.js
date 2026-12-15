@@ -1877,7 +1877,7 @@ function hurt(dmg, from) {
   P.lastHurt = mobT; if (typeof hitDir === 'function') hitDir(); P.hp = Math.max(0, P.hp - dmg); if (dmg >= 25) toast(`-${dmg} ХП: ${from}`); if (typeof hurtFlash === 'function') hurtFlash(dmg);
   if (P.hp <= 0) setTimeout(() => { // смерть: снова у калитки хутора
     if (carry) dropCarry(); P.weapon = null; P.pour = null; P.busyT = 0; if (P.indoors) { setInside(null); showInside(null); }
-    hero.position.set(spawn[0], groundY(...spawn) + 0.5, spawn[1]); P.vel.set(0, 0, 0); P.hp = P.hpMax; toast('Ты погиб. Снова у хутора');
+    hero.position.set(spawn[0], groundY(...spawn) + 0.5, spawn[1]); P.vel.set(0, 0, 0); P.hp = P.hpMax; toast('Костюм вернул тебя к хутору'); if (typeof deathFx === 'function') deathFx();
   }, 400);
 }
 
@@ -2086,8 +2086,8 @@ function updateIndoor(dt) {
   curAct = list[0] || null; const act2 = list[1] || null;
   const btn = $('bAct'), btn2 = $('bAct2'); btn.style.display = curAct ? 'flex' : 'none'; if (curAct) btn.textContent = curAct.label;
   btn2.style.display = act2 ? 'flex' : 'none'; if (act2) btn2.textContent = act2.label;
-  if (curAct && (btns.act || keys.KeyE)) { btns.act = false; keys.KeyE = false; curAct.fn(); }
-  else if (act2 && (btns.act2 || keys.KeyQ)) { btns.act2 = false; keys.KeyQ = false; act2.fn(); }
+  if (curAct && (btns.act || keys.KeyE)) { btns.act = false; keys.KeyE = false; actSound(curAct.label); curAct.fn(); }
+  else if (act2 && (btns.act2 || keys.KeyQ)) { btns.act2 = false; keys.KeyQ = false; actSound(act2.label); act2.fn(); }
 }
 
 // ================= монстры, логова и сюжет «Объект-7» =================
@@ -2155,12 +2155,14 @@ function hpBar(m) { // табличка над головой: уровень, �
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, depthTest: false, transparent: true })); sp.scale.set(2.6, 0.65, 1); sp.renderOrder = 10; m.g.add(sp); sp.position.y = m.T.h + 0.55;
   m.bar = { cv, tx, sp, last: -1 };
 }
+function makeElite(m) { m.elite = true; m.hpMax = Math.round(m.hpMax * 2.6); m.hp = m.hpMax; m.dmg = Math.round(m.dmg * 1.25); m.g.scale.setScalar(1.25);
+  m.inner.traverse(o => { if (o.isMesh) for (const mm of [].concat(o.material)) if (mm.emissive) { mm.emissive.setRGB(0.35, 0.22, 0.02); mm.userData.em = mm.emissive.clone(); } }); }
 function drawBar(m) {
   const b = m.bar, f = m.hp / m.hpMax; if (Math.abs(b.last - f) < 0.005) return; b.last = f;
   const c = b.cv.getContext('2d'); c.clearRect(0, 0, 256, 64);
-  const col = m.lvl >= 5 ? '#ff5470' : m.lvl >= 3 ? '#ffb547' : '#8be06a';
+  const col = m.elite ? '#ffd23a' : m.lvl >= 5 ? '#ff5470' : m.lvl >= 3 ? '#ffb547' : '#8be06a';
   c.font = '800 22px system-ui, -apple-system, Roboto, sans-serif'; c.textAlign = 'center'; c.lineWidth = 4; c.strokeStyle = 'rgba(0,0,0,.75)';
-  const t = `Ур.${m.lvl} ${m.T.name}`; c.strokeText(t, 128, 24); c.fillStyle = col; c.fillText(t, 128, 24);
+  const t = `Ур.${m.lvl} ${m.elite ? 'Вожак: ' : ''}${m.T.name}`; c.strokeText(t, 128, 24); c.fillStyle = col; c.fillText(t, 128, 24);
   c.fillStyle = 'rgba(10,12,20,.75)'; c.fillRect(28, 36, 200, 14); c.fillStyle = col; c.fillRect(30, 38, 196 * f, 10);
   b.tx.needsUpdate = true;
 }
@@ -2232,6 +2234,9 @@ function gainXP(n) {
 }
 function updateXP() { const el = $('lvlT'); if (!el) return; el.textContent = `УР. ${P.lvl}`; $('xpFill').style.width = (100 * P.xp / xpNeed(P.lvl)) + '%'; $('xpT').textContent = `${P.xp}/${xpNeed(P.lvl)} опыта`; }
 const dmgMul = () => (1 + 0.06 * ((P.lvl || 1) - 1)) * (STORY.relics.castle ? 1.15 : 1);
+let _tentT = null; function tentTex() { if (_tentT) return _tentT; const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#9a8a70'; x.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 9; i++) { x.fillStyle = `rgba(${60 + Math.random() * 60},${40 + Math.random() * 40},20,.35)`; x.fillRect(Math.random() * 110, Math.random() * 110, 18 + Math.random() * 26, 14 + Math.random() * 20); } x.strokeStyle = 'rgba(40,25,10,.55)'; x.lineWidth = 2; for (let i = 0; i < 8; i++) { x.beginPath(); x.moveTo(i * 16 + 8, 0); x.lineTo(i * 16 + 8, 128); x.stroke(); }
+  x.setLineDash([4, 4]); x.strokeStyle = 'rgba(240,230,200,.5)'; x.beginPath(); x.moveTo(0, 90); x.lineTo(128, 90); x.stroke(); _tentT = new THREE.CanvasTexture(c); _tentT.wrapS = _tentT.wrapT = THREE.RepeatWrapping; _tentT.repeat.set(3, 1); return _tentT; }
 function buildCamps() {
   for (const c of CAMPS) {
     [c.x, c.z] = campPoint(c); const y = groundY(c.x, c.z);
@@ -2248,9 +2253,9 @@ function buildCamps() {
     const fl2 = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.8, 8), new THREE.MeshBasicMaterial({ color: 0xffe070 })); fl2.position.y = 0.55; fire.add(fl2);
     c.fire = fire; c.flame = fl; c.flame2 = fl2;
     // палатки-шалаши вокруг костра
-    const cloth = new THREE.MeshLambertMaterial({ color: c.type === 'ape' ? 0xdfe6ec : c.type === 'toad' ? 0x4f7a3a : 0x6b4a32, side: THREE.DoubleSide });
+    const cloth = new THREE.MeshLambertMaterial({ map: tentTex(), color: c.type === 'ape' ? 0xdfe6ec : c.type === 'toad' ? 0x8fb07a : 0xb08a66, side: THREE.DoubleSide });
     for (let i = 0; i < 2; i++) { const a = 1.2 + i * 2.6, tx = c.x + Math.cos(a) * 7, tz = c.z + Math.sin(a) * 7; if (!landAt(tx, tz)) continue;
-      const tent = new THREE.Mesh(new THREE.ConeGeometry(2, 3, 4, 1, true), cloth); tent.position.set(tx, groundY(tx, tz) + 1.4, tz); tent.rotation.y = a; mobRoot.add(tent); }
+      const tent = new THREE.Mesh(new THREE.ConeGeometry(2.1, 2.8, 7, 1, true), cloth); tent.position.set(tx, groundY(tx, tz) + 1.4, tz); tent.rotation.y = a; mobRoot.add(tent); }
     // деталь рации появляется на костре, когда логово зачищено
     if (c.part) { const R = RELICS[c.id], p = new THREE.Group(); const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), new THREE.MeshLambertMaterial({ color: R.col, emissive: R.col, emissiveIntensity: 0.6 })); gem.position.y = 0.35; gem.scale.y = 1.5; p.add(gem); p.userData.gem = gem;
       const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, 0.3, 8), new THREE.MeshLambertMaterial({ color: 0x55504a })); ped.position.y = -0.25; p.add(ped);
@@ -2259,6 +2264,7 @@ function buildCamps() {
       act(c.x + 1.8, c.z, y, 'Взять реликвию', () => !P.indoors && c.partObj.visible, () => { c.partObj.visible = false; QUEST.parts++; (QUEST.taken || (QUEST.taken = {}))[c.id] = 1; relicTaken(c.id); updateQuestUI(); }); }
     c.mix = Array.from({ length: c.n }, (_, i) => i < (c.archers || 0) ? 'archer' : c.type);
     c.mobs = []; for (let i = 0; i < c.n; i++) { const m = mkMob(c, i); if (m) { mobs.push(m); c.mobs.push(m); } }
+    if (c.part && c.mobs.length) makeElite(c.mobs[c.mobs.length - 1]);
   }
   // финал главы: рация у бункера в горке
   const [bx, bz] = boothFront(3);
@@ -2287,6 +2293,7 @@ function bossSummon(m) { // Страж зовёт рыцарей на помощ
   ROAMS.push(c); toast('Страж призвал рыцарей!'); sfx('growl', m.x, m.z, m);
 }
 function killMob(m) {
+  if (m.elite) { addCoins(40); gainXP(60 * m.lvl); if (typeof sayOnce === 'function') sayOnce('elite1', 'eho', 'Вожак лёг. Без него логово рассыпается. Забирай реликвию.'); }
   if (m.T.boss && QUEST.step === 5) setTimeout(() => cutFinale(m), 2600);
   sfx('die', m.x, m.z, m);
   m.dead = true; m.deadT = 0; m.state = 'dead'; m.deathAnim = !!(m.T.an && m.T.an.death); if (m.deathAnim) play(m, 'death', true); else if (m.acts) { m.mixer.stopAllAction(); m.cur = null; }
@@ -2632,7 +2639,7 @@ function skateDrive(mx, my, gas, jet, dt) { // джойстик — только
   if (Math.abs(mx) > 0.15) heroYaw -= mx * (1.2 + 1.6 / (1 + Math.abs(SK.v) * 0.25)) * dt; // поворот вправо-влево
   if (my < -0.6 && P.grounded) SK.v = Math.max(0, SK.v - 9 * dt); // джойстик вниз — тормоз пяткой
   SK.kicking = !!gas && P.grounded && SK.v < max;
-  if (SK.kicking) { SK.kick += dt * 2.6; const ph = SK.kick % 1; if (ph > 0.35 && ph < 0.75) SK.v += 12 * dt; } // толчок на опорной части шага
+  if (SK.kicking) { const k0 = SK.kick % 1; SK.kick += dt * 2.6; const ph = SK.kick % 1; if (k0 < 0.4 && ph >= 0.4 && SND.ready) snd(`st_stone${Math.floor(Math.random() * 5)}`, 0.45, 0.9); if (ph > 0.35 && ph < 0.75) SK.v += 12 * dt; } // толчок на опорной части шага
   else if (SK.kick % 1 > 0.02) SK.kick = Math.min(Math.ceil(SK.kick), SK.kick + dt * 2.6);
   if (P.grounded) { SK.v -= SK.v * 0.16 * dt + Math.sign(SK.v) * 0.25 * dt; // качение
     if (!P.indoors) { const fx = Math.sin(heroYaw), fz = Math.cos(heroYaw), s2 = (groundY(p.x + fx, p.z + fz) - groundY(p.x - fx, p.z - fz)) / 2; SK.v -= s2 * 9.8 * 0.7 * dt; } } // под горку разгоняется
@@ -3267,7 +3274,7 @@ function updateGhosts(dt) {
   if (!landAt(x, z)) return; const lv = Math.max(3, Math.min(7, P.lvl || 1));
   const c = { id: 'ghost' + mobT, name: 'Ночные призраки', x, z, type: 'ghost', n: 2, lvl: [lv, lv], roam: true, noRespawn: true, mobs: [] };
   for (let k = 0; k < 2; k++) { const m = mkMob(c, k); if (!m) continue; m.x = x + k * 2; m.z = z; m.home = [m.x, m.z]; m.g.position.set(m.x, groundY(m.x, m.z), m.z); m.state = 'chase'; m.aggroT = 25;
-    m.inner.traverse(o => { if (o.isMesh) for (const mm of [].concat(o.material)) { mm.transparent = true; mm.opacity = 0.55; mm.depthWrite = false; if (mm.emissive) mm.emissive.setRGB(0.1, 0.45, 0.6); } });
+    m.inner.traverse(o => { if (o.isMesh) for (const mm of [].concat(o.material)) { mm.transparent = true; mm.opacity = 0.55; mm.depthWrite = false; if (mm.emissive) { mm.emissive.setRGB(0.1, 0.45, 0.6); mm.userData.em = mm.emissive.clone(); } } });
     mobs.push(m); c.mobs.push(m); }
   ROAMS.push(c); if (!STORY.seen.ghost) sayOnce('ghost', 'eho', 'Сзади! Холодный сигнал, без пульса. Призраки искателей. Свет их не берёт, пули — берут.'); else if (SND.ready) snd('drone', 0.0);
 }
@@ -3293,7 +3300,7 @@ function updateStory(dt) {
   for (const po of pageObjs) if (po.o.visible) { po.o.userData.leaf.rotation.y += dt * 1.2; po.o.children[1].material.opacity = 0.12 + Math.sin(storyT * 3) * 0.06; if (STORY.pages[po.pg.id]) po.o.visible = false; }
 }
 // титул и сюжет на стартовом экране
-{ const sh = document.querySelector('#settings h3'); if (sh && sh.firstChild && sh.firstChild.nodeType === 3) sh.firstChild.textContent = 'Настройки '; const tg = document.querySelector('#start .tag'); if (tg) tg.textContent = 'ИСКАТЕЛЬ №7'; const sp = document.querySelector('#start .story'); if (sp) sp.textContent = 'Корпорация «Грань» отправила тебя на остров, которого нет на картах, — за четырьмя реликвиями. Твой предшественник Матвей нашёл их все и пропал. Его дом на хуторе теперь твой. По ночам здесь встают мёртвые.'; }
+{ if ('ontouchstart' in window && $('keys')) $('keys').style.display = 'none'; const sh = document.querySelector('#settings h3'); if (sh && sh.firstChild && sh.firstChild.nodeType === 3) sh.firstChild.textContent = 'Настройки '; const tg = document.querySelector('#start .tag'); if (tg) tg.textContent = 'ИСКАТЕЛЬ №7'; const sp = document.querySelector('#start .story'); if (sp) sp.textContent = 'Корпорация «Грань» отправила тебя на остров, которого нет на картах, — за четырьмя реликвиями. Твой предшественник Матвей нашёл их все и пропал. Его дом на хуторе теперь твой. По ночам здесь встают мёртвые.'; }
 
 // ================= ДОМ МАТВЕЯ (комната внутри избы, люк в подвал) =================
 const HOME = { x: -860, z: -960, w: 9, d: 7, h: 3.3 };
@@ -3423,6 +3430,11 @@ function decorHome() { const yd = yards[4], h = yd.hutObj; if (!h) return; h.upd
 function updateHomeDecor(dt) { if (!HDEC.top) return; const n = isNight(), t0 = HDEC.top, near = Math.hypot(t0.x - hero.position.x, t0.z - hero.position.z) < 260 && !P.indoors;
   for (const sp of HDEC.smoke) { sp.visible = near; if (!near) continue; sp.userData.t = (sp.userData.t + dt * 0.12) % 1; const k = sp.userData.t; sp.position.set(t0.x + Math.sin(k * 5 + sp.id) * 0.4 + k * 2.2, t0.y + 0.3 + k * 7, t0.z + k * 1.2); const sc = 0.8 + k * 3.2; sp.scale.set(sc, sc, 1); sp.material.opacity = Math.min(1, k * 6) * (1 - k) * (n ? 0.35 : 0.55); }
   if (HDEC.lamp) { HDEC.lamp.l.intensity = n ? 1.4 + Math.sin(performance.now() / 160) * 0.06 : 0; HDEC.lamp.m.color.setHex(n ? 0xffd28a : 0x6a5a40); } }
+function deathFx() { let d = $('deathFx'); if (!d) { d = document.createElement('div'); d.id = 'deathFx'; d.style.cssText = 'position:fixed;inset:0;z-index:38;display:flex;align-items:center;justify-content:center;flex-direction:column;background:radial-gradient(circle,rgba(60,0,0,.55),rgba(0,0,0,.92));color:#ff5a5a;font:800 clamp(30px,7vw,64px) system-ui;letter-spacing:.25em;opacity:0;transition:opacity 1.2s;pointer-events:none;text-shadow:0 0 24px rgba(255,0,0,.6)'; d.innerHTML = 'ТЫ ПОГИБ<small style="font-size:.25em;color:#cfd;letter-spacing:.3em;margin-top:12px">КОСТЮМ ПЕРЕЗАПУСКАЕТСЯ…</small>'; document.body.appendChild(d); }
+  d.style.transition = 'none'; d.style.opacity = 1; void d.offsetWidth; d.style.transition = 'opacity 2.4s'; setTimeout(() => d.style.opacity = 0, 900);
+  say('eho', rpick('Костюм вернул тебя домой. Не в первый раз, кстати.', 'Перезагрузка завершена. Матвей умирал реже. Шучу. Нет.', 'Ты снова у хутора. Мобы запомнили твоё лицо.')); }
+function actSound(l) { if (!SND.ready || !l) return; if (/Взять|Подобрать|Забрать/.test(l)) snd(rpick('leather', 'belt'), 0.6); else if (/Положить|Поставить|Бросить|Выложить/.test(l)) snd('drop', 0.6); else if (/Нажать|кнопк|Ввести код/.test(l)) snd('switch', 0.7); else if (/Открыть|Закрыть/.test(l)) { snd('latch', 0.6); snd('creak', 0.4); }
+  else if (/Завести|Заглушить/.test(l)) snd('metalclick', 0.7); else if (/Закрепить|Отцепить/.test(l)) { snd('belt', 0.7); snd('metalclick', 0.4); } else if (/Надеть|Снять|Сесть|Слезть|Встать|Сойти/.test(l)) snd(rpick('cloth1', 'cloth2', 'cloth3'), 0.6); else if (/Спуститься|Подняться/.test(l)) { snd('creak', 0.6); snd('imp_wood', 0.4); } else if (/Заправ|Починить|ремнабор/i.test(l)) snd('metalclick', 0.5); else snd('click', 0.3); }
 function goHome(fromHatch) { setInside('home'); showInside('home'); if (fromHatch) { const [hx, , hz] = homeHatch(0); placeHero(hx + 0.9, IN_Y, hz - 0.6, Math.PI * 0.75); } else { const [x, z] = homeDoor(); placeHero(x, IN_Y, z + 0.4, 0); } }
 function homePhys(p) { const { x: X, z: Z, w: W, d: D } = HOME, m = 0.4; p.x = Math.max(X - W / 2 + m, Math.min(X + W / 2 - m, p.x)); p.z = Math.max(Z - D / 2 + m, Math.min(Z + D / 2 - m, p.z));
   for (const [bx, bz, hw, hd] of HOME.boxes) { const dx = p.x - bx, dz = p.z - bz; if (Math.abs(dx) < hw && Math.abs(dz) < hd) { if (hw - Math.abs(dx) < hd - Math.abs(dz)) p.x = bx + Math.sign(dx) * hw; else p.z = bz + Math.sign(dz) * hd; } } }
