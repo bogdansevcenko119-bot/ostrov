@@ -1288,7 +1288,7 @@ function update(dt) {
   for (const c of crystals) {
     c.m.rotation.y += dt * 1.5;
     if (c.t > 0) { c.t -= dt; if (c.t <= 0) c.m.visible = true; continue; }
-    if (c.m.position.distanceToSquared(p) < 2.2 * 2.2) { c.m.visible = false; c.t = 90; P.fuel = Math.min(100, P.fuel + CRYS); toast(`💎 Кристалл в джетпак: ${fuelCr()}/20`); }
+    if (c.m.position.distanceToSquared(p) < 2.2 * 2.2) { if (P.fuel > 100 - CRYS + 0.01 && !P.inf) { if (typeof invGive !== 'function' || !invGive('crystal')) continue; c.m.visible = false; c.t = 90; toast(`💎 Джетпак полный — кристалл в сумку (${invCount('crystal')})`); continue; } c.m.visible = false; c.t = 90; P.fuel = Math.min(100, P.fuel + CRYS); toast(`💎 Кристалл в джетпак: ${fuelCr()}/20`); }
   }
   if (p.y < -20 && !P.indoors) { p.set(spawn[0], groundY(...spawn) + 1, spawn[1]); P.vel.set(0, 0, 0); }
 
@@ -1436,7 +1436,9 @@ function indoorPhys(p, ox, oz) {
 function indoorCam(piv, dist) {
   const dx = Math.sin(camYaw) * Math.cos(camPitch), dz = Math.cos(camYaw) * Math.cos(camPitch), dy = Math.sin(camPitch);
   let d = dist;
-  if (P.indoors === 'home') { const h = rayHit(piv.x, piv.y, piv.z, dx, dy, dz, dist, ind.homeMeshes); if (h < dist) d = Math.max(0.8, h - 0.3); }
+  if (P.indoors === 'home') { const h = rayHit(piv.x, piv.y, piv.z, dx, dy, dz, dist, ind.homeMeshes); if (h < dist) d = Math.max(0.8, h - 0.3);
+    const m = 0.3, lim = (p, v, lo, hi) => v > 1e-4 ? (hi - m - p) / v : v < -1e-4 ? (lo + m - p) / v : 1e9; // камера не вылезает за стены и потолок
+    d = Math.max(0.6, Math.min(d, lim(piv.x, dx, HOME.x - HOME.w / 2, HOME.x + HOME.w / 2), lim(piv.z, dz, HOME.z - HOME.d / 2, HOME.z + HOME.d / 2), lim(piv.y, dy, IN_Y, IN_Y + HOME.h))); }
   else if (P.indoors === 'garage') { const h = rayHit(piv.x, piv.y, piv.z, dx, dy, dz, dist); if (h < dist) d = Math.max(1.2, h - 0.4); }
   else { for (let t = 0.5; t < d; t += 0.25) { if (!tunCamOk(piv.x + dx * t, piv.y + dy * t, piv.z + dz * t)) { d = Math.max(1.2, t - 0.3); break; } }
     if (inR(R_G2, hero.position.x, hero.position.z, 0.3)) { const h = rayHit(piv.x, piv.y, piv.z, dx, dy, dz, d, ind.g2Meshes); if (h < d) d = Math.max(1.2, h - 0.4); } }
@@ -1699,6 +1701,8 @@ function canAdd(e, quiet) { if (P.inv.length >= capSlots()) { if (!quiet) toast(
 function useInv(e) {
   const i = P.inv.indexOf(e); if (i < 0) return;
   if (e.k === 'crystal') { if (P.fuel > 100 - CRYS + 0.01 && !P.inf) return toast('Джетпак полный: 20/20 кристаллов'); let n = 0; for (const x of [...P.inv]) if (x.k === 'crystal' && P.fuel <= 100 - CRYS + 0.01) { P.inv.splice(P.inv.indexOf(x), 1); P.fuel = Math.min(100, P.fuel + CRYS); n++; } toast(`Заправлено ${n} 💎 — в джетпаке ${fuelCr()}/20`); renderInv(); return; }
+  else if (e.k === 'cell') { if (P.fuel > 100 - CRYS + 0.01 && !P.inf) return toast('Джетпак полный: 20/20 кристаллов'); P.inv.splice(i, 1); P.fuel = Math.min(100, P.fuel + CRYS * 6); if (typeof snd === 'function') snd('switch', 0.7, 0.8); toast(`🔋 Ячейка вставлена — в джетпаке ${fuelCr()}/20`); renderInv(); return; }
+  else if (e.k === 'resin') return toast('Смола нужна для топливной ячейки: верстак в доме Матвея');
   else if (e.k === 'heal') { if (P.hp >= P.hpMax) return toast('Здоровье и так полное'); P.hp = Math.min(P.hpMax, P.hp + 40); toast(`Аптечка: ХП ${Math.round(P.hp)}/${P.hpMax}`); }
   else if (e.k === 'medkit') { P.hpMax += 25; P.hp = P.hpMax; toast(`Аптечка: ХП ${P.hp}/${P.hpMax}`); }
   else if (GUN[e.k]) { P.weapon = P.weapon === e ? null : e; P.weaponOut = !!P.weapon; if (P.weapon && carry && carry.kind !== 'bike') dropCarry(); toast(P.weapon ? `${NAMES[e.k]} в руках. Кнопка «Огонь»` : 'Оружие убрано'); renderInv(); return; }
@@ -1876,8 +1880,11 @@ function hurt(dmg, from) {
   if (typeof sfx === 'function') sfx('hurt');
   P.lastHurt = mobT; if (typeof hitDir === 'function') hitDir(); P.hp = Math.max(0, P.hp - dmg); if (dmg >= 25) toast(`-${dmg} ХП: ${from}`); if (typeof hurtFlash === 'function') hurtFlash(dmg);
   if (P.hp <= 0) setTimeout(() => { // смерть: снова у калитки хутора
-    if (carry) dropCarry(); P.weapon = null; P.pour = null; P.busyT = 0; if (P.indoors) { setInside(null); showInside(null); }
-    hero.position.set(spawn[0], groundY(...spawn) + 0.5, spawn[1]); P.vel.set(0, 0, 0); P.hp = P.hpMax; toast('Костюм вернул тебя к хутору'); if (typeof deathFx === 'function') deathFx();
+    const dp = hero.position; let rp = [spawn[0], spawn[1]], rn = 'к хутору', bd = Math.hypot(dp.x - spawn[0], dp.z - spawn[1]);
+    if (!P.indoors) for (const c of CAMPS) if (QUEST.cleared[c.id]) { const d = Math.hypot(dp.x - c.x, dp.z - c.z); if (d < bd) { bd = d; rp = [c.x + 5, c.z + 4]; rn = 'к костру: ' + c.name; } } // возрождение у ближайшего зачищенного костра
+    if (carry) dropCarry(); P.pour = null; P.busyT = 0; if (P.weapon && !P.inv.includes(P.weapon)) P.weapon = null; if (P.indoors) { setInside(null); showInside(null); }
+    hero.position.set(rp[0], groundY(rp[0], rp[1]) + 0.5, rp[1]); P.vel.set(0, 0, 0); P.hp = P.hpMax; P.iframe = 3; toast('Костюм вернул тебя ' + rn); if (typeof deathFx === 'function') deathFx();
+    for (const m of mobs) if (!m.dead && (m.state === 'chase' || m.state === 'charge') && Math.hypot(m.x - rp[0], m.z - rp[1]) < 60) m.state = 'home';
   }, 400);
 }
 
@@ -2292,6 +2299,9 @@ function bossSummon(m) { // Страж зовёт рыцарей на помощ
   for (let k = 0; k < 2; k++) { const s2 = mkMob(c, k); if (s2) { s2.x = m.x + (k ? 4 : -4); s2.z = m.z + 3; s2.state = 'chase'; s2.aggroT = 20; mobs.push(s2); c.mobs.push(s2); } }
   ROAMS.push(c); toast('Страж призвал рыцарей!'); sfx('growl', m.x, m.z, m);
 }
+function ammoDropKind() { const w = P.weapon && P.weapon.k, has = k => P.inv.some(e => e.k === k); // патроны к тому, чем воюешь
+  if (w === 'bow' || (!w && has('bow'))) return Math.random() < 0.7 ? 'arrows' : 'magak'; if (w === 'pistol') return Math.random() < 0.7 ? 'magp' : 'magak';
+  if (w === 'ak' || has('ak')) return Math.random() < 0.75 ? 'magak' : 'magp'; return Math.random() < 0.5 ? 'magp' : 'magak'; }
 function killMob(m) {
   if (m.elite) { addCoins(40); gainXP(60 * m.lvl); if (typeof sayOnce === 'function') sayOnce('elite1', 'eho', 'Вожак лёг. Без него логово рассыпается. Забирай реликвию.'); }
   if (m.T.boss && QUEST.step === 5) setTimeout(() => cutFinale(m), 2600);
@@ -2300,8 +2310,9 @@ function killMob(m) {
   if (m.T.boss) { P.hpMax += 50; P.hp = P.hpMax; setTimeout(() => toast('Страж цитадели повержен! +50 к макс. ХП'), 900); }
   m.bar.sp.visible = false; P.kills = (P.kills || 0) + 1; gainXP(m.T.boss ? 300 : 8 * m.lvl); mobReward(m, -2); addCoins((m.T.boss ? 150 : m.lvl * 2) * (bloodMoon() ? 2 : 1)); if (bloodMoon() && !m.T.boss) gainXP(8 * m.lvl);
   // добыча: всегда патроны, часто аптечка; подбираются сами, когда проходишь рядом
-  const c = m.camp, y0 = groundY(m.x, m.z) + 0.02, drop = [Math.random() < 0.5 ? 'magp' : 'magak'];
+  const c = m.camp, y0 = groundY(m.x, m.z) + 0.02, drop = [ammoDropKind()]; if (m.elite) drop.push(ammoDropKind(), ammoDropKind());
   if (Math.random() < (m.T.boss ? 1 : 0.45)) drop.push('heal'); if (m.T.lvl >= 4 && Math.random() < 0.35) drop.push(Math.random() < 0.5 ? 'magak' : 'heal'); if (m.T.boss) drop.push('c4', 'heal', 'magak', 'crystal', 'crystal', 'crystal'); else if (Math.random() < 0.08 + 0.01 * m.lvl) drop.push('crystal'); // кристалл — редкая добыча
+  if (m.tk === 'ghost' && Math.random() < 0.6) drop.push('resin');
   drop.forEach((k, i) => { const it = mkItem(k, m.x + Math.cos(i * 2.1) * 0.8, y0, m.z + Math.sin(i * 2.1) * 0.8, Math.random() * 6, false); if (it) { it.drop = true; it.dropT = 120; } });
   if (Math.random() < 0.35) P.hp = Math.min(P.hpMax, P.hp + 10);
   if (c.mobs.every(x => x.dead)) { // логово зачищено
@@ -3381,6 +3392,21 @@ function buildHome() {
   const [dx, dz] = homeDoor(); act(dx, dz, Y, 'Выйти на улицу', () => P.indoors === 'home', goHut, 1.6);
   act(hx, hz, Y, 'Спуститься в подвал', () => P.indoors === 'home', goGarage, 1.6);
   act(tx - 0.1, tz - 0.6, Y, 'Перечитать дневник', () => P.indoors === 'home' && QUEST.step >= 2 && !CUT.on, () => { readPage(PAGES[0]); }, 1.4);
+  { // верстак Матвея у правой стены: тиски, колбы со смолой, лампа
+    const wx = X + W / 2 - 0.55, wz = Z - 1.7, top = L(0x5c3a1e), met = L(0x5a6066), amb = new THREE.MeshLambertMaterial({ color: 0xffa020, emissive: 0x8a4200 });
+    box(0.8, 0.09, 1.7, top, wx, Y + 0.9, wz, 0, false, true); for (const [a, b] of [[-0.32, -0.75], [0.32, -0.75], [-0.32, 0.75], [0.32, 0.75]]) box(0.08, 0.9, 0.08, dark, wx + a, Y + 0.45, wz + b);
+    box(0.7, 0.05, 1.5, dark, wx, Y + 0.25, wz); box(0.06, 0.9, 1.7, top, wx + 0.37, Y + 1.4, wz);
+    box(0.22, 0.14, 0.16, met, wx - 0.15, Y + 1.02, wz - 0.5); box(0.06, 0.06, 0.3, met, wx - 0.15, Y + 1.0, wz - 0.75);
+    for (let k = 0; k < 3; k++) { const f = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.2, 10), amb); f.position.set(wx + 0.1, Y + 1.05, wz + 0.1 + k * 0.18); G.add(f); }
+    const cell = itemProto.cell && itemProto.cell.clone(true); if (cell) { cell.position.set(wx - 0.1, Y + 0.95, wz + 0.5); G.add(cell); }
+    const bl = new THREE.PointLight(0xffb060, 0.5, 3.5, 2); bl.position.set(wx - 0.1, Y + 1.6, wz); G.add(bl);
+    act(wx - 0.9, wz, Y, 'Верстак: ячейка топлива', () => P.indoors === 'home' && !CUT.on && CRAFT.busy <= 0, craftCell, 1.5);
+  }
+  { // сундук Матвея с патронами в углу у двери: первый раз — меч, дальше пополняется раз в 3 минуты
+    const cx = X - W / 2 + 0.75, cz = Z - D / 2 + 0.75, cw = L(0x4a3018), iron = L(0x2a2a2a);
+    box(1.0, 0.55, 0.65, cw, cx, Y + 0.28, cz, 0, false, true); box(1.04, 0.08, 0.69, iron, cx, Y + 0.5, cz); box(0.08, 0.57, 0.7, iron, cx - 0.3, Y + 0.28, cz); box(0.08, 0.57, 0.7, iron, cx + 0.3, Y + 0.28, cz);
+    act(cx + 0.2, cz + 0.85, Y, 'Открыть сундук Матвея', () => P.indoors === 'home' && !CUT.on && QUEST.step >= 1, ammoChest, 1.5);
+  }
 }
 
 // ---------- одно меню вместо кучи кнопок; дневник ----------
@@ -3406,7 +3432,7 @@ function buildHome() {
   const close = () => mp.classList.remove('on');
   const items = [['🎒', 'Вещи', () => $('bInv').click()], ['📖', 'Дневник', openDiary], ['🗺', 'Карта', () => toggleMap()], ['⚙', 'Настройки', () => $('bSet').click()], ['🛒', 'Донат', () => $('bShop').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))], ['💬', 'Команды', () => $('bChat').click()]];
   const g = mp.querySelector('#menuG'); for (const [ic, t, fn] of items) { const x = document.createElement('button'); x.innerHTML = `<i>${ic}</i>${t}`; x.onclick = e => { e.stopPropagation(); close(); fn(); }; g.appendChild(x); }
-  b.addEventListener('pointerdown', e => { e.stopPropagation(); if (mp.classList.toggle('on')) $('menuS').innerHTML = `<span>Реликвии: ${relicN()}/4</span><span>Дневник: ${Object.keys(STORY.pages).length}/${PAGES.length}</span><span>Сокровища: ${P.treasures || 0}/${chests.length}</span><span>Жетоны: ${tokN()}/${TOK_N}</span><span>Убито монстров: ${P.kills || 0}</span><span>Уровень: ${P.lvl || 1}</span><span>${isNight() ? '🌙 Ночь' : '☀ День'}</span>`; });
+  b.addEventListener('pointerdown', e => { e.stopPropagation(); if (mp.classList.toggle('on')) $('menuS').innerHTML = `<span>Реликвии: ${relicN()}/4</span><span>Дневник: ${Object.keys(STORY.pages).length}/${PAGES.length}</span><span>Сокровища: ${P.treasures || 0}/${chests.length}</span><span>Жетоны: ${tokN()}/${TOK_N}</span><span>Ячеек топлива: ${(STORY.craft && STORY.craft.ok) || 0} (шанс ${typeof cellChance === 'function' ? Math.round(cellChance() * 100 - 4) : 0}%)</span><span>Убито монстров: ${P.kills || 0}</span><span>Уровень: ${P.lvl || 1}</span><span>${isNight() ? '🌙 Ночь' : '☀ День'}</span>`; });
   mp.addEventListener('pointerdown', e => e.stopPropagation()); dp.addEventListener('pointerdown', e => e.stopPropagation());
   mp.querySelector('#menuX').onclick = close; }
 function openDiary() { const dp = $('diaryP');
@@ -3487,15 +3513,75 @@ function updateNpc(dt) {
   for (const t of NPC.tokens) { if (STORY.tokens[t.id]) { t.g.visible = false; continue; } t.g.visible = !P.indoors; t.g.rotation.y += dt * 2; t.g.position.y = t.y + Math.sin(storyT * 2 + t.x) * 0.12;
     if (!P.indoors && Math.hypot(t.x - p.x, t.z - p.z) < 1.8 && Math.abs(t.y - p.y - 1) < 2.2) { STORY.tokens[t.id] = 1; if (SND.ready) { snd('metalclick', 0.8, 1.2); snd('glass', 0.5); } toast(`🏷 Жетон искателя ${tokN()}/${TOK_N}`); if (tokN() === 1) say('eho', 'Жетон: «Искатель номер два». Лёха у хутора их собирает.'); if (tokN() >= TOK_N) say('eho', 'Все жетоны. Неси Лёхе.'); saveGame(); } }
 }
+// ================= КРАФТ ТОПЛИВА: смола + кристаллы → топливная ячейка (бывает неудачен) =================
+WKG.resin = 0.2; WKG.cell = 0.6; NAMES.resin = '🟠 Смола-янтарь'; NAMES.cell = '🔋 Топливная ячейка (+6 💎)';
+{ const g = new THREE.Group(); const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.16, 1), new THREE.MeshLambertMaterial({ color: 0xffa020, emissive: 0x8a4200, transparent: true, opacity: 0.92 })); m.scale.set(1, 0.7, 1); m.position.y = 0.12; g.add(m); itemProto.resin = g;
+  const c = new THREE.Group(); const body = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.34, 12), new THREE.MeshLambertMaterial({ color: 0x2b3440 })); body.position.y = 0.17; c.add(body);
+  const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.08, 12), new THREE.MeshBasicMaterial({ color: 0x3ee6c9 })); ring.position.y = 0.2; c.add(ring); itemProto.cell = c; }
+const CRAFT = { nodes: [], built: false, busy: 0 };
+if (!STORY.craft) STORY.craft = { n: 0, ok: 0 };
+const cellChance = () => Math.min(0.93, 0.62 + (STORY.craft.n || 0) * 0.04 + (STORY.relics.snow ? 0.08 : 0));
+function invCount(k) { let n = 0; const f = arr => { for (const e of arr) { if (e.k === k) n++; if (e.k === 'backpack' && e.store) f(e.store); } }; f(P.inv); return n; }
+function invTake(k, n) { const f = arr => { for (let i = arr.length - 1; i >= 0 && n > 0; i--) { if (arr[i].k === k) { arr.splice(i, 1); n--; } else if (arr[i].k === 'backpack' && arr[i].store) f(arr[i].store); } }; f(P.inv); }
+function invGive(k) { const e = newEntry(k); if (canAdd(e, true)) { P.inv.push(e); return true; } return false; }
+function buildResin() { // светящиеся наплывы смолы у подножия деревьев и скал, по всему острову
+  CRAFT.built = true; const mat = new THREE.MeshLambertMaterial({ color: 0xffa020, emissive: 0xa85000 }), geo = new THREE.IcosahedronGeometry(0.28, 1);
+  let tries = 0; while (CRAFT.nodes.length < 46 && tries++ < 3000) {
+    const x = (Math.random() - 0.5) * 1100, z = (Math.random() - 0.5) * 1100; if (!landAt(x, z) || Math.hypot(x - hutPos()[0], z - hutPos()[1]) < 40) continue;
+    const g = new THREE.Group(); for (let i = 0; i < 3; i++) { const m = new THREE.Mesh(geo, mat); m.position.set((Math.random() - 0.5) * 0.5, 0.12 + i * 0.05, (Math.random() - 0.5) * 0.5); m.scale.set(1 - i * 0.25, 0.6, 1 - i * 0.25); g.add(m); }
+    g.position.set(x, groundY(x, z), z); scene.add(g); CRAFT.nodes.push({ g, x, z, t: 0 }); }
+}
+function hutPos() { return typeof spawn !== 'undefined' ? [spawn[0], spawn[1]] : [0, 0]; }
+function updateCraft(dt) {
+  if (!CRAFT.built) { if (typeof landAt === 'function' && mobs.length) buildResin(); return; }
+  const p = hero.position, t = performance.now() / 1000;
+  for (const n of CRAFT.nodes) {
+    if (n.t > 0) { n.t -= dt; if (n.t <= 0) n.g.visible = true; continue; }
+    if (P.indoors) continue; const dx = n.x - p.x, dz = n.z - p.z; if (dx * dx + dz * dz > 6000) continue;
+    n.g.children[0].material.emissiveIntensity = 0.7 + Math.sin(t * 2 + n.x) * 0.3;
+    if (dx * dx + dz * dz < 2.2 * 2.2 && Math.abs(p.y - n.g.position.y) < 3) {
+      if (!invGive('resin')) { if (!n.warn) { n.warn = 1; toast('Некуда положить смолу'); } continue; }
+      n.g.visible = false; n.t = 150; n.warn = 0; if (typeof snd === 'function') snd('glass2', 0.5, 0.8); toast(`🟠 Смола-янтарь (${invCount('resin')})`); renderInvIfOpen();
+      if (typeof sayOnce === 'function') sayOnce('resin1', 'eho', 'Смола-янтарь. Матвей варил из неё топливо для таких же джетпаков. Верстак у него в доме, справа от двери.');
+    }
+  }
+  if (CRAFT.busy > 0) { CRAFT.busy -= dt; if (CRAFT.busy <= 0) craftDone(); }
+}
+function renderInvIfOpen() { const el = $('inv'); if (el && el.classList.contains('on')) renderInv(); }
+function craftCell() {
+  if (CRAFT.busy > 0) return; const c = invCount('crystal'), r = invCount('resin');
+  if (c < 3 || r < 1) return toast(`Нужно 3 💎 и 1 🟠 смола (есть ${c} 💎, ${r} 🟠)`);
+  invTake('crystal', 3); invTake('resin', 1); CRAFT.busy = 1.8; STORY.craft.n = (STORY.craft.n || 0) + 1;
+  toast(`Собираю ячейку… шанс ${Math.round(cellChance() * 100 - 4)}%`); if (typeof snd === 'function') { snd('metalclick', 0.7); setTimeout(() => snd('mining', 0.5, 1.3), 500); setTimeout(() => snd('switch', 0.6), 1300); }
+}
+function craftDone() {
+  const ok = Math.random() < cellChance() - 0.04;
+  if (ok) { STORY.craft.ok = (STORY.craft.ok || 0) + 1; if (!invGive('cell')) { const p = hero.position; mkItem('cell', p.x + 0.6, p.y, p.z, 0, P.indoors); } toast('🔋 Ячейка готова! Используй её в «Вещах»: +6 💎 в джетпак'); if (typeof snd === 'function') snd('bell', 0.6, 1.4);
+    if (typeof sayOnce === 'function') sayOnce('cell1', 'eho', 'Ячейка стабильна. Одна такая — как шесть кристаллов. С каждым разом у тебя будет получаться чаще.'); }
+  else { invGive('crystal'); if (typeof snd === 'function') snd('boom', 0.5, 1.6); hurt(8); toast('💥 Ячейка вспыхнула! Остался 1 💎. Опыт растёт — в следующий раз шанс выше'); if (typeof sayOnce === 'function') sayOnce('cellfail', 'eho', 'Нестабильно. Джетпак слишком мощный, топливо капризное. Матвей тоже обжигался — пробуй ещё.'); }
+  renderInvIfOpen();
+}
+const AMMO = { t: -999 };
+function ammoChest() {
+  const now = performance.now() / 1000; if (typeof snd === 'function') snd('latch', 0.7);
+  if (!STORY.flags.sword) { STORY.flags.sword = 1; const got = []; for (const k of ['sword', 'magak', 'magp', 'heal', 'magak', 'magp']) if (invGive(k)) got.push(NAMES[k]); AMMO.t = now; renderInvIfOpen();
+    toast('Сундук: ' + got.join(', ')); if (typeof say === 'function') say('eho', 'Меч Матвея. Патроны кончаются, меч — никогда. Сундук он пополнял из запасов корпорации: загляни позже, там снова что-то будет.'); return; }
+  const left = 180 - (now - AMMO.t); if (left > 0) return toast(`Сундук пуст. Пополнится через ${Math.ceil(left / 60)} мин`);
+  AMMO.t = now; const got = []; for (const k of ['magak', 'magp', P.inv.some(e => e.k === 'bow') ? 'arrows' : 'heal']) if (invGive(k)) got.push(NAMES[k]); renderInvIfOpen(); toast(got.length ? 'Сундук: ' + got.join(', ') : 'Нет места в сумке');
+}
+{ const t = setInterval(() => { if (!ind.ready || !itemProto.bow || !itemProto.arrows || typeof G2 === 'undefined' || !G2.x) return; clearInterval(t); // лук Матвея в гараже 2
+    mkItem('bow', ...g2w(1.9, 0.9), 0.3, true); mkItem('arrows', ...g2w(2.15, 0.6), 0, true); mkItem('arrows', ...g2w(2.15, 1.1), 0, true); }, 700); }
+CMDS.resin = () => { for (let i = 0; i < 3; i++) invGive('resin'); for (let i = 0; i < 9; i++) invGive('crystal'); toast('+3 🟠 смолы и +9 💎'); }; CMDS.cell = () => { invGive('cell'); toast('+1 🔋 ячейка'); };
+CMD_LIST.push(['resin', 'смола и кристаллы для крафта'], ['cell', 'топливная ячейка']);
 function goHome(fromHatch) { setInside('home'); showInside('home'); if (fromHatch) { const [hx, , hz] = homeHatch(0); placeHero(hx + 0.9, IN_Y, hz - 0.6, Math.PI * 0.75); } else { const [x, z] = homeDoor(); placeHero(x, IN_Y, z + 0.4, 0); } }
 function homePhys(p) { const { x: X, z: Z, w: W, d: D } = HOME, m = 0.4; p.x = Math.max(X - W / 2 + m, Math.min(X + W / 2 - m, p.x)); p.z = Math.max(Z - D / 2 + m, Math.min(Z + D / 2 - m, p.z));
   for (const [bx, bz, hw, hd] of HOME.boxes) { const dx = p.x - bx, dz = p.z - bz; if (Math.abs(dx) < hw && Math.abs(dz) < hd) { if (hw - Math.abs(dx) < hd - Math.abs(dz)) p.x = bx + Math.sign(dx) * hw; else p.z = bz + Math.sign(dz) * hd; } } }
-function updateHome(dt) { if (P.indoors !== 'home' || !ind.home) return; const t = performance.now() / 1000;
+function updateHome(dt) { if (P.indoors !== 'home' || !ind.home) return; if (QUEST.step >= 2 && !CUT.on && typeof sayOnce === 'function') sayOnce('homeTips', 'eho', 'Осмотрись. В углу у двери — сундук Матвея, там его меч и патроны. Справа верстак: из смолы-янтаря и кристаллов он собирал топливо для джетпака.'); const t = performance.now() / 1000;
   HOME.fire.intensity = 1.1 + Math.sin(t * 13) * 0.15 + Math.sin(t * 7.3) * 0.12; HOME.fl.forEach((f, i) => { f.scale.y = 0.85 + Math.sin(t * (9 + i * 3) + i) * 0.2; });
   const n = typeof isNight === 'function' && isNight(); HOME.winM.color.setHex(n ? 0x152040 : 0x9fd3ff); }
 
 function updateExtra(dt) {
-  updateHitDir(dt); updateSnd(dt); updateStory(dt); updateHome(dt); updateHomeDecor(dt); updateNpc(dt);
+  updateHitDir(dt); updateSnd(dt); updateStory(dt); updateHome(dt); updateHomeDecor(dt); updateNpc(dt); updateCraft(dt);
   updateSfx(dt);
   saveT += dt; if (saveT > 12) { saveT = 0; saveGame(); }
   P.bloom = Math.max(0, (P.bloom || 0) - dt * 0.09); updatePops(dt);
