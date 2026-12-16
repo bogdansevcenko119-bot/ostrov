@@ -3765,27 +3765,32 @@ function buildCrypt() {
   const G = new THREE.Group(); G.visible = false; scene.add(G); CRYPT.g = G; ind.crypt = G; const Y = IN_Y, H = CRYPT.H;
   const stone = cvTex(256, 256, (x, w, h) => { noiseFill(x, w, h, '#4a4640', 900, 0.09); x.strokeStyle = 'rgba(0,0,0,.45)'; x.lineWidth = 3; for (let r = 0; r < 8; r++) { const y = r * 32; x.beginPath(); x.moveTo(0, y); x.lineTo(w, y); x.stroke(); for (let c = 0; c < 5; c++) { const xx = c * 64 + (r % 2) * 32; x.beginPath(); x.moveTo(xx, y); x.lineTo(xx, y + 32); x.stroke(); } } }, true);
   const tile = cvTex(256, 256, (x, w, h) => { noiseFill(x, w, h, '#37332e', 700, 0.1); x.strokeStyle = 'rgba(0,0,0,.55)'; x.lineWidth = 4; for (let i = 0; i <= 4; i++) { x.beginPath(); x.moveTo(i * 64, 0); x.lineTo(i * 64, h); x.stroke(); x.beginPath(); x.moveTo(0, i * 64); x.lineTo(w, i * 64); x.stroke(); } }, true);
-  const wallM = new THREE.MeshLambertMaterial({ map: stone }), floorM = new THREE.MeshLambertMaterial({ map: tile }), ceilM = new THREE.MeshLambertMaterial({ color: 0x24211d }), ironM = new THREE.MeshLambertMaterial({ color: 0x3a3c40 });
+  // текстуры пользователя (мох-камень, плитка, тёмная скала, ржавчина); пока грузятся — процедурные
+  const TX = {}; const rock = cvTex(64, 64, (x, w, h) => noiseFill(x, w, h, '#2a2724', 200, 0.12), true), rust = cvTex(64, 64, (x, w, h) => noiseFill(x, w, h, '#7a3e1c', 200, 0.15), true);
+  for (const [k, f, fb] of [['wall', 'cr_wall.jpg', stone], ['floor', 'cr_floor.jpg', tile], ['ceil', 'cr_ceil.jpg', rock], ['rust', 'cr_rust.jpg', rust]]) { const e = TX[k] = { fb, im: null, list: [] };
+    fetch(f).then(r => r.blob()).then(b => { const im = new Image(); im.src = URL.createObjectURL(b); return im.decode().then(() => im); }).then(im => { e.im = im; for (const t of e.list) { t.image = im; t.needsUpdate = true; } }).catch(er => console.warn('текстура крипты', f, er)); }
+  const rep = (k, a, b, mir = false) => { const e = TX[k], c = e.fb.clone(); if (e.im) c.image = e.im; c.needsUpdate = true; c.wrapS = c.wrapT = mir ? THREE.MirroredRepeatWrapping : THREE.RepeatWrapping; c.repeat.set(a, b); c.anisotropy = 4; e.list.push(c); return c; };
+  const wallM = new THREE.MeshLambertMaterial({ map: rep('wall', 1, 1.5) }), floorM = new THREE.MeshLambertMaterial({ map: rep('floor', 1, 1, false) }), ceilM = new THREE.MeshLambertMaterial({ map: rep('ceil', 1, 1), color: 0x9a948c }), ironM = new THREE.MeshLambertMaterial({ map: rep('rust', 1, 1), color: 0xb8a8a0 });
+  const rockM = new THREE.MeshLambertMaterial({ map: rep('ceil', 1, 2.5), color: 0xb0aaa2 });
   const box = (w, h, d, mat, x, y, z, solid = true) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); G.add(m); if (solid) CRYPT.meshes.push(m); return m; };
-  const rep = (t, a, b) => { const c = t.clone(); c.needsUpdate = true; c.wrapS = c.wrapT = THREE.RepeatWrapping; c.repeat.set(a, b); return c; };
   const room = (r, open) => { const [x0, x1, z0, z1] = r, cx = CRYPT.x + (x0 + x1) / 2, cz = CRYPT.z + (z0 + z1) / 2, w = x1 - x0, d = z1 - z0;
-    const fl = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshLambertMaterial({ map: rep(tile, w / 4, d / 4) })); fl.rotation.x = -Math.PI / 2; fl.position.set(cx, Y + 0.01, cz); G.add(fl);
-    const ce = new THREE.Mesh(new THREE.PlaneGeometry(w, d), ceilM); ce.rotation.x = Math.PI / 2; ce.position.set(cx, Y + H, cz); G.add(ce);
-    const wm = (len) => new THREE.MeshLambertMaterial({ map: rep(stone, len / 4, H / 4) });
+    const fl = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshLambertMaterial({ map: rep('floor', w / 4, d / 4, false) })); fl.rotation.x = -Math.PI / 2; fl.position.set(cx, Y + 0.01, cz); G.add(fl);
+    const ce = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshLambertMaterial({ map: rep('ceil', w / 6, d / 6), color: 0x9a948c })); ce.rotation.x = Math.PI / 2; ce.position.set(cx, Y + H, cz); G.add(ce);
+    const wm = (len) => new THREE.MeshLambertMaterial({ map: rep('wall', len / 3, H / 2) });
     if (!open.n) box(w, H, 0.6, wm(w), cx, Y + H / 2, CRYPT.z + z1 + 0.3); if (!open.s) box(w, H, 0.6, wm(w), cx, Y + H / 2, CRYPT.z + z0 - 0.3);
     for (const side of ['w', 'e']) { const xw = CRYPT.x + (side === 'w' ? x0 - 0.3 : x1 + 0.3); if (open[side]) { const seg = (d - 5) / 2; box(0.6, H, seg, wm(seg), xw, Y + H / 2, CRYPT.z + z0 + seg / 2); box(0.6, H, seg, wm(seg), xw, Y + H / 2, CRYPT.z + z1 - seg / 2); box(0.6, H - 3.6, 5, wm(5), xw, Y + 3.6 + (H - 3.6) / 2, CRYPT.z + (z0 + z1) / 2); } else if (open[side] !== null) box(0.6, H, d, wm(d), xw, Y + H / 2, CRYPT.z + (z0 + z1) / 2); } };
   room(CR.R1, { e: 1 }); room(CR.R2, { w: 1, e: 1 }); room(CR.R3, { w: 1 });
   room([14, 44, -2.5, 2.5], { w: null, e: null }); room([62, 90, -2.5, 2.5], { w: null, e: null });
   // ступени входа и колонны
-  for (let i = 0; i < 4; i++) box(0.7, 0.3 * (4 - i), 4, wallM, CRYPT.x + 0.35 + i * 0.7, Y + 0.15 * (4 - i), CRYPT.z, false); // ступени вниз от входа
-  for (const [lx, lz] of [[4, -5], [10, -5], [4, 5], [10, 5], [96, -8], [96, 8], [104, -8], [104, 8], [112, -8], [112, 8]]) { const [x, z] = crW(lx, lz); const c = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.65, H, 10), wallM); c.position.set(x, Y + H / 2, z); G.add(c); CRYPT.meshes.push(c); }
+  for (let i = 0; i < 4; i++) box(0.7, 0.3 * (4 - i), 4, floorM, CRYPT.x + 0.35 + i * 0.7, Y + 0.15 * (4 - i), CRYPT.z, false); // ступени вниз от входа
+  for (const [lx, lz] of [[4, -5], [10, -5], [4, 5], [10, 5], [96, -8], [96, 8], [104, -8], [104, 8], [112, -8], [112, 8]]) { const [x, z] = crW(lx, lz); const c = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.65, H, 10), rockM); c.position.set(x, Y + H / 2, z); G.add(c); CRYPT.meshes.push(c); }
   // факелы: огонь + немного света
   CRYPT.torches = []; for (const [lx, lz, light] of [[7, -6.6, 1], [7, 6.6, 0], [30, -2.1, 1], [53, -8.6, 1], [53, 8.6, 0], [76, -2.1, 1], [100, -11.6, 1], [108, 11.6, 1]]) { const [x, z] = crW(lx, lz);
     box(0.12, 0.6, 0.12, ironM, x, Y + 2.4, z, false); const f = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.45, 7), new THREE.MeshBasicMaterial({ color: 0xffa030 })); f.position.set(x, Y + 2.9, z); G.add(f);
     let L = null; if (light) { L = new THREE.PointLight(0xff9a40, 1.1, 18, 2); L.position.set(x, Y + 3.1, z + (lz < 0 ? 0.6 : -0.6)); G.add(L); } CRYPT.torches.push({ f, L }); }
-  const amb = new THREE.AmbientLight(0x6070a0, 0.18); G.add(amb);
+  const amb = new THREE.AmbientLight(0x6070a0, 0.26); G.add(amb);
   // шипы в первом коридоре
-  const spM = new THREE.MeshLambertMaterial({ color: 0x9aa0a8 }), plM = new THREE.MeshLambertMaterial({ color: 0x2a2724 });
+  const spM = new THREE.MeshLambertMaterial({ map: rep('rust', 0.3, 1), color: 0xd8c8c0 }), plM = new THREE.MeshLambertMaterial({ map: rep('rust', 1.5, 1.5), color: 0x4a403a });
   [20, 26, 32, 38].forEach((lx, i) => { const [x, z] = crW(lx, 0); box(3.6, 0.04, 4.6, plM, x, Y + 0.03, z, false); const sp = new THREE.Group(); for (let a = 0; a < 5; a++) for (let b = 0; b < 4; b++) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.9, 5), spM); c.position.set(-1.4 + a * 0.7, 0.45, -1.6 + b * 1.05); sp.add(c); } sp.position.set(x, Y - 0.9, z); G.add(sp); CRYPT.spikes.push({ lx, g: sp, ph: i * 0.7, up: false }); });
   // рычаги, лампы-подсказки над воротами, ворота
   CRYPT.levers = []; [48, 53, 58].forEach((lx, i) => { const [x, z] = crW(lx, 8.4); box(0.6, 0.8, 0.3, ironM, x, Y + 1.2, z, false); const piv = new THREE.Group(); piv.position.set(x, Y + 1.2, z - 0.2); const h = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.9, 6), new THREE.MeshLambertMaterial({ color: 0x7a5530 })); h.position.y = 0.4; piv.add(h); const k = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), new THREE.MeshLambertMaterial({ color: 0xaa2222 })); k.position.y = 0.85; piv.add(k); piv.rotation.x = 0.6; G.add(piv); CRYPT.levers.push(piv);
@@ -3798,7 +3803,7 @@ function buildCrypt() {
   // огненные решётки во втором коридоре
   [68, 75, 82].forEach((lx, i) => { const [x, z] = crW(lx, 0); box(3, 0.05, 4.6, ironM, x, Y + 0.03, z, false); const fl = new THREE.Group(); for (let a = 0; a < 6; a++) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.35, 2.2, 7), new THREE.MeshBasicMaterial({ color: a % 2 ? 0xff7a1a : 0xffc640, transparent: true, opacity: 0.85 })); c.position.set(-1 + (a % 3), 1.1, a < 3 ? -1 : 1); fl.add(c); } fl.position.set(x, Y, z); fl.visible = false; G.add(fl); const L = new THREE.PointLight(0xff7020, 0, 10, 2); L.position.set(x, Y + 1.5, z); G.add(L); CRYPT.fires.push({ lx, g: fl, L, ph: i * 1.0, on: false }); });
   // саркофаг-награда в арене
-  { const [x, z] = crW(114, 0); const s = new THREE.Group(); const b = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.0, 2.6), wallM); b.position.y = 0.5; s.add(b); const lid = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.2, 2.7), new THREE.MeshLambertMaterial({ color: 0x5b5148 })); lid.position.y = 1.1; s.add(lid); s.position.set(x, Y, z); G.add(s); CRYPT.sarc = { s, lid };
+  { const [x, z] = crW(114, 0); const s = new THREE.Group(); const b = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.0, 2.6), rockM); b.position.y = 0.5; s.add(b); const lid = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.2, 2.7), new THREE.MeshLambertMaterial({ map: rep('ceil', 1, 1), color: 0xc8beb4 })); lid.position.y = 1.1; s.add(lid); s.position.set(x, Y, z); G.add(s); CRYPT.sarc = { s, lid };
     const glow = new THREE.PointLight(0x9a6bff, 0, 8, 2); glow.position.set(x, Y + 2, z); G.add(glow); CRYPT.sarcL = glow;
     act(x - 1.6, z, Y, 'Открыть саркофаг', () => P.indoors === 'crypt' && CRYPT.cleared && !STORY.flags.crypt, openSarc, 1.8); }
   { const [x, z] = crW(2.5, 0); act(x, z, Y, 'Подняться наверх', () => P.indoors === 'crypt', leaveCrypt, 1.8); const [x2, z2] = crW(116, -9); act(x2, z2, Y, 'Подняться наверх', () => P.indoors === 'crypt' && STORY.flags.crypt, leaveCrypt, 1.8); }
@@ -3812,7 +3817,8 @@ function buildCryptEntrance() {
   const cx = Castle[0] * S, cz = Castle[1] * S; let best = null;
   for (let r = 34; r < 70 && !best; r += 4) for (let a = 0; a < 6.28; a += 0.35) { const x = cx + Math.cos(a + 3.6) * r, z = cz + Math.sin(a + 3.6) * r; if (landAt(x, z) && Math.abs(groundY(x + 3, z) - groundY(x - 3, z)) < 1.2 && Math.abs(groundY(x, z + 3) - groundY(x, z - 3)) < 1.2) { best = [x, z, a + 3.6]; break; } }
   if (!best) best = [cx + 40, cz, 0]; const [x, z, a] = best, y = groundY(x, z), g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = -a + Math.PI / 2; scene.add(g);
-  const st = new THREE.MeshLambertMaterial({ color: 0x6d675e }), dk = new THREE.MeshBasicMaterial({ color: 0x050505 });
+  const st = new THREE.MeshLambertMaterial({ color: 0x9a948a }), dk = new THREE.MeshBasicMaterial({ color: 0x050505 });
+  new THREE.TextureLoader().load('cr_wall.jpg', t => { t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; st.map = t; st.needsUpdate = true; });
   for (const sx of [-1.8, 1.8]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.9, 4.2, 0.9), st); p.position.set(sx, 2.1, 0); g.add(p); }
   const top = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.8, 1.1), st); top.position.y = 4.4; g.add(top); const hole = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 3.6), dk); hole.position.set(0, 1.8, -0.1); g.add(hole);
   const skull = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), new THREE.MeshLambertMaterial({ color: 0xd8d0c0 })); skull.position.set(0, 4.9, 0.4); g.add(skull);
@@ -3865,20 +3871,23 @@ const HELI = { g: null, rotor: null, tail: null, pad: null, padP: null, t: 0, mo
 function heliPad() { if (HELI.padP) return HELI.padP; const sx = spawn[0], sz = spawn[1]; let best = [sx + 40, sz];
   for (let r = 34; r < 90; r += 6) { let ok = null; for (let a = 0; a < 6.28; a += 0.4) { const x = sx + Math.cos(a) * r, z = sz + Math.sin(a) * r; if (landAt(x, z) && Math.abs(groundY(x + 6, z) - groundY(x - 6, z)) < 1 && Math.abs(groundY(x, z + 6) - groundY(x, z - 6)) < 1) { ok = [x, z]; break; } } if (ok) { best = ok; break; } }
   return HELI.padP = best; }
-function buildHeli() { if (HELI.g) return; const g = new THREE.Group(), white = new THREE.MeshLambertMaterial({ color: 0xe8ecef }), dark = new THREE.MeshLambertMaterial({ color: 0x23272d }), teal = new THREE.MeshLambertMaterial({ color: 0x1fbfa6 }), glass = new THREE.MeshLambertMaterial({ color: 0x0d2a3f, emissive: 0x06131c });
-  const body = new THREE.Mesh(new THREE.SphereGeometry(1.6, 18, 12), white); body.scale.set(1.25, 1, 2); body.position.y = 1.9; g.add(body);
-  const can = new THREE.Mesh(new THREE.SphereGeometry(1.25, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), glass); can.scale.set(1.15, 0.9, 1.2); can.rotation.x = Math.PI / 2.4; can.position.set(0, 2.25, 2.0); g.add(can);
-  const str = new THREE.Mesh(new THREE.BoxGeometry(4.05, 0.35, 3), teal); str.position.set(0, 1.7, -0.4); g.add(str);
-  const lbl = cvTex(256, 64, (x, w, h) => { x.fillStyle = '#e8ecef'; x.fillRect(0, 0, w, h); x.fillStyle = '#1fbfa6'; x.font = '900 44px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('ГРАНЬ', w / 2, h / 2 + 2); });
-  for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.55), new THREE.MeshBasicMaterial({ map: lbl })); p.position.set(s * 2.03, 2.3, -0.8); p.rotation.y = s * Math.PI / 2; g.add(p); }
-  const boom = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.42, 5.5, 10), white); boom.rotation.x = Math.PI / 2; boom.position.set(0, 2.3, -5.3); g.add(boom);
-  const fin = new THREE.Mesh(new THREE.BoxGeometry(0.15, 1.6, 0.9), teal); fin.position.set(0, 3.0, -7.8); g.add(fin);
-  const tail = new THREE.Group(); tail.position.set(0.25, 3.1, -7.8); for (let i = 0; i < 2; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.3, 0.14), dark); b.rotation.x = i * Math.PI / 2; tail.add(b); } g.add(tail); HELI.tail = tail;
-  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.7, 8), dark); mast.position.y = 3.75; g.add(mast);
-  const rotor = new THREE.Group(); rotor.position.y = 4.1; for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.05, 6.2), dark); b.position.z = 3.1; const arm = new THREE.Group(); arm.rotation.y = i * Math.PI / 2; arm.add(b); rotor.add(arm); } g.add(rotor); HELI.rotor = rotor;
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(6.2, 32), new THREE.MeshBasicMaterial({ color: 0x222222, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide })); disc.rotation.x = -Math.PI / 2; disc.position.y = 4.12; g.add(disc);
-  for (const s of [-1, 1]) { const sk = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 4.4, 6), dark); sk.rotation.x = Math.PI / 2; sk.position.set(s * 1.3, 0.1, 0.2); g.add(sk); for (const z of [-0.9, 1.2]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.9, 6), dark); l.position.set(s * 1.15, 0.5, z); l.rotation.z = s * 0.35; g.add(l); } }
-  const beacon = new THREE.PointLight(0xff3030, 0, 12, 2); beacon.position.set(0, 3.4, -7.8); g.add(beacon); HELI.beacon = beacon;
+function buildHeli() { if (HELI.g) return; const g = new THREE.Group(), dark = new THREE.MeshLambertMaterial({ color: 0x23272d });
+  // модель пользователя: MH-6 Little Bird (heli.txt; несущий винт вынесен в отдельный узел «Rotor»)
+  const rotor = new THREE.Group(); rotor.position.y = 3.6; g.add(rotor); HELI.rotor = rotor;
+  const tail = new THREE.Group(); g.add(tail); HELI.tail = tail;
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(4.3, 40), new THREE.MeshBasicMaterial({ color: 0x111111, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide })); disc.rotation.x = -Math.PI / 2; rotor.add(disc);
+  const beacon = new THREE.PointLight(0xff3030, 0, 12, 2); beacon.position.set(0, 3, -5); g.add(beacon); HELI.beacon = beacon;
+  const fb = []; for (let i = 0; i < 5; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.05, 4.2), dark); b.position.z = 2.1; const arm = new THREE.Group(); arm.rotation.y = i * Math.PI * 2 / 5; arm.add(b); rotor.add(arm); fb.push(arm); } // запасные лопасти, пока модель грузится
+  (async () => { try {
+    const gl = await loadGLB('heli.txt'), s = gl.scene, w = new THREE.Group(); w.add(s); w.rotation.y = Math.PI * 3 / 4; // нос модели смотрит по (−x,−z) → поворачиваем на +z
+    const m = fitModel(w, 4.1, 'y', true); m.updateMatrixWorld(true);
+    const hub = new THREE.Vector3(-0.0975, 0.332, -0.1234).applyMatrix4(s.matrixWorld);
+    const r = m.getObjectByName('Rotor'); let rm = null; r.traverse(o => { if (o.isMesh && !rm) rm = o; });
+    if (rm) { const geo = rm.geometry.clone(); geo.applyMatrix4(rm.matrixWorld); geo.translate(-hub.x, -hub.y, -hub.z); const mesh = new THREE.Mesh(geo, rm.material); mesh.frustumCulled = false; rm.parent.remove(rm); rotor.add(mesh); }
+    rotor.position.copy(hub); fb.forEach(a => rotor.remove(a));
+    g.add(m); HELI.model = m;
+    const bb = tightBox(m); beacon.position.set(0, bb.max.y - 0.4, bb.min.z + 0.6); tail.position.set(0, bb.max.y * 0.6, bb.min.z + 0.4);
+  } catch (e) { console.warn('вертолёт не загрузился', e); } })();
   g.visible = false; scene.add(g); HELI.g = g; }
 function heliSound(on) { const c = SFX.ctx; if (!c || c.state !== 'running') return; if (on && !HELI.snd) { const len = c.sampleRate, b = c.createBuffer(1, len, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     const s = c.createBufferSource(); s.buffer = b; s.loop = true; const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420; const am = c.createGain(); am.gain.value = 0.5; const lfo = c.createOscillator(); lfo.frequency.value = 11; const lg = c.createGain(); lg.gain.value = 0.5; lfo.connect(lg); lg.connect(am.gain);
@@ -3886,7 +3895,7 @@ function heliSound(on) { const c = SFX.ctx; if (!c || c.state !== 'running') ret
   if (!on && HELI.snd) { try { HELI.snd[0].stop(); HELI.snd[1].stop(); } catch (e) {} HELI.snd = null; HELI.sg = null; } }
 function updateHeli(dt) {
   if (QUEST.step === 6 && !STORY.flags.evac && !P.indoors) { const [x, z] = heliPad(); if (!HELI.pad) { const r = new THREE.Mesh(new THREE.RingGeometry(4.2, 5, 40), new THREE.MeshBasicMaterial({ color: 0x3ee6c9, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false })); r.rotation.x = -Math.PI / 2; r.position.set(x, groundY(x, z) + 0.08, z); scene.add(r); const h = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), new THREE.MeshBasicMaterial({ map: cvTex(64, 64, (c, w) => { c.fillStyle = '#3ee6c9'; c.font = '900 52px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('H', w / 2, w / 2 + 3); }), transparent: true, depthWrite: false })); h.rotation.x = -Math.PI / 2; h.position.set(x, groundY(x, z) + 0.09, z); scene.add(h); HELI.pad = [r, h]; }
-    HELI.pad[0].material.opacity = 0.45 + Math.sin(performance.now() / 300) * 0.25;
+    if (!HELI.g) buildHeli(); HELI.pad[0].material.opacity = 0.45 + Math.sin(performance.now() / 300) * 0.25;
     if (!CUT.on && Math.hypot(hero.position.x - x, hero.position.z - z) < 7) cutEvac(); }
   if (HELI.mode === 'off' || !HELI.g) return; HELI.t += dt; const g = HELI.g; HELI.rotor.rotation.y += dt * 28; HELI.tail.rotation.x += dt * 40; HELI.beacon.intensity = (HELI.t % 1) < 0.15 ? 2 : 0;
   const [lx, lz] = HELI.land, ly = groundY(lx, lz);
