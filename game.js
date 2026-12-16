@@ -1912,9 +1912,9 @@ function aimingNow() { return weaponReady() && !!P.aiming; }
 // авто-прицел: ближайший живой монстр впереди, в конусе вокруг взгляда камеры
 let aimTarget = null;
 function findTarget() {
-  if (CAM.aim !== 'auto' || P.indoors || typeof mobs === 'undefined') return null;
+  if (CAM.aim !== 'auto' || noFight() || typeof mobs === 'undefined') return null;
   camera.getWorldDirection(_wv2); const o = camera.position; let best = null, bs = 1e9;
-  for (const m of mobs) { if (m.dead || !m.g.visible) continue; _wv.set(m.x, m.g.position.y + m.T.h * 0.55, m.z); const d = _wv.distanceTo(hero.position); if (d > 50) continue;
+  for (const m of mobs) { if (m.dead || !m.g.visible || otherSide(m)) continue; _wv.set(m.x, m.g.position.y + m.T.h * 0.55, m.z); const d = _wv.distanceTo(hero.position); if (d > 50) continue;
     _wv.sub(o).normalize(); const ang = Math.acos(Math.min(1, _wv.dot(_wv2))); if (ang > 0.75) continue; const sc = ang * 30 + d; if (sc < bs) { bs = sc; best = m; } }
   return best;
 }
@@ -2460,9 +2460,10 @@ function updateMobs(dt) {
   }
 }
 // попадание пули: ближайший монстр на луче
+const noFight = () => !!P.indoors && P.indoors !== 'crypt', otherSide = m => !!m.crypt !== (P.indoors === 'crypt'); // драться можно снаружи и в крипте
 function mobRay(o, dir, best) {
-  let hit = null; if (P.indoors) return { hit, best };
-  for (const m of mobs) { if (m.dead || !m.g.visible) continue; _mv.set(m.x, m.g.position.y + m.T.h * 0.5, m.z); const t = _mv.sub(o).dot(dir); if (t < 1 || t > best) continue;
+  let hit = null; if (noFight()) return { hit, best };
+  for (const m of mobs) { if (m.dead || !m.g.visible || otherSide(m)) continue; _mv.set(m.x, m.g.position.y + m.T.h * 0.5, m.z); const t = _mv.sub(o).dot(dir); if (t < 1 || t > best) continue;
     const dd = _mv.addScaledVector(dir, -t).length(); if (dd < Math.max(m.T.r, m.T.h * 0.3)) { best = t; hit = m; } }
   return { hit, best };
 }
@@ -2575,22 +2576,22 @@ function fireArrow(g) {
   heldGun.updateMatrixWorld(true); const start = heldGun.position.clone().addScaledVector(_gF, 0.2);
   const v = tgt.sub(start).normalize().multiplyScalar(70);
   const m = arrowMesh.clone(); m.position.copy(start); itemRoot.add(m);
-  sfx('bow'); ARROWS.push({ m, v, t: 0, stuck: false, dmg: Math.round((g.dmg + Math.random() * 12) * dmgMul()), inside: !!P.indoors });
+  sfx('bow'); ARROWS.push({ m, v, t: 0, stuck: false, dmg: Math.round((g.dmg + Math.random() * 12) * dmgMul()), inside: P.indoors || false });
 }
 function updateArrows(dt) {
   for (let i = ARROWS.length - 1; i >= 0; i--) { const a = ARROWS[i]; a.t += dt;
     if (a.stuck) { if (a.t > 12) { itemRoot.remove(a.m); ARROWS.splice(i, 1); } continue; }
     a.v.y -= 6 * dt; const step = a.v.length() * dt, dir = _wv.copy(a.v).normalize(); const mr = mobRay(a.m.position.clone().addScaledVector(dir, -1.2), dir.clone(), step + 1.6); if (mr.hit) mr.best -= 1.2;
-    if (mr.hit && !a.inside) { mobHit(mr.hit, a.dmg, 'arrow'); a.m.position.addScaledVector(dir, mr.best); a.stuck = true; a.t = 10; continue; }
+    if (mr.hit && (!a.inside || a.inside === 'crypt')) { mobHit(mr.hit, a.dmg, 'arrow'); a.m.position.addScaledVector(dir, mr.best); a.stuck = true; a.t = 10; continue; }
     a.m.position.addScaledVector(a.v, dt); a.m.lookAt(_wv2.copy(a.m.position).add(a.v));
     const gy = a.inside ? IN_Y : groundY(a.m.position.x, a.m.position.z); if (a.m.position.y < gy + 0.05 || a.t > 5) { a.stuck = true; a.t = 0; }
   }
 }
 // удар мечом: дуга перед героем, комбо из трёх ударов, отбрасывание
 function swordStrike() {
-  if (P.indoors) return; const p = hero.position, fx = Math.sin(heroYaw), fz = Math.cos(heroYaw); let n = 0;
+  if (noFight()) return; const p = hero.position, fx = Math.sin(heroYaw), fz = Math.cos(heroYaw); let n = 0;
   const big = (P.combo % 3) === 2; // третий удар в серии сильнее
-  for (const m of mobs) { if (m.dead) continue; const dx = m.x - p.x, dz = m.z - p.z, d = Math.hypot(dx, dz); if (d > 2.9 + m.T.r || Math.abs(m.g.position.y - p.y) > 2.5) continue;
+  for (const m of mobs) { if (m.dead || otherSide(m)) continue; const dx = m.x - p.x, dz = m.z - p.z, d = Math.hypot(dx, dz); if (d > 2.9 + m.T.r || Math.abs(m.g.position.y - p.y) > 2.5) continue;
     if ((dx * fx + dz * fz) / (d || 1) < 0.25 && d > m.T.r + 0.6) continue;
     if (m.T.model === 'skel' && m.lvl >= 4 && m.atkT <= 0 && Math.random() < 0.25) { toast('Рыцарь отбил удар мечом'); m.flash = 0.05; continue; } // рыцари иногда парируют
     mobHit(m, Math.round((GUN.sword.dmg * (big ? 1.6 : 1) + Math.random() * 10) * dmgMul()), 'melee'); n++;
