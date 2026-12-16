@@ -179,6 +179,7 @@ function height(u, v) {
 function roadDist(u, v) { let b = 1e9; for (const P of RoadP) { if (farFrom(P, u, v, 0.01)) continue; b = Math.min(b, segDist(u, v, P)); } return b; }
 function riverDist(u, v) { let b = 1e9, hw = 0.004, ri = -1, rt = 0; for (let r = 0; r < Rivers.length; r++) { if (farFrom(RiverP[r], u, v, 0.03)) continue; const d = segDist(u, v, RiverP[r]); if (d < b) { b = d; hw = riverHW(SD.t); ri = r; rt = SD.t; } } return { d: b, hw, r: ri, t: rt }; }
 function regionAt(u, v) {
+  if (u > 3) return 'Снежный перевал';
   if (landMask(u, v) < 0.3) return 'Море';
   if (boxMask(u, v, City, 0.02) > 0.5) return City.name;
   if (ellDist(u, v, LakeR) < 1.15) return LakeR.name;
@@ -200,9 +201,10 @@ function hAt(u, v) { // нормированная высота, билиней�
   const A = HG[z * GN + x], D = HG[z * GN + x + 1], Bv = HG[(z + 1) * GN + x], Cv = HG[(z + 1) * GN + x + 1];
   return tx + tz <= 1 ? A + (D - A) * tx + (Bv - A) * tz : Cv + (Bv - Cv) * (1 - tx) + (D - Cv) * (1 - tz);
 }
-const groundY = (x, z) => { const h = hAt(x / S, z / S) * MAXH; if (Math.abs(x - HILL.x) > 60 || Math.abs(z - HILL.z) > 60) return h; const [lx, lz] = hillLocal(x, z); return h + hillAdd(lx, lz); };
+const groundY = (x, z) => { if (x > 4000) return pkY(x, z); const h = hAt(x / S, z / S) * MAXH; if (Math.abs(x - HILL.x) > 60 || Math.abs(z - HILL.z) > 60) return h; const [lx, lz] = hillLocal(x, z); return h + hillAdd(lx, lz); };
 function slopeAt(u, v) { const e = 1 / (GN - 1); const dx = (hAt(u + e, v) - hAt(u - e, v)) * MAXH / (2 * e * S), dz = (hAt(u, v + e) - hAt(u, v - e)) * MAXH / (2 * e * S); return Math.hypot(dx, dz); }
 function waterLevel(x, z) { // мировая высота воды или -1e9
+  if (x > 4000) return -1e9;
   const u = x / S, v = z / S; const g = hAt(u, v); let w = -1e9;
   if (g < SEA) w = SEA;
   if (ellDist(u, v, LakeR) < 1.25 && g < LAKE) w = Math.max(w, LAKE);
@@ -1120,6 +1122,7 @@ function drawMap() {
   const dpr = Math.min(2, window.devicePixelRatio || 1), cw = Math.round(mapC.clientWidth * dpr);
   if (mapC.width !== cw) { mapC.width = mapC.height = cw; }
   if (P.indoors) return drawIndoorMap(cw, dpr);
+  if (PV.on) return drawPeakMap(cw, dpr);
   const N = 1024, p = hero.position;
   // большая карта — весь остров; миникарта — 320 м вокруг героя
   const span = bigMap ? N : 320 / S * N;
@@ -1133,6 +1136,7 @@ function drawMap() {
   if (typeof CAMPS !== 'undefined') for (const c of CAMPS) { if (c.x === undefined) continue; const x = (c.x / S * N - ox) * k, y = ((1 - c.z / S) * N - oy) * k, alive = c.mobs && c.mobs.some(m => !m.dead), part = c.partObj && c.partObj.visible, ft = !alive && !part && QUEST.cleared[c.id]; if (!alive && !part && !ft) continue; // логова монстров; 🔥 — свой костёр для перехода
     const r = (bigMap ? 9 : 6) * dpr; mctx.fillStyle = ft ? '#ff9f40' : part ? '#3ee6c9' : '#ff4d6a'; mctx.strokeStyle = '#0b0f1a'; mctx.lineWidth = 2 * dpr; mctx.beginPath(); mctx.arc(x, y, r, 0, 7); mctx.fill(); mctx.stroke();
     mctx.fillStyle = '#fff'; mctx.font = `800 ${Math.round(r * 1.3)}px system-ui`; mctx.textAlign = 'center'; mctx.textBaseline = 'middle'; mctx.fillText(ft ? '▲' : part ? '!' : '☠', x, y + dpr); }
+  if (QUEST.step >= 3) for (const sh of SHRINES) { if (!sh.open || STORY.trials[sh.id][sh.i]) continue; const x = (sh.x / S * N - ox) * k, y = ((1 - sh.z / S) * N - oy) * k, r = (bigMap ? 6 : 4.5) * dpr; if (!bigMap && Math.hypot(x - cw / 2, y - cw / 2) > cw / 2 - r) continue; mctx.save(); mctx.translate(x, y); mctx.rotate(Math.PI / 4); mctx.fillStyle = '#' + sh.T.col.toString(16).padStart(6, '0'); mctx.strokeStyle = '#0b0f1a'; mctx.lineWidth = 1.6 * dpr; mctx.fillRect(-r, -r, r * 2, r * 2); mctx.strokeRect(-r, -r, r * 2, r * 2); mctx.restore(); }
   if (STORY.relics.ruins) for (const po of pageObjs) if (!STORY.pages[po.pg.id] && po.pg.camp) { const x = (po.x / S * N - ox) * k, y = ((1 - po.z / S) * N - oy) * k; mctx.fillStyle = '#fff1b0'; mctx.font = `${Math.round(12 * dpr)}px system-ui`; mctx.textAlign = 'center'; mctx.fillText('📖', x, y); }
   if (bigMap && STORY.seen.npc1 && typeof NPC !== 'undefined') for (const t of NPC.tokens) if (!(STORY.tokens || {})[t.id]) { const x = (t.x / S * N - ox) * k, y = ((1 - t.z / S) * N - oy) * k; mctx.font = `${Math.round(13 * dpr)}px system-ui`; mctx.textAlign = 'center'; mctx.fillText('⭐', x, y); } // жетоны Лёхи после разговора с ним
   { const t = performance.now() / 1000, R2 = bigMap ? 160 : 175; // мобы рядом: красные точки, вожаки золотые, призраки бирюзовые, кто гонится — пульсирует
@@ -1271,7 +1275,7 @@ function update(dt) {
   if (P.indoors) g = indoorPhys(p, ox, oz); // внутри избы и туннеля своя физика
   else {
     pushOut(p, p.y, p.y + HERO_H);
-    p.x = Math.max(-S, Math.min(2 * S, p.x)); p.z = Math.max(-S, Math.min(2 * S, p.z));
+    if (p.x < 4000) { p.x = Math.max(-S, Math.min(2 * S, p.x)); p.z = Math.max(-S, Math.min(2 * S, p.z)); }
     g = groundAt(p.x, p.z, p.y);
   }
   if (rb && !P.grounded && p.y <= g + 0.02 && vyLand < -6) { if (rb.cargo && !rb.fixed) rb.slip += 0.8; if (vyLand < -11) bikeDamage(rb, (-vyLand - 11) * 60, 'Жёсткое приземление!'); }
@@ -1901,6 +1905,7 @@ function hurt(dmg, from) {
   if (P.hp <= 0) setTimeout(() => { // смерть: снова у калитки хутора
     const dp = hero.position; let rp = [spawn[0], spawn[1]], rn = 'к хутору', bd = Math.hypot(dp.x - spawn[0], dp.z - spawn[1]);
     if (!P.indoors) for (const c of CAMPS) if (QUEST.cleared[c.id]) { const d = Math.hypot(dp.x - c.x, dp.z - c.z); if (d < bd) { bd = d; rp = [c.x + 5, c.z + 4]; rn = 'к костру: ' + c.name; } } // возрождение у ближайшего зачищенного костра
+    if (dp.x > 4000) { [rp[0], rp[1]] = pkRespawn(); rn = 'к костру на перевале'; P.cold = 100; }
     if (carry) dropCarry(); P.pour = null; P.busyT = 0; if (P.weapon && !P.inv.includes(P.weapon)) P.weapon = null; if (P.indoors) { setInside(null); showInside(null); }
     hero.position.set(rp[0], groundY(rp[0], rp[1]) + 0.5, rp[1]); P.vel.set(0, 0, 0); P.hp = P.hpMax; P.iframe = 3; toast('Костюм вернул тебя ' + rn); if (typeof deathFx === 'function') deathFx();
     for (const m of mobs) if (!m.dead && (m.state === 'chase' || m.state === 'charge') && Math.hypot(m.x - rp[0], m.z - rp[1]) < 60) m.state = 'home';
@@ -2139,13 +2144,13 @@ const mobs = [], mobProto = {};
 const QUEST = { step: 0, parts: 0, done: false, cleared: {} };
 const QTEXT = [
   'Найди оружие в гараже под хутором (изба → кнопка → туннель → гараж)',
-  'Зачисти логова монстров и забери детали рации',
+  'Добудь четыре реликвии: святилища у логов снимают печать',
   'Отнеси детали к бункеру в горке и вызови помощь',
   'Сигнал отправлен. Остров твой — охоться дальше',
 ];
 function updateQuestUI() {
   const el = $('quest'); if (!el) return;
-  const t = (QUEST.step === 6 ? (STORY.flags.evac ? 'Глава 1 пройдена. Остров твой, глава 2 — скоро' : 'Иди на площадку «H» у хутора: за тобой летит вертолёт') : QUEST.step === 5 && !STORY.flags.crypt ? 'Спустись в крипту под старым замком — там держится печать Стража' : QTEXT[QUEST.step]) + (QUEST.step === 3 ? ` (${relicN()}/4)` : '');
+  const t = QUEST.step === 7 ? pkQuestText() : (QUEST.step === 6 ? (STORY.pk && STORY.pk.done ? 'Глава 1 пройдена. Остров твой, глава 2 — скоро' : STORY.flags.evac ? 'Новый вылет: борт «Грань-4» ждёт на площадке «H» у хутора' : 'Иди на площадку «H» у хутора: за тобой летит вертолёт') : QUEST.step === 5 && !STORY.flags.crypt ? 'Спустись в крипту под старым замком — там держится печать Стража' : (QUEST.step === 3 ? shrineQuestText() : QTEXT[QUEST.step]));
   if (!el.dataset.mini) { el.dataset.mini = '1'; el.style.pointerEvents = 'auto'; el.querySelector('.ql').textContent = 'ЗАДАНИЕ ▾'; if (localStorage.getItem('island_qmini') === '1') el.classList.add('mini');
     el.addEventListener('click', () => { const on = el.classList.toggle('mini'); el.querySelector('.ql').textContent = on ? 'ЗАДАНИЕ ▸' : 'ЗАДАНИЕ ▾'; try { localStorage.setItem('island_qmini', on ? '1' : '0'); } catch (e) {} });
     if (el.classList.contains('mini')) el.querySelector('.ql').textContent = 'ЗАДАНИЕ ▸';
@@ -2341,7 +2346,7 @@ function killMob(m) {
   if (Math.random() < 0.35) P.hp = Math.min(P.hpMax, P.hp + 10);
   if (c.mobs.every(x => x.dead)) { // логово зачищено
     c.respawnT = c.noRespawn ? 0 : c.roam ? 90 : 180;
-    if (c.part && !QUEST.cleared[c.id]) { QUEST.cleared[c.id] = true; c.partObj.visible = true; setTimeout(() => toast(`${c.name} зачищено! Забери реликвию у костра`), 1600); setTimeout(() => { if (typeof sayOnce === 'function') sayOnce('ft1', 'eho', 'Это логово теперь твоё. У костра можно отдохнуть, а на большой карте он отмечен оранжевым треугольником: тапни по нему — и костюм перенесёт тебя сюда с хутора или от другого костра.'); }, 9000); }
+    if (c.part && !QUEST.cleared[c.id]) { QUEST.cleared[c.id] = true; const tr = trialDone(c.id); c.partObj.visible = tr; setTimeout(() => toast(tr ? `${c.name} зачищено! Забери реликвию у костра` : `${c.name} зачищено. Реликвия под печатью: пройди «${TRIAL[c.id].n}» (${trialN(c.id)}/3)`), 1600); setTimeout(() => { if (typeof sayOnce === 'function') sayOnce('ft1', 'eho', 'Это логово теперь твоё. У костра можно отдохнуть, а на большой карте он отмечен оранжевым треугольником: тапни по нему — и костюм перенесёт тебя сюда с хутора или от другого костра.'); }, 9000); }
   }
 }
 function mobRot(m, b, axis, ang) { // повернуть кость вокруг оси в осях монстра
@@ -2840,7 +2845,7 @@ function loadGame() {
     if (Array.isArray(d.inv)) { P.inv.length = 0; P.inv.push(...d.inv); } if (d.pack) wearPack(d.pack); if (d.wi >= 0 && P.inv[d.wi]) { P.weapon = P.inv[d.wi]; P.weaponOut = true; }
     if (d.quest) Object.assign(QUEST, d.quest); if (d.story) { Object.assign(STORY, d.story); if (d.day) DAY.t = d.day; } else { QUEST.step = 0; if (QUEST.taken) for (const k in QUEST.taken) STORY.relics[k] = 1; } updateQuestUI();
     if (Array.isArray(d.chests)) d.chests.forEach((o, i) => { if (o && chests[i]) chests[i].open = true; }); P.treasures = d.treasures || 0; P.kills = d.kills || 0;
-    const restoreParts = () => { if (!CAMPS[0].partObj) return setTimeout(restoreParts, 1000); for (const c of CAMPS) if (c.partObj) c.partObj.visible = !!(QUEST.cleared && QUEST.cleared[c.id]) && !(QUEST.taken && QUEST.taken[c.id]); };
+    const restoreParts = () => { if (!CAMPS[0].partObj) return setTimeout(restoreParts, 1000); for (const c of CAMPS) if (c.partObj) c.partObj.visible = !!(QUEST.cleared && QUEST.cleared[c.id]) && trialDone(c.id) && !(QUEST.taken && QUEST.taken[c.id]); };
     restoreParts(); setTimeout(() => toast('Игра загружена: продолжаешь с того же места'), 600);
   } catch (e) { console.warn('сохранение не прочиталось', e); }
 }
@@ -3076,7 +3081,7 @@ function voxLoad() { try { const v = speechSynthesis.getVoices().filter(x => /^r
   VOX.f = v.find(x => /Milena|Милена|Katya|Катя|Irina|Ирина|Alena|Алёна|Elena|female|Google/i.test(x.name)) || v[0];
   VOX.m = v.find(x => /Yuri|Юрий|Maxim|Максим|Dmitri|Дмитрий|Pavel|Павел|male/i.test(x.name) && !/female/i.test(x.name)) || null; } catch (e) {} }
 try { voxLoad(); speechSynthesis.onvoiceschanged = voxLoad; } catch (e) {}
-const WHO = { eho: { n: 'ЭХО', c: '#3ee6c9' }, matvey: { n: 'Матвей', c: '#ffd166' }, lexa: { n: 'Лёха', c: '#7dffa8' }, boss: { n: 'Страж', c: '#ff5a5a' }, corp: { n: '«Грань»', c: '#9fb3ff' }, hero: { n: 'Ты', c: '#fff' } };
+const WHO = { eho: { n: 'ЭХО', c: '#3ee6c9' }, matvey: { n: 'Матвей', c: '#ffd166' }, lexa: { n: 'Лёха', c: '#7dffa8' }, boss: { n: 'Страж', c: '#ff5a5a' }, corp: { n: '«Грань»', c: '#9fb3ff' }, hero: { n: 'Ты', c: '#fff' }, pilot: { n: 'Пилот Ильин', c: '#ffb27a' } };
 function speak(who, text, onend) {
   let done = false; const fin = () => { if (done) return; done = true; onend && onend(); };
   const est = 900 + text.length * 62; // запасной таймер, если голоса нет
@@ -3086,6 +3091,7 @@ function speak(who, text, onend) {
     else if (who === 'matvey') { if (VOX.m) u.voice = VOX.m; else if (VOX.f) u.voice = VOX.f; u.pitch = VOX.m ? 0.9 : 0.55; u.rate = 0.93; }
     else if (who === 'lexa') { if (VOX.m) u.voice = VOX.m; else if (VOX.f) u.voice = VOX.f; u.pitch = VOX.m ? 1.25 : 0.8; u.rate = 1.08; }
     else if (who === 'boss') { if (VOX.m) u.voice = VOX.m; u.pitch = 0.1; u.rate = 0.72; }
+    else if (who === 'pilot') { if (VOX.m) u.voice = VOX.m; else if (VOX.f) u.voice = VOX.f; u.pitch = VOX.m ? 0.8 : 0.6; u.rate = 1.05; }
     else if (who === 'corp') { if (VOX.m) u.voice = VOX.m; else if (VOX.f) u.voice = VOX.f; u.pitch = 1.3; u.rate = 1.12; }
     u.volume = Math.min(1, 0.4 + SFX.vol); u.onend = fin; u.onerror = fin; speechSynthesis.speak(u);
     setTimeout(fin, est * 2.2 + 2500); } catch (e) { setTimeout(fin, est); }
@@ -3265,9 +3271,10 @@ function questTarget() {
   if (s === 1) { if (P.indoors) return null; const [x, z] = hutFront(4.4 * HUT_K + 1.0); return [x, z, 'Дом Матвея']; }
   if (s === 2) { if (P.indoors === 'home') { const h = homeHatch(0); return [h[0], h[2], 'Люк в подвал', h[1]]; } if (P.indoors) return null; const [x, z] = hutFront(4.4 * HUT_K + 1.0); return [x, z, 'Дом Матвея']; }
   if (P.indoors) return null; const p = hero.position;
-  if (s === 3) { let best = null, bd = 1e9; for (const c of CAMPS) { if (!RELICS[c.id] || STORY.relics[c.id] || c.x === undefined) continue; const d = Math.hypot(c.x - p.x, c.z - p.z); if (d < bd) { bd = d; best = c; } } return best ? [best.x, best.z, RELICS[best.id].name] : null; }
+  if (s === 3) return shrineTarget();
   if (s === 4) { const [x, z] = boothFront(2); return [x, z, 'Бункер']; }
-  if (s === 6 && !STORY.flags.evac) { const [x, z] = heliPad(); return [x, z, 'Вертолёт']; }
+  if (s === 7) return pkTarget();
+  if (s === 6 && !(STORY.pk && STORY.pk.done)) { const [x, z] = heliPad(); return [x, z, 'Вертолёт']; }
   if (s === 5 && !STORY.flags.crypt && CRYPT.ent) { const [x, z] = CRYPT.ent.front; return [x, z, 'Крипта']; }
   if (s === 5) { const c = CAMPS.find(q => q.id === 'citadel'); return [c.x, c.z, 'Цитадель']; }
   return null;
@@ -3307,7 +3314,7 @@ function updateDay(dt) {
   const bm = bloodMoon(); stars.userData.moon.material.color.setHex(bm ? 0xff3a2a : 0xdfe8ff); stars.userData.moon.scale.setScalar(bm ? 1.6 : 1);
   if (bm && !P.indoors) { scene.fog.color.lerp(_tmpC.setRGB(0.32, 0.03, 0.04), night * 0.6); if (scene.background && scene.background.isColor) scene.background.copy(scene.fog.color); skyMesh.material.color.lerp(_tmpC.setRGB(0.5, 0.08, 0.08), night * 0.5); }
   if (bm !== DAY.bm) { DAY.bm = bm; if (bm && !CUT.on) { toast('🌕 Кровавая луна: призраков больше, добыча двойная'); if (typeof say === 'function') say('eho', 'Луна краснеет. Матвей писал про такие ночи: остров голоден. Держись света, или зарабатывай вдвое.'); } }
-  mystic = night > 0.6 ? 1 : 0; if (CUT.on && !P.indoors) scene.fog.far = 1600;
+  mystic = night > 0.6 ? 1 : 0; if (CUT.on && !P.indoors) scene.fog.far = 1600; pkFog(night);
 }
 var mystic = 0;
 // ---------- ночные призраки ----------
@@ -3613,6 +3620,7 @@ function rainNoise() { const c = SFX.ctx; if (!c || WX.noise) return; const len 
   const g = c.createGain(); g.gain.value = 0; s.connect(hp); hp.connect(lp); lp.connect(g); g.connect(SFX.master); s.start(); WX.noise = s; WX.ng = g; }
 function updateWeather(dt) {
   if (CUT.on && WX.tgt > 0 && WX.r < 0.05) WX.tgt = 0; // кат-сцены без дождя
+  if (PV.on) { WX.tgt = 0; WX.r = 0; }
   WX.t -= dt; if (WX.t <= 0) { if (WX.tgt > 0) { WX.tgt = 0; WX.t = 240 + Math.random() * 300; } else if (Math.random() < 0.45 && !CUT.on && QUEST.step >= 3) { WX.tgt = Math.random() < 0.35 ? 1 : 0.6; WX.t = 120 + Math.random() * 150; } else WX.t = 180 + Math.random() * 200; }
   WX.r += Math.max(-dt / 12, Math.min(dt / 12, WX.tgt - WX.r));
   const r = WX.r, out = !P.indoors; WX.mesh.visible = r > 0.02 && out && FXQ > 0;
@@ -3899,7 +3907,7 @@ function heliSound(on) { const c = SFX.ctx; if (!c || c.state !== 'running') ret
     const g = c.createGain(); g.gain.value = 0; s.connect(lp); lp.connect(am); am.connect(g); g.connect(SFX.master); s.start(); lfo.start(); HELI.snd = [s, lfo]; HELI.sg = g; }
   if (!on && HELI.snd) { try { HELI.snd[0].stop(); HELI.snd[1].stop(); } catch (e) {} HELI.snd = null; HELI.sg = null; } }
 function updateHeli(dt) {
-  if (QUEST.step === 6 && !STORY.flags.evac && !P.indoors) { const [x, z] = heliPad(); if (!HELI.pad) { const r = new THREE.Mesh(new THREE.RingGeometry(4.2, 5, 40), new THREE.MeshBasicMaterial({ color: 0x3ee6c9, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false })); r.rotation.x = -Math.PI / 2; r.position.set(x, groundY(x, z) + 0.08, z); scene.add(r); const h = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), new THREE.MeshBasicMaterial({ map: cvTex(64, 64, (c, w) => { c.fillStyle = '#3ee6c9'; c.font = '900 52px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('H', w / 2, w / 2 + 3); }), transparent: true, depthWrite: false })); h.rotation.x = -Math.PI / 2; h.position.set(x, groundY(x, z) + 0.09, z); scene.add(h); HELI.pad = [r, h]; }
+  if (QUEST.step === 6 && !(STORY.pk && STORY.pk.done) && !P.indoors) { const [x, z] = heliPad(); if (!HELI.pad) { const r = new THREE.Mesh(new THREE.RingGeometry(4.2, 5, 40), new THREE.MeshBasicMaterial({ color: 0x3ee6c9, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false })); r.rotation.x = -Math.PI / 2; r.position.set(x, groundY(x, z) + 0.08, z); scene.add(r); const h = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), new THREE.MeshBasicMaterial({ map: cvTex(64, 64, (c, w) => { c.fillStyle = '#3ee6c9'; c.font = '900 52px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('H', w / 2, w / 2 + 3); }), transparent: true, depthWrite: false })); h.rotation.x = -Math.PI / 2; h.position.set(x, groundY(x, z) + 0.09, z); scene.add(h); HELI.pad = [r, h]; }
     if (!HELI.g) buildHeli(); HELI.pad[0].material.opacity = 0.45 + Math.sin(performance.now() / 300) * 0.25;
     if (!CUT.on && Math.hypot(hero.position.x - x, hero.position.z - z) < 7) cutEvac(); }
   if (HELI.mode === 'off' || !HELI.g) return; HELI.t += dt; const g = HELI.g; HELI.rotor.rotation.y += dt * 28; HELI.tail.rotation.x += dt * 40; HELI.beacon.intensity = (HELI.t % 1) < 0.15 ? 2 : 0;
@@ -3916,8 +3924,8 @@ function cutEvac() { buildHeli(); const [x, z] = heliPad(), y = groundY(x, z); H
     { from: offP(pad, 22, 6, 14), to: offP(pad, 14, 3, 10), look: H, dur: 7, who: 'corp', line: 'Искатель номер семь, борт «Грань-4». Посадка тридцать секунд. Поднимайтесь на борт.', fn: () => {} },
     { from: offP(pad, -10, 4, 16), look: offP(pad, 0, 2, 0), dur: 4, fn: () => { HELI.mode = 'land'; HELI.t = 3; hero.visible = false; if (typeof snd === 'function') snd('door_c', 0.8, 0.8); }, must: true, who: 'eho', line: 'Держись. Это первый раз, когда кто-то улетает с этого острова живым.' },
     { from: offP(pad, -30, 10, 30), to: offP(pad, -40, 40, 50), look: H, dur: 5, fn: () => { HELI.mode = 'up'; HELI.t = 0; } },
-    { from: offP(pad, -40, 40, 50), look: H, dur: 1.6, fade: true, title: 'БАЗА «ГРАНЬ»<small>ПЛАВУЧАЯ ПЛАТФОРМА «ГРАНЬ-4» · 300 КМ ОТ ОСТРОВА</small>', fn: () => { heliSound(false); } },
-  ], () => evacBase());
+    { from: offP(pad, -40, 40, 50), look: H, dur: 1.6, fade: true, fn: () => { heliSound(false); }, must: true },
+  ], () => cutCrash());
 }
 // база: зал брифинга на y=-100 с голограммой
 const BASE = { x: -620, z: -1650, g: null };
@@ -3937,12 +3945,16 @@ function buildBase() { if (BASE.g) return; const G = new THREE.Group(); G.visibl
   const cur = new THREE.Group(); const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 10), holoM); head.position.y = 2.75; cur.add(head); const tor = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.3, 1.3, 12), holoM); tor.position.y = 1.85; cur.add(tor); cur.position.set(X, Y + 1.0, Z - 3.2); G.add(cur); BASE.cur = cur;
   const hl = new THREE.PointLight(0x3ee6c9, 1.4, 14, 2); hl.position.set(X, Y + 3, Z); G.add(hl); const am = new THREE.AmbientLight(0x8899bb, 0.35); G.add(am); const wl = new THREE.PointLight(0xffb27a, 1.0, 26, 2); wl.position.set(X, Y + 4, Z + 7); G.add(wl); }
 function evacBase() { buildBase(); setInside('base'); showInside(null); BASE.g.visible = true; const X = BASE.x, Z = BASE.z, Y = IN_Y; placeHero(X, Y, Z + 4.5, Math.PI); hero.visible = true; HELI.mode = 'off'; if (HELI.g) HELI.g.visible = false;
-  STORY.flags.evac = 1; addCoins(1500); P.hpMax += 25; P.hp = P.hpMax; STORY.flags.mk2 = 1; for (let i = 0; i < 6; i++) invGive('scrap');
+  const first = !STORY.flags.evac, crash = !!(STORY.pk && STORY.pk.done) && !STORY.flags.pkRew; if (QUEST.step === 7) QUEST.step = 6; P.cold = 100;
+  if (first) { STORY.flags.evac = 1; addCoins(1500); P.hpMax += 25; STORY.flags.mk2 = 1; for (let i = 0; i < 6; i++) invGive('scrap'); }
+  if (crash) { STORY.flags.pkRew = 1; addCoins(800); P.hpMax += 20; for (let i = 0; i < 4; i++) invGive('scrap'); } P.hp = P.hpMax;
   const T = [X, Y + 1.6, Z];
   cutPlay([
-    { from: [X + 6, Y + 3.2, Z + 7], to: [X + 3, Y + 2.6, Z + 5.5], look: T, dur: 6, title: 'БАЗА «ГРАНЬ»', who: 'corp', line: 'Седьмой. Куратор Вейс. Вы первый, кто вернулся с острова за одиннадцать лет. Поздравляю.' },
+    { from: [X + 6, Y + 3.2, Z + 7], to: [X + 3, Y + 2.6, Z + 5.5], look: T, dur: 6, title: 'БАЗА «ГРАНЬ»', who: 'corp', line: crash ? 'Седьмой. Куратор Вейс. Мы списали вас и капитана Ильина. Сутки на перевале при минус тридцати. Вы первый, кто вернулся с острова за одиннадцать лет.' : 'Седьмой. Куратор Вейс. Вы первый, кто вернулся с острова за одиннадцать лет. Поздравляю.' },
+    ...(crash ? [{ from: [X + 3, Y + 2.6, Z + 5.5], look: T, dur: 6, who: 'corp', line: 'Турбину осмотрели. Это не поломка. В ней заряд с таймером. Кто-то на нашей платформе хотел, чтобы вы не долетели. Мы найдём его.' },
+      { from: [X + 3, Y + 2.6, Z + 5.5], look: T, dur: 5, who: 'corp', line: 'За спасение экипажа — восемьсот монет и усиленный термослой костюма, плюс двадцать к здоровью.', fn: () => toast('За перевал: +800 🪙 · +20 макс. ХП · 4 ⚙') }] : []),
     { from: [X - 4, Y + 2.4, Z + 3], to: [X - 2, Y + 2.0, Z + 1.5], look: [X - 0.8, Y + 1.4, Z], dur: 7, who: 'corp', line: STORY.ending === 'keeper' ? 'Реликвий вы не привезли. Но вы живы, а это дороже. Корпорация умеет ждать.' : 'Реликвии в хранилище. Расчёт выполнен, премия начислена.' },
-    { from: [X + 3, Y + 3, Z - 1], look: [X, Y + 2.6, Z - 3.2], dur: 7, who: 'corp', line: 'Ваш костюм переведён на модель «Мк-два»: плюс двадцать пять к здоровью, джетпак расходует на пятнадцать процентов меньше. Плюс полторы тысячи на счёт.', fn: () => toast('Награды: +1500 🪙 · +25 макс. ХП · костюм Мк-II (джетпак −15% расхода) · 6 ⚙') },
+    ...(!first ? [] : [{ from: [X + 3, Y + 3, Z - 1], look: [X, Y + 2.6, Z - 3.2], dur: 7, who: 'corp', line: 'Ваш костюм переведён на модель «Мк-два»: плюс двадцать пять к здоровью, джетпак расходует на пятнадцать процентов меньше. Плюс полторы тысячи на счёт.', fn: () => toast('Награды: +1500 🪙 · +25 макс. ХП · костюм Мк-II (джетпак −15% расхода) · 6 ⚙') }]),
     { from: [X + 7, Y + 4.5, Z + 6], to: [X + 4.5, Y + 3.4, Z + 4], look: [X + 0.6, Y + 1.6, Z - 0.5], dur: 8, fn: () => { BASE.arch.visible = true; }, who: 'corp', line: 'Следующая цель — Пепельный архипелаг. Вулканы, руины старше острова и сигнал, который повторяет ваш позывной. Шестой его тоже слышал.' },
     { from: [X + 4.5, Y + 3.4, Z + 4], look: [X + 0.6, Y + 1.6, Z - 0.5], dur: 6, who: 'eho', line: 'Позывной «Седьмой»... за три года до твоего рождения. Интересно. Я в деле.' },
     { from: [X + 6, Y + 6, Z + 8], look: T, dur: 5, title: 'КОНЕЦ ГЛАВЫ 1<small>ГЛАВА 2: ПЕПЕЛЬНЫЙ АРХИПЕЛАГ — СКОРО</small>' },
@@ -3994,6 +4006,381 @@ function openTrade() { const dp = $('diaryP'); let h = `<h3>ЛАВКА ЛЁХИ 
   dp.querySelectorAll('[data-b]').forEach(el => el.onclick = () => { const [k, c] = TRADE.buy.find(q => q[0] === el.dataset.b); if (SHOP.coins < c) return toast('Не хватает монет'); if (!invGive(k)) return toast('Нет места в сумке'); addCoins(-c); if (typeof snd === 'function') snd('coins', 0.6); openTrade(); });
   dp.querySelectorAll('[data-s]').forEach(el => el.onclick = () => { const [k, c] = TRADE.sell.find(q => q[0] === el.dataset.s); if (!invCount(k)) return; invTake(k, 1); addCoins(c); if (typeof snd === 'function') snd('coins', 0.5, 1.2); openTrade(); }); }
 function updateTrade() { if (TRADE.act || !NPC.m) return; TRADE.act = true; act(NPC.x, NPC.z, groundY(NPC.x, NPC.z), 'Торговать с Лёхой', () => !P.indoors && !CUT.on && QUEST.step >= 3, openTrade, 3.6); }
+// ================= ГЛАВА 1, ЧАСТЬ 2: КРУШЕНИЕ НА СНЕЖНОМ ПЕРЕВАЛЕ =================
+// отдельная карта 640×640 м далеко на востоке (x ≥ 5000): groundY сам переключается на её рельеф
+const PV = { X: 5000, Z: 0, N: 640, G: 161, grid: null, built: false, on: false, g: null, fires: [], shards: [], crates: [], cans: [], camps: {}, pilot: null, snow: null, base: null, smokeT: 0, waveT: 0, ambush: null, yeti: null, coldT: 0 };
+const PKS = { wreck: [0.42, 0.62, 0.05], station: [0.2, 0.27, 0.05], camp: [0.76, 0.78, 0.05], lake: [0.58, 0.42, 0.085], peak: [0.8, 0.2, 0.02] };
+const pkW = (u, v) => [PV.X + u * PV.N, PV.Z + v * PV.N];
+const pkSite = k => { const [x, z] = pkW(PKS[k][0], PKS[k][1]); return [x, groundY(x, z), z]; };
+function pkBase(u, v) {
+  const e = Math.max(Math.abs(u - 0.5), Math.abs(v - 0.5));
+  let h = 28 + fbm(u * 5, v * 5, 4, 901) * 30 + ss(0.34, 0.5, e) * 150 * (0.55 + 0.45 * ridged(u * 4, v * 4, 3, 77)) + ridged(u * 9, v * 9, 3, 33) * 10;
+  const dp = Math.hypot(u - 0.8, v - 0.2); h += Math.pow(Math.max(0, 1 - dp / 0.15), 1.5) * 125;
+  return h;
+}
+function pkGrid() {
+  const G = PV.G, a = new Float32Array(G * G);
+  const fl = Object.entries(PKS).map(([k, [u, v, r]]) => [u, v, r, k === 'lake' ? pkBase(u, v) - 5 : pkBase(u, v)]);
+  for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { const u = i / (G - 1), v = j / (G - 1); let h = pkBase(u, v);
+    for (const [fu, fv, r, fh] of fl) { const d = Math.hypot(u - fu, v - fv); if (d < r) { const w = 1 - ss(r * 0.55, r, d); h += (fh - h) * w; } }
+    a[j * G + i] = h; }
+  PV.grid = a; PV.lakeY = fl.find((q, i) => Object.keys(PKS)[i] === 'lake')[3];
+}
+function pkY(x, z) {
+  if (!PV.grid) pkGrid(); const G = PV.G, A0 = PV.grid;
+  const fx = clamp01((x - PV.X) / PV.N) * (G - 1), fz = clamp01((z - PV.Z) / PV.N) * (G - 1);
+  const i = Math.min(fx | 0, G - 2), j = Math.min(fz | 0, G - 2), tx = fx - i, tz = fz - j;
+  const A = A0[j * G + i], D = A0[j * G + i + 1], B2 = A0[(j + 1) * G + i], C2 = A0[(j + 1) * G + i + 1];
+  return tx + tz <= 1 ? A + (D - A) * tx + (B2 - A) * tz : C2 + (B2 - C2) * (1 - tx) + (D - C2) * (1 - tz);
+}
+const pkSlope = (x, z) => Math.hypot(pkY(x + 2, z) - pkY(x - 2, z), pkY(x, z + 2) - pkY(x, z - 2)) / 4;
+const pkFree = (u, v, pad = 0.03) => Object.values(PKS).every(([su, sv, r]) => Math.hypot(u - su, v - sv) > r + pad);
+const pkLake = (x, z) => { const [u, v] = [(x - PV.X) / PV.N, (z - PV.Z) / PV.N]; return Math.hypot(u - PKS.lake[0], v - PKS.lake[1]) < PKS.lake[2] * 0.75; };
+
+function pkBuild() {
+  if (PV.built) return; PV.built = true; if (!PV.grid) pkGrid();
+  const g = new THREE.Group(); scene.add(g); PV.g = g; const G = PV.G, st = PV.N / (G - 1);
+  // рельеф: снег, скалы на кручах, лёд озера
+  const pos = new Float32Array(G * G * 3), col = new Float32Array(G * G * 3), uv = new Float32Array(G * G * 2), idx = [];
+  for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { const k = j * G + i, x = PV.X + i * st, z = PV.Z + j * st, y = PV.grid[k];
+    pos[k * 3] = x; pos[k * 3 + 1] = y; pos[k * 3 + 2] = z; uv[k * 2] = i * st / 7; uv[k * 2 + 1] = j * st / 7;
+    const sl = pkSlope(x, z), n = vnoise(i * 0.4, j * 0.4, 5) * 0.08, rock = ss(0.55, 0.9, sl + n), lake = pkLake(x, z) ? 1 : 0;
+    let r = 0.94 - n * 0.5, gg = 0.96 - n * 0.5, b = 1.0; r = lerp(r, 0.42, rock); gg = lerp(gg, 0.43, rock); b = lerp(b, 0.47, rock);
+    if (lake) { r = 0.62; gg = 0.8; b = 0.92; } col[k * 3] = r; col[k * 3 + 1] = gg; col[k * 3 + 2] = b; }
+  for (let j = 0; j < G - 1; j++) for (let i = 0; i < G - 1; i++) { const a = j * G + i, b = a + G, d = a + 1, c = b + 1; idx.push(a, b, d, c, d, b); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+  const snowT = cvTex(128, 128, (x, w, h) => noiseFill(x, w, h, '#e9edf2', 900, 0.07), true); snowT.wrapS = snowT.wrapT = THREE.RepeatWrapping;
+  const terr = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, map: snowT })); terr.frustumCulled = false; g.add(terr);
+  // внешнее кольцо гор, чтобы с воздуха не было видно края карты
+  { const M = 64, ext = PV.N * 1.6, pos2 = [], col2 = [], id2 = [];
+    for (let j = 0; j <= M; j++) for (let i = 0; i <= M; i++) { const lx = -ext + (PV.N + 2 * ext) * i / M, lz = -ext + (PV.N + 2 * ext) * j / M, x = PV.X + lx, z = PV.Z + lz;
+      const cx = Math.max(0, Math.min(PV.N, lx)), cz = Math.max(0, Math.min(PV.N, lz)), out = Math.hypot(lx - cx, lz - cz), u = lx / PV.N, v = lz / PV.N;
+      const y = out < 1 ? pkY(PV.X + cx, PV.Z + cz) - 4 : pkY(PV.X + cx, PV.Z + cz) + ss(0, 160, out) * (60 + 150 * ridged(u * 3, v * 3, 3, 55)) - ss(500, 1000, out) * 120;
+      pos2.push(x, y, z); const rk = ridged(u * 6, v * 6, 2, 9); col2.push(0.9 - rk * 0.35, 0.92 - rk * 0.35, 0.97 - rk * 0.3); }
+    for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) { const a = j * (M + 1) + i, b = a + M + 1, d = a + 1, c = b + 1; id2.push(a, b, d, c, d, b); }
+    const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', new THREE.Float32BufferAttribute(pos2, 3)); g2.setAttribute('color', new THREE.Float32BufferAttribute(col2, 3)); g2.setIndex(id2); g2.computeVertexNormals();
+    const ring = new THREE.Mesh(g2, new THREE.MeshLambertMaterial({ vertexColors: true })); ring.frustumCulled = false; g.add(ring); }
+  // лёд озера: блестящий диск
+  { const [lx, ly, lz] = pkSite('lake'), r = PKS.lake[2] * PV.N * 0.78; const ice = new THREE.Mesh(new THREE.CircleGeometry(r, 40), new THREE.MeshLambertMaterial({ color: 0xbfe6f5, transparent: true, opacity: 0.55, emissive: 0x16323d, depthWrite: false })); ice.rotation.x = -Math.PI / 2; ice.position.set(lx, ly + 0.05, lz); g.add(ice); }
+  // валуны
+  { const rg = new THREE.DodecahedronGeometry(1, 0), im = new THREE.InstancedMesh(rg, new THREE.MeshLambertMaterial({ color: 0x6d7178 }), 90), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(); let n = 0, seed = 7;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let t = 0; t < 900 && n < 90; t++) { const u = 0.08 + rnd() * 0.84, v = 0.08 + rnd() * 0.84; if (!pkFree(u, v, 0.01)) continue; const [x, z] = pkW(u, v), s = 0.6 + rnd() * 2.2;
+      e.set(rnd() * 3, rnd() * 3, rnd() * 3); q.setFromEuler(e); m4.compose(new THREE.Vector3(x, pkY(x, z) + s * 0.3, z), q, new THREE.Vector3(s, s * (0.6 + rnd() * 0.5), s * (0.8 + rnd() * 0.4))); im.setMatrixAt(n++, m4); if (s > 1.4) colCirc(x, z, s * 0.85, pkY(x, z) - 2, pkY(x, z) + s); }
+    im.count = n; im.frustumCulled = false; g.add(im); }
+  // ёлки (модель пользователя через те же инстансы), выше границы леса — голые скалы
+  { const pts = []; let seed = 99; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let t = 0; t < 4000 && pts.length < 240; t++) { const u = 0.06 + rnd() * 0.88, v = 0.06 + rnd() * 0.88; if (!pkFree(u, v)) continue; const [x, z] = pkW(u, v), y = pkY(x, z); if (y > 95 || pkSlope(x, z) > 0.6 || vnoise(u * 7, v * 7, 3) < 0.42) continue; pts.push([x, y, z, 0.7 + rnd() * 0.6, rnd() * 6.28]); }
+    PV.pinePts = pts; const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+    const place = parts => { for (const pp of parts) { const im = new THREE.InstancedMesh(pp.geometry, pp.material, pts.length); pts.forEach((p, i) => { q.setFromAxisAngle(up, p[4]); m4.compose(new THREE.Vector3(p[0], p[1] - 0.2, p[2]), q, new THREE.Vector3(p[3], p[3], p[3])); im.setMatrixAt(i, m4); }); im.frustumCulled = false; g.add(im); } };
+    if (pineParts && pineParts.length) place(pineParts);
+    else { const cone = new THREE.ConeGeometry(2.2, 7, 7); cone.translate(0, 4.5, 0); place([{ geometry: cone, material: new THREE.MeshLambertMaterial({ color: 0x2f5a3a }) }]); }
+    for (const p of pts) colCirc(p[0], p[2], 0.5, p[1] - 1, p[1] + 8); }
+  // костры: тепло и место отдыха
+  const fireAt = (x, z) => { const y = pkY(x, z), f = new THREE.Group(); f.position.set(x, y, z);
+    for (let i = 0; i < 4; i++) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.2, 5), new THREE.MeshLambertMaterial({ color: 0x4a3020 })); l.rotation.z = Math.PI / 2; l.rotation.y = i * 0.8; l.position.y = 0.1; f.add(l); }
+    const fl = new THREE.Mesh(new THREE.ConeGeometry(0.4, 1.1, 7), new THREE.MeshBasicMaterial({ color: 0xffa030 })); fl.position.y = 0.6; f.add(fl);
+    const L = new THREE.PointLight(0xff9a40, 1.4, 16, 2); L.position.y = 1.4; f.add(L); g.add(f); PV.fires.push({ x, z, fl, L }); };
+  // обломки вертолёта: сам вертолёт лежит на боку (ставится в pkWreck), рядом обломки и костёр
+  { const [wx, wy, wz] = pkSite('wreck'); const dm = new THREE.MeshLambertMaterial({ color: 0x2a2d31 });
+    for (let i = 0; i < 9; i++) { const a = i * 0.7 + 0.3, r = 5 + (i % 3) * 3, b = new THREE.Mesh(new THREE.BoxGeometry(0.4 + (i % 3) * 0.5, 0.15, 0.6 + (i % 2) * 1.4), dm); b.position.set(wx + Math.cos(a) * r, pkY(wx + Math.cos(a) * r, wz + Math.sin(a) * r) + 0.1, wz + Math.sin(a) * r); b.rotation.set(0.3 * (i % 2), a, 0.2); g.add(b); }
+    const scar = new THREE.Mesh(new THREE.CircleGeometry(6.5, 24), new THREE.MeshBasicMaterial({ color: 0x2a2826, transparent: true, opacity: 0.22, depthWrite: false })); scar.rotation.x = -Math.PI / 2; scar.position.set(wx + 2, wy + 0.06, wz - 1); g.add(scar);
+    fireAt(wx - 5, wz + 5); }
+  // метеостанция
+  { const [x, y, z] = pkSite('station'); const wm = new THREE.MeshLambertMaterial({ color: 0x8b9298 }), rm = new THREE.MeshLambertMaterial({ color: 0xa8432f });
+    const h = new THREE.Mesh(new THREE.BoxGeometry(6, 3.2, 4.5), wm); h.position.set(x, y + 1.6, z); g.add(h); colBox(x, z, 3.1, 2.4, 0, y - 1, y + 3.2);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.3, 5.1), rm); roof.position.set(x, y + 3.35, z); g.add(roof);
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 12, 6), wm); mast.position.set(x + 4.5, y + 6, z); g.add(mast);
+    for (let i = 0; i < 3; i++) { const cup = new THREE.Mesh(new THREE.SphereGeometry(0.25, 8, 6), rm); cup.position.set(x + 4.5 + Math.cos(i * 2.1) * 0.6, y + 11.6, z + Math.sin(i * 2.1) * 0.6); g.add(cup); }
+    const door = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 2.1), new THREE.MeshBasicMaterial({ color: 0x111316 })); door.position.set(x, y + 1.05, z + 2.27); g.add(door);
+    const bat = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.5, 0.45), new THREE.MeshLambertMaterial({ color: 0x2b3a44, emissive: 0x0d3a2c })); bat.position.set(x + 1.6, y + 0.25, z + 3.2); g.add(bat); PV.batObj = bat;
+    const bl = new THREE.PointLight(0x3ee6c9, 0.8, 5, 2); bl.position.set(x + 1.6, y + 1, z + 3.2); g.add(bl); PV.batL = bl;
+    act(x + 1.6, z + 3.2, y, 'Снять аккумулятор', () => pkSt() === 1 && !STORY.pk.bat, () => { if (!pkClear('station')) return; STORY.pk.bat = 1; bat.visible = false; bl.intensity = 0; snd('metalclick', 0.8); snd('leather', 0.5); toast('🔋 Аккумулятор метеостанции'); pkGot(); }, 2.4);
+    fireAt(x - 5, z + 5); }
+  // лагерь геологов: палатки и канистры
+  { const [x, y, z] = pkSite('camp'); const tm = new THREE.MeshLambertMaterial({ color: 0xd86b2a });
+    for (let i = 0; i < 3; i++) { const a = i * 2.1, tx = x + Math.cos(a) * 7, tz = z + Math.sin(a) * 7, t = new THREE.Mesh(new THREE.ConeGeometry(2.2, 2.4, 4), tm); t.position.set(tx, pkY(tx, tz) + 1.2, tz); t.rotation.y = a; g.add(t); colCirc(tx, tz, 1.8, pkY(tx, tz) - 1, pkY(tx, tz) + 2.4); }
+    for (let i = 0; i < 3; i++) { const a = i * 2.1 + 1.05, cx = x + Math.cos(a) * 4.2, cz = z + Math.sin(a) * 4.2, cy = pkY(cx, cz); const c = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.65, 0.25), new THREE.MeshLambertMaterial({ color: 0xc02a20 })); c.position.set(cx, cy + 0.33, cz); c.rotation.y = a; g.add(c);
+      PV.cans.push(c); act(cx, cz, cy, 'Взять канистру топлива', () => pkSt() === 1 && !STORY.pk.cans[i], () => { if (!pkClear('camp')) return; STORY.pk.cans[i] = 1; STORY.pk.fuel = (STORY.pk.fuel || 0) + 1; c.visible = false; snd('metalclick', 0.7); toast(`⛽ Топливо ${STORY.pk.fuel}/3`); pkGot(); }, 2.2); }
+    fireAt(x + 1, z - 2); }
+  // грузовой контейнер на льду: запасная лопасть
+  { const [x, y, z] = pkSite('lake'); const ct = new THREE.Group(); const cm = new THREE.MeshLambertMaterial({ color: 0x2f6f8f }); const box = new THREE.Mesh(new THREE.BoxGeometry(6, 2.6, 2.6), cm); box.position.y = 1.2; ct.add(box);
+    for (let i = -2; i <= 2; i++) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.62, 2.62), new THREE.MeshLambertMaterial({ color: 0x24566e })); r.position.set(i * 1.3, 1.2, 0); ct.add(r); }
+    const lbl = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.7), new THREE.MeshBasicMaterial({ map: cvTex(256, 64, (c, w, h) => { c.fillStyle = '#e8ecef'; c.fillRect(0, 0, w, h); c.fillStyle = '#1fbfa6'; c.font = '900 42px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('ГРАНЬ', w / 2, h / 2 + 2); }) })); lbl.position.set(0, 1.5, 1.32); ct.add(lbl);
+    ct.position.set(x, y - 0.3, z); ct.rotation.set(0, 0.4, 0.08); g.add(ct); colBox(x, z, 3, 1.3, -0.4, y - 1, y + 2.4); PV.cont = ct;
+    act(x + 1.5, z + 1.8, y, 'Вскрыть контейнер', () => pkSt() === 1 && !STORY.pk.blade, () => { if (!pkClear('lake')) return; STORY.pk.blade = 1; snd('imp_metal', 0.9, 0.8); snd('creak', 0.7); burst(x, y + 1.5, z, 16, [0.8, 0.9, 1], 4, 3); toast('🛠 Запасная лопасть'); pkGot(); }, 3.2);
+    fireAt(x - PKS.lake[2] * PV.N - 4, z + 6); }
+  // вершина: опора для ретранслятора
+  { const [x, y, z] = pkSite('peak'); const tm = new THREE.MeshLambertMaterial({ color: 0x8a8f96 }); const tri = new THREE.Group();
+    for (let i = 0; i < 3; i++) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 3.2, 5), tm); l.position.set(Math.cos(i * 2.1) * 0.6, 1.4, Math.sin(i * 2.1) * 0.6); l.rotation.set(Math.sin(i * 2.1) * 0.35, 0, -Math.cos(i * 2.1) * 0.35); tri.add(l); }
+    const dish = new THREE.Mesh(new THREE.SphereGeometry(0.9, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2.6), new THREE.MeshLambertMaterial({ color: 0xdfe4ea, side: THREE.DoubleSide })); dish.position.y = 3.2; dish.rotation.x = 2.2; dish.visible = !!(STORY.pk || {}).ant; tri.add(dish); PV.dish = dish;
+    const bl = new THREE.PointLight(0xff3030, 0, 10, 2); bl.position.y = 3.6; tri.add(bl); PV.dishL = bl; tri.position.set(x, y, z); g.add(tri);
+    act(x, z, y, 'Установить ретранслятор', () => pkSt() === 3 && !STORY.pk.ant, pkAntenna, 3.5); }
+  // ящики с запчастями по всей карте
+  { let seed = 4242; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647; const wood = new THREE.MeshLambertMaterial({ color: 0x8a6238 }); let n = 0;
+    for (let t = 0; t < 3000 && n < 9; t++) { const u = 0.1 + rnd() * 0.8, v = 0.1 + rnd() * 0.8; if (!pkFree(u, v, 0.04)) continue; const [x, z] = pkW(u, v), y = pkY(x, z); if (y > 85 || pkSlope(x, z) > 0.45 || PV.crates.some(c => Math.hypot(c.x - x, c.z - z) < 90)) continue;
+      const i = n++, b = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.8, 0.8), wood); b.position.set(x, y + 0.4, z); b.rotation.y = rnd() * 3; g.add(b); const gl = new THREE.PointLight(0xffd27a, 0.6, 6, 2); gl.position.set(x, y + 1.4, z); g.add(gl); PV.crates.push({ x, z, b, gl, i });
+      act(x, z, y, 'Обыскать ящик', () => pkSt() >= 1 && !STORY.pk.crates[i], () => pkCrate(i), 2.3); } }
+  // осколки кристаллов: топливо для джетпака
+  { let seed = 777; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647; const sm = new THREE.MeshBasicMaterial({ color: 0x6fd8ff }); let n = 0;
+    const put = (x, z) => { const y = pkY(x, z), s = new THREE.Mesh(new THREE.OctahedronGeometry(0.35, 0), sm); s.position.set(x, y + 0.9, z); g.add(s); PV.shards.push({ x, y, z, s, i: n++ }); };
+    { const [px, , pz] = pkSite('peak'); for (let k = 0; k < 6; k++) { const a = k * 1.05, r = 40 + k * 10; put(px + Math.cos(a) * r, pz + Math.sin(a) * r); } }
+    for (let t = 0; t < 2000 && n < 22; t++) { const u = 0.1 + rnd() * 0.8, v = 0.1 + rnd() * 0.8; if (!pkFree(u, v, 0.01)) continue; const [x, z] = pkW(u, v); if (pkY(x, z) > 110) continue; put(x, z); } }
+  // снегопад вокруг камеры
+  { const n = 1400, p = new Float32Array(n * 3); for (let i = 0; i < n; i++) { p[i * 3] = (Math.random() - 0.5) * 70; p[i * 3 + 1] = Math.random() * 36; p[i * 3 + 2] = (Math.random() - 0.5) * 70; }
+    const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(p, 3)); PV.snow = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 0.13, transparent: true, opacity: 0.85, depthWrite: false })); PV.snow.frustumCulled = false; scene.add(PV.snow); }
+  // пилот
+  pkPilot();
+  act(0, 0, 0, 'Поговорить с пилотом', () => PV.on && !!PV.pilot && !CUT.on && QUEST.step === 7, pkTalk, 3.2); PV.talkA = ind.acts[ind.acts.length - 1];
+  // мобы перевала: логова у целей и бродячие группы
+  if (!MOBT.frost) { MOBT.frost = Object.assign({}, MOBT.skel, { name: 'Ледяной пустой', hp: 120, dmg: 14, tint: [0.72, 0.9, 1.0], lvl: 6 }); MOBT.frostar = Object.assign({}, MOBT.archer, { name: 'Ледяной стрелок', tint: [0.6, 0.8, 1.0], lvl: 6 }); MOBT.yeti = Object.assign({}, MOBT.ape, { name: 'Снежный исполин', h: 5.4, hp: 1500, dmg: 42, r: 1.7, lvl: 9, spd: 4.2 }); }
+  const mk = (id, x, z, mix, lvl, roam) => { const c = { id: 'pk_' + id, name: 'Снежный перевал', x, z, type: mix[0], mix, n: mix.length, lvl, roam: true, noRespawn: !roam, mobs: [], pk: true };
+    for (let i = 0; i < c.n; i++) { const m = mkMob(c, i); if (!m) continue; pkFrostTint(m); mobs.push(m); c.mobs.push(m); } ROAMS.push(c); PV.camps[id] = c; return c; };
+  { const [x, , z] = pkSite('station'); mk('station', x + 2, z + 9, ['frost', 'frost', 'frostar', 'frost', 'frostar'], [7, 8], true); }
+  { const [x, , z] = pkSite('camp'); mk('camp', x, z + 2, ['ape', 'ape', 'frost'], [7, 8], true); }
+  { const [x, , z] = pkSite('lake'); const c = mk('lake', x - 6, z + 6, ['skel2', 'frost', 'frostar', 'frost'], [8, 8], true); const m = c.mobs[0]; if (m) { m.elite = true; m.hpMax = Math.round(m.hpMax * 2.2); m.hp = m.hpMax; m.g.scale.setScalar(1.2); m.T = Object.assign({}, m.T, { name: 'Вожак льда' }); } }
+  { let seed = 321; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647; let n = 0; const [wx, , wz] = pkSite('wreck');
+    for (let t = 0; t < 2000 && n < 9; t++) { const u = 0.1 + rnd() * 0.8, v = 0.1 + rnd() * 0.8; if (!pkFree(u, v, 0.05)) continue; const [x, z] = pkW(u, v); if (Math.hypot(x - wx, z - wz) < 90 || pkY(x, z) > 100 || !landAt(x, z)) continue;
+      const r = rnd(); mk('r' + n++, x, z, r < 0.35 ? ['ape'] : r < 0.7 ? ['frost', 'frost', 'frostar'] : ['frost', 'frost'], [7, 9], true); } }
+  pkMapBase();
+  const k = STORY.pk; if (k) { if (k.bat && PV.batObj) { PV.batObj.visible = false; PV.batL.intensity = 0; } PV.cans.forEach((c, i) => { if (k.cans[i]) c.visible = false; }); PV.crates.forEach(c => { if (k.crates[c.i]) { c.b.visible = false; c.gl.intensity = 0; } }); }
+  if (QUEST.step === 7 && k && k.st < 6) pkWreck(true);
+  if (k && k.st === 5) { k.st = 4; k.rep = 0; } // оборону после перезагрузки начинаем заново
+}
+function pkFrostTint(m) { m.inner.traverse(o => { if (o.isMesh) for (const mm of [].concat(o.material)) { if (mm.emissive) { mm.emissive.setRGB(0.05, 0.16, 0.26); mm.userData.em = mm.emissive.clone(); } } }); }
+function pkClear(id) { const c = PV.camps[id]; if (!c) return true; const [x, , z] = pkSite(id); const live = mobs.filter(m => !m.dead && m.g.visible && Math.hypot(m.x - x, m.z - z) < 26).length; if (live) toast(`Рядом ещё ${live} врагов: сначала зачисти место`); return !live; }
+function pkSt() { return QUEST.step === 7 && STORY.pk ? STORY.pk.st : -1; }
+function pkCrate(i) { const c = PV.crates[i]; STORY.pk.crates[i] = 1; c.b.visible = false; c.gl.intensity = 0; STORY.pk.parts = (STORY.pk.parts || 0) + 1; snd('imp_wood', 0.8); snd('metalclick', 0.5);
+  const loot = ['magak', 'magp', 'heal', 'scrap', 'arrows'][Math.floor(Math.random() * 5)]; invGive(loot); toast(`⚙ Запчасти ${Math.min(6, STORY.pk.parts)}/6 · + ${NAMES[loot] || loot}`); gainXP(20); pkGot(); }
+function pkHave() { const k = STORY.pk; return k.bat && (k.fuel || 0) >= 3 && k.blade && (k.parts || 0) >= 6; }
+function pkGot() { saveGame(); updateQuestUI(); if (pkSt() === 1 && pkHave()) { STORY.pk.st = 2; updateQuestUI(); say('pilot', 'Ты всё нашёл? Живо сюда, пока светло. Мне нужны руки и твой фонарь.'); saveGame(); } }
+// ---------- пилот: клон модели героя в оранжевом комбинезоне ----------
+function pkPilot() {
+  if (PV.pilot || !heroModel) return; const c = THREE.SkeletonUtils.clone(heroModel); c.position.set(0, heroModel.position.y, 0);
+  c.traverse(o => { if (o.isMesh) { o.material = [].concat(o.material).map(mm => { const n = mm.clone(); if (n.color) n.color.multiply(new THREE.Color(1.0, 0.62, 0.38)); if (n.emissive) n.emissive.setRGB(0.28, 0.11, 0.02); return n; }); if (o.material.length === 1) o.material = o.material[0]; o.frustumCulled = false; } });
+  const g = new THREE.Group(); g.add(c); const helm = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), new THREE.MeshLambertMaterial({ color: 0xffffff })); helm.visible = false; g.add(helm);
+  const [wx, , wz] = pkSite('wreck'), x = wx - 3.5, z = wz + 3; g.position.set(x, pkY(x, z), z); g.rotation.y = 2.4; scene.add(g); PV.pilot = g; PV.px = x; PV.pz = z;
+}
+function pkTalk() {
+  const k = STORY.pk, s = k.st, p = [PV.px, pkY(PV.px, PV.pz), PV.pz], ry = PV.pilot.rotation.y, cam = [p[0] + Math.sin(ry) * 3.4 + 1.2, p[1] + 2.1, p[2] + Math.cos(ry) * 3.4], look = [p[0], p[1] + 1.7, p[2]];
+  const sh = (line, who = 'pilot', dur = 4.5, fn) => ({ from: cam, look, dur, who, line, fn });
+  if (s === 0) return cutPlay([
+    sh('Живой? Капитан Ильин, «Грань-4». Ну, бывший «Грань-4». Турбина разорвалась, будто изнутри.'),
+    sh('Я поймал эфир на аварийной волне. Пустой. Связь мертва, аккумулятор разбит, бак пробит.', 'pilot', 5),
+    sh('Слушай задачу. Аккумулятор на старой метеостанции, северо-запад. Топливо — у геологов, юго-восток, три канистры.', 'pilot', 6),
+    sh('Лопасть — в грузовом контейнере. Он отвалился при падении и лежит на льду озера. И ящики с запчастями. Тут когда-то стояла экспедиция.', 'pilot', 6.5),
+    sh('Мороз минус тридцать. Костюм греет, но недолго. Держись костров. Я остаюсь у машины и ловлю эфир.', 'pilot', 5.5),
+    { from: cam, look, dur: 4, who: 'eho', line: 'Он прав про турбину. Разрыв изнутри. Кто-то не хотел, чтобы мы долетели.' },
+  ], () => { k.st = 1; updateQuestUI(); saveGame(); });
+  if (s === 1) { const need = []; if (!k.bat) need.push('аккумулятор на метеостанции'); if ((k.fuel || 0) < 3) need.push(`топливо у геологов (${k.fuel || 0}/3)`); if (!k.blade) need.push('лопасть в контейнере на озере'); if ((k.parts || 0) < 6) need.push(`запчасти из ящиков (${k.parts || 0}/6)`);
+    return cutPlay([sh('Ещё нужно: ' + need.join(', ') + '.', 'pilot', 5), sh(['Не стой на месте, замёрзнешь.', 'Возьми левее у скал, там тропа.', 'Я слышал рёв с востока. Осторожно.'][Math.floor(Math.random() * 3)], 'pilot', 3)], null); }
+  if (s === 2) return cutPlay([
+    sh('Всё здесь. Аккумулятор живой, топлива на час лёту. Лопасть поставлю к утру.', 'pilot', 5, () => { snd('reload_ak', 0.6, 0.7); snd('metalclick', 0.7); }),
+    sh('Но есть проблема. База не знает, где мы. Без связи нас собьют свои же ПВО, приняв за чужака.', 'pilot', 5.5),
+    sh('На вершине пика стоит опора старого ретранслятора. Заберись туда и поставь антенну. Джетпак тебе в помощь, кристаллы по склонам.', 'pilot', 6.5),
+    { from: () => offP(pkSite('peak'), 60, 30, 60), look: () => offP(pkSite('peak'), 0, 4, 0), dur: 5, who: 'eho', line: 'Вершина отмечена. Высота сто пятьдесят метров над нами. Там холодно даже для меня.' },
+  ], () => { k.st = 3; updateQuestUI(); saveGame(); });
+  if (s === 3) return cutPlay([sh('Антенна на вершине. Без неё не взлетим.', 'pilot', 3.5)], null);
+  if (s === 4) return cutPlay([
+    sh('Есть сигнал! База ответила: ждут нас к рассвету. Мне нужно три минуты, чтобы запустить турбину.', 'pilot', 5.5),
+    sh('Но шум двигателя поднимет всё, что живёт в этих горах. Прикрой меня.', 'pilot', 4.5, () => { DAY.t = Math.floor(DAY.t / DAY.len) * DAY.len + DAY.len * 0.8; }),
+    { from: cam, look, dur: 4, who: 'eho', line: 'Ночь, двигатель, кровь. Идеальная приманка. Держись рядом с вертолётом.' },
+  ], () => { k.st = 5; k.rep = 0; PV.waveT = 6; PV.wave = 0; updateQuestUI(); saveGame(); });
+}
+// ---------- ретранслятор на пике и засада ----------
+function pkAntenna() { const k = STORY.pk; k.ant = 1; PV.dish.visible = true; snd('metalclick', 0.9); snd('switch', 0.8); toast('📡 Ретранслятор установлен'); saveGame();
+  const [x, y, z] = pkSite('peak'); PV.ambPend = true; setTimeout(() => { PV.ambPend = false; say('eho', 'Сигнал пошёл... и что-то идёт на сигнал. Холодный пульс, четыре цели. Сзади!'); const c = { id: 'pk_amb', name: 'Снежный перевал', x, z, type: 'ghost', mix: ['ghost', 'ghost', 'frost', 'ghost'], n: 4, lvl: [9, 9], roam: true, noRespawn: true, mobs: [] };
+    for (let i = 0; i < 4; i++) { const m = mkMob(c, i); if (!m) continue; const a = i * 1.57, r = 9; m.x = x + Math.cos(a) * r; m.z = z + Math.sin(a) * r; m.home = [m.x, m.z]; m.g.position.set(m.x, groundY(m.x, m.z), m.z); m.state = 'chase'; m.aggroT = 30;
+      m.inner.traverse(o => { if (o.isMesh) for (const mm of [].concat(o.material)) { mm.transparent = true; mm.opacity = 0.6; mm.depthWrite = false; if (mm.emissive) { mm.emissive.setRGB(0.1, 0.45, 0.6); mm.userData.em = mm.emissive.clone(); } } }); mobs.push(m); c.mobs.push(m); }
+    ROAMS.push(c); PV.ambush = c; snd('drone', 0.7); }, 2200); }
+// ---------- ночная оборона, пока пилот чинит ----------
+function pkWave() { const [wx, , wz] = pkSite('wreck'); PV.wave++; const n = PV.wave < 3 ? 3 : 4, a0 = Math.random() * 6.28;
+  const c = { id: 'pk_w' + PV.wave, name: 'Снежный перевал', x: wx, z: wz, type: 'frost', mix: Array.from({ length: n }, (_, i) => PV.wave >= 3 && i === 0 ? 'ape' : i === 1 ? 'frostar' : 'frost'), n, lvl: [8, 9], roam: true, noRespawn: true, mobs: [] };
+  for (let i = 0; i < n; i++) { const m = mkMob(c, i); if (!m) continue; pkFrostTint(m); const a = a0 + i * 0.5, r = 60 + i * 3; let x = wx + Math.cos(a) * r, z = wz + Math.sin(a) * r; if (!landAt(x, z)) { x = wx + Math.cos(a) * 35; z = wz + Math.sin(a) * 35; }
+    m.x = x; m.z = z; m.home = [wx, wz]; m.g.position.set(x, groundY(x, z), z); m.state = 'chase'; m.aggroT = 60; mobs.push(m); c.mobs.push(m); }
+  ROAMS.push(c); toast(`Волна ${PV.wave}: идут с ${['севера', 'востока', 'юга', 'запада'][Math.floor(((a0 % 6.28) / 6.28) * 4) % 4]}!`); if (SND.ready) snd('roar_s', 0.6, 0.9); }
+function pkYeti() { const [wx, , wz] = pkSite('wreck'); const c = { id: 'pk_yeti', name: 'Снежный перевал', x: wx + 50, z: wz - 40, type: 'yeti', n: 1, lvl: [10, 10], roam: true, noRespawn: true, mobs: [] };
+  const m = mkMob(c, 0); if (!m) return; pkFrostTint(m); m.x = wx + 45; m.z = wz - 35; m.home = [wx, wz]; m.g.position.set(m.x, groundY(m.x, m.z), m.z); m.state = 'chase'; m.aggroT = 99; m.elite = true; mobs.push(m); c.mobs.push(m); ROAMS.push(c); PV.yeti = m;
+  const mp = [m.x, groundY(m.x, m.z), m.z]; cutPlay([{ from: offP(mp, 14, 6, 14), to: offP(mp, 9, 4, 9), look: offP(mp, 0, 4, 0), dur: 3.5, who: 'pilot', line: 'Что это, чёрт возьми?! Оно больше вертолёта!', fn: () => { if (SND.ready) snd('roar_ape', 1, 0.6); P.shake = 0.6; } },
+    { from: offP(mp, 9, 4, 9), look: offP(mp, 0, 4.5, 0), dur: 3, who: 'eho', line: 'Снежный исполин. Бей по ногам, уходи от рывка. Пилоту осталось немного.' }], null); }
+function pkRepairDone() { const k = STORY.pk; k.st = 6; saveGame(); for (const m of mobs) if (m.camp && m.camp.pk && !m.dead && Math.hypot(m.x - hero.position.x, m.z - hero.position.z) < 120) { m.state = 'flee'; m.fleeT = 6; }
+  const [wx, wy, wz] = pkSite('wreck'), W = [wx, wy, wz];
+  cutPlay([
+    { from: offP(W, 14, 5, 12), to: offP(W, 10, 4, 9), look: offP(W, 0, 2, 0), dur: 4, who: 'pilot', line: 'Турбина держит! Седьмой, на борт, быстро!', fn: () => { pkWreck(false); HELI.mode = 'idle'; heliSound(true); }, must: true },
+    { from: offP(W, -8, 3, 12), look: offP(W, 0, 2, 0), dur: 3.5, fn: () => { hero.visible = false; if (PV.pilot) PV.pilot.visible = false; snd('door_c', 0.8, 0.8); }, must: true, who: 'eho', line: 'Курс на базу. Не смотри вниз. Шучу. Смотри.' },
+    { from: offP(W, -20, 8, 26), to: offP(W, -30, 40, 50), look: () => [HELI.g.position.x, HELI.g.position.y + 2, HELI.g.position.z], dur: 5, fn: () => { HELI.mode = 'up'; HELI.t = 0; } },
+    { from: offP(W, -30, 40, 50), look: () => [HELI.g.position.x, HELI.g.position.y + 2, HELI.g.position.z], dur: 1.6, fade: true, title: 'БАЗА «ГРАНЬ»<small>ПЛАВУЧАЯ ПЛАТФОРМА «ГРАНЬ-4»</small>', fn: () => heliSound(false), must: true },
+  ], () => { STORY.pk.done = 1; hero.visible = true; evacBase(); });
+}
+// ---------- вертолёт: обломки, полёт, крушение ----------
+function pkWreck(on) { if (!HELI.g) buildHeli(); const g = HELI.g, [wx, wy, wz] = pkSite('wreck'); g.visible = true; g.position.set(wx, wy + (on ? 0.6 : 0), wz); g.rotation.set(0, 0.9, on ? 0.55 : 0); HELI.rotor.visible = !on; HELI.land = [wx, wz]; if (on) HELI.mode = 'off'; PV.wreckOn = on; }
+function cutCrash() {
+  pkBuild(); const [wx, wy, wz] = pkSite('wreck'), W = [wx, wy, wz]; const A = [wx - 380, wy + 150, wz + 260], B = [wx + 20, wy + 40, wz - 20];
+  const H = () => [HELI.g.position.x, HELI.g.position.y + 1.5, HELI.g.position.z];
+  const fly = (a, b, T, crash) => { HELI.land = [wx, wz]; HELI.path = { a, b, T, t: 0, crash }; HELI.mode = 'fly'; HELI.g.visible = true; HELI.rotor.visible = true; };
+  cutPlay([
+    { from: () => offP(H(), -26, 8, 18), look: H, dur: 6, fade: false, title: 'ЧАС СПУСТЯ<small>НАД СЕВЕРНЫМ ХРЕБТОМ</small>', fn: () => { hero.visible = false; placeHero(wx - 2, wy + 0.3, wz + 6, 0); fly(A, [wx - 120, wy + 110, wz + 80], 14, false); heliSound(true); }, must: true },
+    { from: () => offP(H(), -18, 5, 14), look: H, dur: 6, who: 'pilot', line: 'Седьмой, это капитан Ильин. Идём над хребтом, болтанка. Пристегнись, если найдёшь чем.' },
+    { from: () => offP(H(), 12, 3, -10), look: H, dur: 4, who: 'eho', line: 'Вибрация в турбине растёт. Это не погода. Капитан...', fn: () => { snd('imp_metal', 0.9, 0.6); P.shake = 0.4; } },
+    { from: () => offP(H(), 14, 6, 16), look: H, dur: 5, who: 'pilot', line: 'Отказ двигателя! Теряем высоту! Держись!', fn: () => { snd('boom', 0.8, 1.2); fly(HELI.g.position.toArray(), B, 5.5, true); }, must: true },
+    { from: () => offP(W, 40, 24, 30), look: H, dur: 5.4 },
+    { from: offP(W, 40, 24, 30), look: offP(W, 0, 1, 0), dur: 2.2, fade: true, title: 'КРУШЕНИЕ', fn: () => { snd('boom', 1, 0.7); snd('imp_metal', 1, 0.5); P.shake = 1; heliSound(false); pkWreck(true); burst(wx, wy + 2, wz, 50, [0.4, 0.4, 0.4], 7, 6); }, must: true },
+    { from: offP(W, -4, 1.4, 9), to: offP(W, -3, 2.4, 8), look: offP(W, 0, 1.2, 0), dur: 4, title: 'СНЕЖНЫЙ ПЕРЕВАЛ<small>ГЛАВА 1 · ЧАСТЬ 2</small>', who: 'eho', line: 'Седьмой. Седьмой! Пульс есть. Костюм цел. Вставай.', fn: () => { hero.visible = true; QUEST.step = 7; STORY.pk = STORY.pk || pkNew(); updateQuestUI(); DAY.t = Math.floor(DAY.t / DAY.len) * DAY.len + DAY.len * 0.12; }, must: true },
+    { from: offP(W, -3, 2.4, 8), look: () => [PV.px, pkY(PV.px, PV.pz) + 1.6, PV.pz], dur: 4, who: 'pilot', line: 'Эй, искатель! Сюда, к машине. Поговорим, пока не стемнело.' },
+  ], () => { hero.visible = true; QUEST.step = 7; STORY.pk = STORY.pk || pkNew(); updateQuestUI(); saveGame(); });
+}
+const pkNew = () => ({ st: 0, bat: 0, fuel: 0, blade: 0, parts: 0, ant: 0, rep: 0, crates: {}, cans: {}, shards: {} });
+function pkRespawn() { const k = STORY.pk || {}; let best = pkSite('wreck'), bd = 1e9; const p = hero.position;
+  for (const f of PV.fires) { const d = Math.hypot(f.x - p.x, f.z - p.z); if (d < bd) { bd = d; best = [f.x + 2, 0, f.z + 2]; } } return [best[0], best[2]]; }
+// ---------- текст и цель задания ----------
+function pkQuestText() { const k = STORY.pk || pkNew(), s = k.st;
+  if (s === 0) return 'Поговори с пилотом у обломков вертолёта';
+  if (s === 1) return `Найди детали для ремонта: аккумулятор ${k.bat ? '✓' : '·'} · топливо ${k.fuel || 0}/3 · лопасть ${k.blade ? '✓' : '·'} · запчасти ${Math.min(6, k.parts || 0)}/6`;
+  if (s === 2) return 'Неси детали пилоту к вертолёту';
+  if (s === 3) return k.ant ? (PV.ambush && PV.ambush.mobs.some(m => !m.dead) ? 'Отбейся от засады на вершине' : 'Возвращайся к пилоту') : 'Поставь ретранслятор на вершине пика (джетпак, кристаллы по склонам)';
+  if (s === 4) return 'Возвращайся к пилоту: сигнал есть';
+  if (s === 5) return `Прикрой пилота: ремонт ${Math.floor(k.rep || 0)}%` + (PV.yeti && !PV.yeti.dead ? ' · убей исполина' : '');
+  return 'Взлёт';
+}
+function pkTarget() { const k = STORY.pk; if (!k || !PV.built) return null; const s = k.st, p = hero.position;
+  const pil = () => [PV.px, PV.pz, 'Пилот'];
+  if (s === 0 || s === 2 || s === 4) return pil();
+  if (s === 1) { const opts = []; if (!k.bat) opts.push([...pkSite('station').filter((_, i) => i !== 1), 'Метеостанция']); if ((k.fuel || 0) < 3) opts.push([...pkSite('camp').filter((_, i) => i !== 1), 'Лагерь геологов']); if (!k.blade) opts.push([...pkSite('lake').filter((_, i) => i !== 1), 'Контейнер на озере']);
+    if ((k.parts || 0) < 6) for (const c of PV.crates) if (!k.crates[c.i]) opts.push([c.x, c.z, 'Ящик с запчастями']);
+    let best = null, bd = 1e9; for (const o of opts) { const d = Math.hypot(o[0] - p.x, o[1] - p.z); if (d < bd) { bd = d; best = o; } } return best; }
+  if (s === 3) { if (!k.ant) { const [x, , z] = pkSite('peak'); return [x, z, 'Вершина']; } if (PV.ambush && PV.ambush.mobs.some(m => !m.dead)) return null; return pil(); }
+  if (s === 5) { if (PV.yeti && !PV.yeti.dead) return [PV.yeti.x, PV.yeti.z, 'Исполин']; const [x, , z] = pkSite('wreck'); return [x, z, 'Вертолёт']; }
+  return null; }
+// ---------- карта перевала ----------
+function pkMapBase() { const N = 256, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'), im = x.createImageData(N, N);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const wx = PV.X + (i + 0.5) / N * PV.N, wz = PV.Z + (1 - (j + 0.5) / N) * PV.N, h = pkY(wx, wz), sh = (pkY(wx + 3, wz + 3) - h) * 0.06, k = (j * N + i) * 4; let r, g, b;
+    if (pkLake(wx, wz)) { r = 150; g = 200; b = 225; } else if (pkSlope(wx, wz) > 0.65) { r = 110; g = 114; b = 122; } else { const t = Math.min(1, h / 160); r = 228 - t * 40; g = 233 - t * 40; b = 240 - t * 30; }
+    const s = Math.max(0.6, Math.min(1.25, 1 - sh)); im.data[k] = r * s; im.data[k + 1] = g * s; im.data[k + 2] = b * s; im.data[k + 3] = 255; }
+  x.putImageData(im, 0, 0); x.fillStyle = 'rgba(40,80,50,.55)'; for (const p of PV.pinePts || []) { x.beginPath(); x.arc((p[0] - PV.X) / PV.N * N, (1 - (p[2] - PV.Z) / PV.N) * N, 1.1, 0, 7); x.fill(); } PV.base = c; }
+function drawPeakMap(cw, dpr) { const g = mctx, p = hero.position; if (!PV.base) return; const span = bigMap ? PV.N : 260, cx = bigMap ? PV.X + PV.N / 2 : p.x, cz = bigMap ? PV.Z + PV.N / 2 : p.z, kk = cw / span;
+  mapXf = { indoor: true, space: 'out', cx, cz: cz, kk, cw, peak: true };
+  const X = x => cw / 2 + (x - cx) * kk, Y = z => cw / 2 - (z - cz) * kk;
+  g.fillStyle = '#5d6670'; g.fillRect(0, 0, cw, cw); g.imageSmoothingEnabled = true; g.drawImage(PV.base, X(PV.X), Y(PV.Z + PV.N), PV.N * kk, PV.N * kk);
+  const ic = (x, z, t, col) => { const r = (bigMap ? 9 : 7) * dpr; g.fillStyle = col; g.strokeStyle = '#0b0f1a'; g.lineWidth = 2 * dpr; g.beginPath(); g.arc(X(x), Y(z), r, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.font = `800 ${Math.round(r * 1.2)}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, X(x), Y(z) + dpr); };
+  const k = STORY.pk || pkNew(); const S2 = id => pkSite(id);
+  ic(S2('wreck')[0], S2('wreck')[2], '✈', '#3ee6c9'); ic(S2('station')[0], S2('station')[2], k.bat ? '✓' : '🔋', k.bat ? '#5a6' : '#ff9f40'); ic(S2('camp')[0], S2('camp')[2], (k.fuel || 0) >= 3 ? '✓' : '⛽', (k.fuel || 0) >= 3 ? '#5a6' : '#ff9f40');
+  ic(S2('lake')[0], S2('lake')[2], k.blade ? '✓' : '⚒', k.blade ? '#5a6' : '#ff9f40'); ic(S2('peak')[0], S2('peak')[2], k.ant ? '✓' : '▲', k.ant ? '#5a6' : '#9fb3ff');
+  for (const c of PV.crates) if (!k.crates[c.i] && k.st >= 1) { g.fillStyle = '#ffd23a'; g.strokeStyle = '#5a3500'; g.lineWidth = 1.5 * dpr; g.fillRect(X(c.x) - 4 * dpr, Y(c.z) - 3 * dpr, 8 * dpr, 6 * dpr); g.strokeRect(X(c.x) - 4 * dpr, Y(c.z) - 3 * dpr, 8 * dpr, 6 * dpr); }
+  for (const f of PV.fires) { g.fillStyle = '#ff8a2a'; g.beginPath(); g.arc(X(f.x), Y(f.z), 3 * dpr, 0, 7); g.fill(); }
+  for (const m of mobs) { if (m.dead || !m.g.visible || m.x < PV.X - 50) continue; if (!bigMap && Math.hypot(m.x - p.x, m.z - p.z) > span / 2) continue; g.fillStyle = m.elite ? '#ffc233' : m.tk === 'ghost' ? '#6ff' : '#ff4d6a'; g.beginPath(); g.arc(X(m.x), Y(m.z), (m.elite ? 3.6 : 2.6) * dpr, 0, 7); g.fill(); }
+  if (mark && mark.space === 'out' && mark.x > PV.X - 50) drawMarkAt(X(mark.x), Y(mark.z), cw, dpr);
+  if (!bigMap) { const va = Math.PI + camYaw; g.save(); g.translate(X(p.x), Y(p.z)); g.rotate(va); g.fillStyle = 'rgba(255,255,255,.18)'; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, cw * 0.32, -Math.PI / 2 - 0.5, -Math.PI / 2 + 0.5); g.closePath(); g.fill(); g.restore(); }
+  const a = 8 * dpr; g.save(); g.translate(X(p.x), Y(p.z)); g.rotate(heroYaw); g.fillStyle = '#e8262b'; g.strokeStyle = '#fff'; g.lineWidth = 2 * dpr; g.beginPath(); g.moveTo(0, -a); g.lineTo(a * 0.7, a * 0.7); g.lineTo(-a * 0.7, a * 0.7); g.closePath(); g.fill(); g.stroke(); g.restore();
+  if (bigMap) { g.fillStyle = '#1a2230'; g.font = `800 ${Math.round(12 * dpr)}px system-ui`; g.textAlign = 'left'; g.fillText('СНЕЖНЫЙ ПЕРЕВАЛ', 10 * dpr, 18 * dpr); } }
+// ---------- холод ----------
+function pkColdUI(on) { let el = $('coldB'); if (!el) { el = document.createElement('div'); el.id = 'coldB'; el.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 8px);transform:translateX(-50%);z-index:12;padding:4px 10px;border-radius:12px;background:rgba(12,18,28,.62);border:1px solid rgba(255,255,255,.14);color:#cfeaff;font:700 12px system-ui;pointer-events:none;display:none;align-items:center;gap:6px'; el.innerHTML = '❄ <span style="display:inline-block;width:90px;height:7px;border-radius:4px;background:rgba(255,255,255,.15);overflow:hidden"><i style="display:block;height:100%;width:100%;background:linear-gradient(90deg,#5fb4ff,#bfe8ff)"></i></span><b>100%</b>'; document.body.appendChild(el); }
+  el.style.display = on ? 'flex' : 'none'; return el; }
+// ---------- главный цикл перевала ----------
+function updatePeaks(dt) {
+  const p = hero.position, on = p.x > PV.X - 300 && !P.indoors;
+  if (on && !PV.built) pkBuild();
+  if (on !== PV.on) { PV.on = on; if (PV.g) PV.g.visible = true; if (PV.snow) PV.snow.visible = on; }
+  if (PV.pilot) { PV.pilot.visible = on && QUEST.step === 7 && (!CUT.on || hero.visible || pkSt() !== 6); if (PV.talkA) { PV.talkA.x = PV.px; PV.talkA.z = PV.pz; PV.talkA.y = pkY(PV.px, PV.pz); } }
+  else if (on && heroModel) pkPilot();
+  const el = pkColdUI(on && !CUT.on && QUEST.step === 7);
+  if (!on) return;
+  // границы карты
+  const m = 14; p.x = Math.max(PV.X + m, Math.min(PV.X + PV.N - m, p.x)); p.z = Math.max(PV.Z + m, Math.min(PV.Z + PV.N - m, p.z));
+  // снег и туман
+  if (PV.snow) { PV.snow.position.set(camera.position.x, camera.position.y - 14, camera.position.z); const a = PV.snow.geometry.attributes.position; if (FXQ > 0) { for (let i = 0; i < a.count; i++) { let y = a.getY(i) - dt * (2.2 + (i % 5) * 0.3); if (y < 0) y += 36; a.setY(i, y); a.setX(i, a.getX(i) + Math.sin(mobT * 0.7 + i) * dt * 0.6); } a.needsUpdate = true; } PV.snow.visible = FXQ > 0; }
+  for (const f of PV.fires) { f.fl.scale.y = 0.85 + Math.sin(mobT * 9 + f.x) * 0.15; f.L.intensity = 1.2 + Math.sin(mobT * 13 + f.z) * 0.25; }
+  for (const s of PV.shards) { if (!s.s.visible) continue; s.s.rotation.y += dt * 2; s.s.position.y = s.y + 0.9 + Math.sin(mobT * 2 + s.i) * 0.15; if ((STORY.pk && STORY.pk.shards[s.i]) || Math.hypot(s.x - p.x, s.z - p.z) < 1.6 && Math.abs(s.y - p.y) < 3) { if (!(STORY.pk && STORY.pk.shards[s.i])) { if (STORY.pk) STORY.pk.shards[s.i] = 1; P.fuel = Math.min(100, P.fuel + 10); snd('glass', 0.6, 1.3); toast('💎 Осколок кристалла: +2 к топливу джетпака'); } s.s.visible = false; } }
+  // дым от обломков
+  if (PV.wreckOn) { PV.smokeT -= dt; if (PV.smokeT <= 0) { PV.smokeT = 0.25; const [wx, wy, wz] = pkSite('wreck'); burst(wx + 0.5, wy + 2.4, wz, 2, [0.25, 0.25, 0.27], 0.6, 2.5); } }
+  // вертолёт: полёт по траектории
+  if (HELI.g && HELI.mode === 'fly' && HELI.path) { const P2 = HELI.path; P2.t += dt; const k = Math.min(1, P2.t / P2.T), e = P2.crash ? k * k : k; const g = HELI.g;
+    g.position.set(P2.a[0] + (P2.b[0] - P2.a[0]) * e, P2.a[1] + (P2.b[1] - P2.a[1]) * e, P2.a[2] + (P2.b[2] - P2.a[2]) * e);
+    if (P2.crash) { g.rotation.y += dt * (2 + k * 5); g.rotation.z = Math.sin(mobT * 6) * 0.2 + k * 0.4; if (Math.random() < dt * 30) burst(g.position.x, g.position.y + 2, g.position.z, 3, [0.3, 0.3, 0.3], 2, 2); if (Math.random() < dt * 8) burst(g.position.x, g.position.y + 2.5, g.position.z, 2, [1, 0.55, 0.2], 3, 2); }
+    else g.rotation.set(0.12, Math.atan2(P2.b[0] - P2.a[0], P2.b[2] - P2.a[2]), Math.sin(mobT) * 0.05);
+    }
+  if (QUEST.step !== 7 || !STORY.pk || CUT.on) { el.style.display = 'none'; return; }
+  const k = STORY.pk;
+  // холод: костюм греет недолго, у костров и вертолёта тепло
+  let warm = false; for (const f of PV.fires) if (Math.hypot(f.x - p.x, f.z - p.z) < 9) warm = true; { const [wx, , wz] = pkSite('wreck'); if (Math.hypot(wx - p.x, wz - p.z) < 10) warm = true; }
+  P.cold = P.cold === undefined ? 100 : P.cold; P.cold = warm ? Math.min(100, P.cold + dt * 12) : Math.max(0, P.cold - dt * (isNight() ? 0.55 : 0.33) * (P.jetting ? 1.6 : 1));
+  if (P.cold <= 0 && P.hp > 0) { PV.coldT -= dt; if (PV.coldT <= 0) { PV.coldT = 2; hurt(4, 'холод'); sayOnce('pk_cold', 'eho', 'Костюм остыл. Ты замерзаешь. Найди костёр, они отмечены на карте оранжевым.'); } }
+  if (P.cold < 30) sayOnce('pk_cold30', 'eho', 'Температура костюма падает. Скоро понадобится огонь.');
+  el.querySelector('i').style.width = P.cold + '%'; el.querySelector('i').style.background = P.cold < 25 ? 'linear-gradient(90deg,#ff5a5a,#ffb0a0)' : ''; el.querySelector('b').textContent = Math.round(P.cold) + '%' + (warm ? ' 🔥' : '');
+  // засада на вершине
+  if (k.st === 3 && k.ant && !PV.ambPend && (!PV.ambush || PV.ambush.mobs.every(m => m.dead))) { k.st = 4; PV.dishL.intensity = 2; updateQuestUI(); say('pilot', 'Седьмой, слышу базу! Слабо, но слышу! Возвращайся, начинаем.'); gainXP(200); saveGame(); }
+  if (k.ant && PV.dishL) PV.dishL.intensity = (mobT % 1.2) < 0.15 ? 2.5 : 0;
+  // оборона
+  if (k.st === 5) { const before = k.rep; k.rep = Math.min(100, k.rep + dt * 100 / 180); PV.waveT -= dt; if (PV.waveT <= 0 && k.rep < 96) { PV.waveT = 32; pkWave(); }
+    if (before < 70 && k.rep >= 70 && !PV.yeti) pkYeti();
+    if (Math.floor(before / 25) !== Math.floor(k.rep / 25) && k.rep < 100) say('pilot', ['', 'Четверть готова! Держи их!', 'Половина! Турбина схватывает!', 'Почти! Ещё немного!'][Math.floor(k.rep / 25)] || 'Держись!');
+    if (Math.floor(before) !== Math.floor(k.rep)) updateQuestUI();
+    if (k.rep >= 100 && (!PV.yeti || PV.yeti.dead)) pkRepairDone(); }
+}
+// туман и свет на перевале: холоднее и белее
+function pkFog(night) { if (!PV.on || P.indoors) return; _tmpC.setRGB(0.78, 0.82, 0.88).lerp(_cNight, night * 0.85); scene.fog.color.copy(_tmpC); if (scene.background && scene.background.isColor) scene.background.copy(_tmpC); scene.fog.near = 40; scene.fog.far = (CUT.on ? 700 : 330) - night * 120; skyMesh.material.color.setRGB(0.82, 0.86, 0.92).lerp(_skyN, night * 0.9); }
+
+// ================= ИСПЫТАНИЯ РЕЛИКВИЙ: печать снимается только после трёх святилищ у логова =================
+const TRIAL = {
+  ruins:  { n: 'Обелиски Пустых',   act: 'Зажечь обелиск',     done: 'Обелиск горит',  col: 0x66ccff, kind: 'obelisk', mobs: ['skel', 'archer', 'skel'], lvl: [1, 2],
+    say: ['Обелиск помнит Искателя номер два. Его имя выбито у основания.', 'Второй огонь. Пустые слышат его, как мы слышим колокол.', 'Три огня. Печать на Оке ослабла. Иди к руинам.'] },
+  lake:   { n: 'Жемчуг озера',      act: 'Забрать жемчужину',  done: 'Жемчужина взята', col: 0x55ff99, kind: 'pearl', mobs: ['toad', 'toad'], lvl: [3, 3],
+    say: ['Жемчуг тёплый. Жабы стерегут его, как кладку.', 'Вторая. Озеро шепчет. Не слушай его.', 'Три жемчужины. Слеза откликнулась. Она у костра на берегу.'] },
+  castle: { n: 'Гербы застав',      act: 'Снять герб',         done: 'Герб снят',       col: 0xff5a5a, kind: 'crest', mobs: ['skel2', 'archer', 'skel2'], lvl: [4, 4],
+    say: ['Герб ордена Печати. Рыцари клялись на нём, что не пустят никого к замку.', 'Второй герб. Они дерутся за знамя, как живые.', 'Три герба. Печать рыцаря больше никому не служит. Забери её.'] },
+  snow:   { n: 'Сигнальные огни',   act: 'Зажечь сигнальный костёр', done: 'Огонь горит', col: 0xbfe6ff, kind: 'beacon', mobs: ['ape', 'skel2'], lvl: [5, 5],
+    say: ['Сигнальный огонь. Отсюда Матвей звал помощь, которая не пришла.', 'Второй огонь. Громилы идут на свет. Будь готов.', 'Три огня. Сердце холода проснулось. Оно у костра в снегах.'] },
+};
+const SHRINES = [];
+const trialN = id => (STORY.trials && STORY.trials[id] ? STORY.trials[id].filter(Boolean).length : 0);
+const trialDone = id => !TRIAL[id] || trialN(id) >= 3;
+function shrineMesh(T) { const g = new THREE.Group(), st = new THREE.MeshLambertMaterial({ color: 0x8a847a }), glowM = new THREE.MeshBasicMaterial({ color: T.col, transparent: true, opacity: 0.9 });
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.7, 0.5, 8), st); base.position.y = 0.25; g.add(base); let tok, fire;
+  if (T.kind === 'obelisk') { const ob = new THREE.Mesh(new THREE.BoxGeometry(0.9, 4.4, 0.9), st); ob.position.y = 2.7; ob.scale.set(1, 1, 1); g.add(ob); const tip = new THREE.Mesh(new THREE.ConeGeometry(0.65, 0.9, 4), st); tip.position.y = 5.35; tip.rotation.y = Math.PI / 4; g.add(tip); fire = new THREE.Mesh(new THREE.ConeGeometry(0.4, 1.3, 7), glowM); fire.position.y = 6.3; }
+  else if (T.kind === 'pearl') { const sh = new THREE.Mesh(new THREE.SphereGeometry(0.9, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0xd8d0c2, side: THREE.DoubleSide })); sh.rotation.x = Math.PI; sh.position.y = 1.2; g.add(sh); tok = new THREE.Mesh(new THREE.SphereGeometry(0.3, 14, 10), new THREE.MeshLambertMaterial({ color: 0xf4fff8, emissive: T.col, emissiveIntensity: 0.5 })); tok.position.y = 1.0; }
+  else if (T.kind === 'crest') { const post = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 4, 6), new THREE.MeshLambertMaterial({ color: 0x5a3c22 })); post.position.y = 2.2; g.add(post); tok = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.1, 3), new THREE.MeshLambertMaterial({ color: 0xb02a2a, emissive: 0x300808 })); tok.rotation.x = Math.PI / 2; tok.rotation.y = Math.PI; tok.position.set(0, 3.1, 0.14); }
+  else { for (let i = 0; i < 5; i++) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 1.8, 5), new THREE.MeshLambertMaterial({ color: 0x4a3020 })); l.position.set(Math.cos(i * 1.26) * 0.35, 1.2, Math.sin(i * 1.26) * 0.35); l.rotation.set(Math.sin(i * 1.26) * 0.4, 0, -Math.cos(i * 1.26) * 0.4); g.add(l); } fire = new THREE.Mesh(new THREE.ConeGeometry(0.7, 2.2, 7), new THREE.MeshBasicMaterial({ color: 0xffa030 })); fire.position.y = 2.6; }
+  if (tok) g.add(tok); if (fire) { fire.visible = false; g.add(fire); }
+  const L = new THREE.PointLight(T.col, 0, 14, 2); L.position.y = 3; g.add(L); const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 30, 8, 1, true), new THREE.MeshBasicMaterial({ color: T.col, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide })); beam.position.y = 15; g.add(beam);
+  return { g, tok, fire, L, beam }; }
+function buildShrines() {
+  if (SHRINES.length) return; STORY.trials = STORY.trials || {};
+  for (const id of Object.keys(TRIAL)) { const c = CAMPS.find(q => q.id === id); if (!c || c.x === undefined) continue; const T = TRIAL[id]; STORY.trials[id] = STORY.trials[id] || [0, 0, 0];
+    let k = 0; const a0 = hash(id.length, id.charCodeAt(0), 3) * 6.28;
+    for (let t = 0; t < 400 && k < 3; t++) { const a = a0 + k * 2.1 + (t % 9) * 0.17, r = 80 + Math.floor(t / 9) * 6 + k * 10, x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r;
+      if (!landAt(x, z) || !landAt(x + 4, z) || !landAt(x, z + 4) || x < 30 || z < 30 || x > S - 30 || z > S - 30) continue;
+      if (CAMPS.some(q => q.x !== undefined && Math.hypot(q.x - x, q.z - z) < 45) || SHRINES.some(s => Math.hypot(s.x - x, s.z - z) < 55) || Math.hypot(x - spawn[0], z - spawn[1]) < 60) continue;
+      const i = k++, y = groundY(x, z), m = shrineMesh(T); m.g.position.set(x, y, z); scene.add(m.g); colCirc(x, z, 1.4, y - 1, y + (T.kind === 'obelisk' ? 5.5 : 1.5));
+      const sh = { id, i, x, z, y, m, T, guards: null }; SHRINES.push(sh); shrineLook(sh);
+      act(x, z, y, T.act, () => !P.indoors && QUEST.step >= 3 && !STORY.relics[id] && !STORY.trials[id][i], () => shrineUse(sh), 3.4); } }
+}
+function shrineLook(sh) { const on = STORY.trials && STORY.trials[sh.id] && STORY.trials[sh.id][sh.i], m = sh.m, open = QUEST.step >= 3 && !STORY.relics[sh.id];
+  if (m.fire) m.fire.visible = !!on; if (m.tok) m.tok.visible = !on; m.L.intensity = on ? 1.6 : open ? 0.5 : 0; m.beam.visible = open && !on; }
+function shrineGuards(sh) { const T = sh.T, c = { id: 'tr_' + sh.id + sh.i, name: T.n, x: sh.x, z: sh.z, type: T.mobs[0], mix: T.mobs, n: T.mobs.length, lvl: T.lvl, roam: true, noRespawn: true, mobs: [] };
+  for (let i = 0; i < c.n; i++) { const m = mkMob(c, i); if (!m) continue; const a = i * 2.1 + Math.random(), r = 14 + Math.random() * 6; let x = sh.x + Math.cos(a) * r, z = sh.z + Math.sin(a) * r; if (!landAt(x, z)) { x = sh.x + 6; z = sh.z; }
+    m.x = x; m.z = z; m.home = [sh.x, sh.z]; m.g.position.set(x, groundY(x, z), z); m.state = 'chase'; m.aggroT = 20; mobs.push(m); c.mobs.push(m); }
+  ROAMS.push(c); sh.guards = c; if (SND.ready) snd(sh.T.mobs[0] === 'ape' ? 'roar_ape' : sh.T.mobs[0] === 'toad' ? 'frog' : 'skel_v', 0.7, 1, sh.x, sh.z); }
+function shrineUse(sh) { const alive = sh.guards ? sh.guards.mobs.filter(m => !m.dead).length : 0; if (alive) return toast(`Стражи святилища ещё живы: ${alive}`);
+  STORY.trials[sh.id][sh.i] = 1; shrineLook(sh); const n = trialN(sh.id); if (SND.ready) { snd(sh.T.kind === 'pearl' ? 'glass2' : sh.T.kind === 'crest' ? 'imp_metal' : 'fire', 0.8, 0.9); snd('bell', 0.35, 0.7 + n * 0.15); }
+  burst(sh.x, sh.y + 3, sh.z, 30, [((sh.T.col >> 16) & 255) / 255, ((sh.T.col >> 8) & 255) / 255, (sh.T.col & 255) / 255], 4, 5); gainXP(15 + 5 * n); addCoins(25);
+  toast(`${sh.T.n}: ${n}/3`); say(n === 3 ? 'matvey' : 'eho', sh.T.say[n - 1]);
+  if (n === 3) { const c = CAMPS.find(q => q.id === sh.id); if (c && c.partObj) { if (QUEST.cleared[sh.id] && !(QUEST.taken && QUEST.taken[sh.id])) { c.partObj.visible = true; toast(`Печать снята: ${RELICS[sh.id].name} ждёт у костра логова`); } else toast(`Печать снята. Зачисти «${c.name}», и реликвия появится у костра`); } }
+  updateQuestUI(); saveGame(); }
+function updateShrines(dt) {
+  if (!SHRINES.length) { if (typeof CAMPS !== 'undefined' && CAMPS[0] && CAMPS[0].x !== undefined && mobProto.skel) buildShrines(); return; }
+  if (P.indoors) return; const p = hero.position, t = performance.now() / 1000;
+  for (const sh of SHRINES) { const done = STORY.trials[sh.id][sh.i], open = QUEST.step >= 3 && !STORY.relics[sh.id]; if (sh.open !== open) { sh.open = open; shrineLook(sh); }
+    if (!open || done) { if (done && sh.m.fire) sh.m.fire.scale.y = 0.85 + Math.sin(t * 9 + sh.x) * 0.15; continue; }
+    if (sh.m.tok) sh.m.tok.position.y += Math.sin(t * 2 + sh.i) * 0.002; sh.m.beam.material.opacity = 0.14 + Math.sin(t * 2 + sh.x) * 0.06;
+    const d = Math.hypot(sh.x - p.x, sh.z - p.z); if (d < 30 && !sh.guards) { shrineGuards(sh); sayOnce('shrine1', 'eho', 'Святилище. Чую стражей. Сначала они, потом печать.'); } }
+}
+function shrineTarget() { const p = hero.position; let best = null, bd = 1e9;
+  for (const id of Object.keys(TRIAL)) { if (STORY.relics[id]) continue; const c = CAMPS.find(q => q.id === id); if (!c || c.x === undefined) continue;
+    const cand = trialDone(id) ? [[c.x, c.z, RELICS[id].name]] : SHRINES.filter(s => s.id === id && !STORY.trials[id][s.i]).map(s => [s.x, s.z, TRIAL[id].n]);
+    for (const q of cand) { const d = Math.hypot(q[0] - p.x, q[1] - p.z); if (d < bd) { bd = d; best = q; } } }
+  return best; }
+function shrineQuestText() { const parts = Object.keys(TRIAL).filter(id => !STORY.relics[id]).map(id => `${RELICS[id].name}: ${trialDone(id) ? (QUEST.cleared[id] ? 'забери у костра' : 'зачисти логово') : trialN(id) + '/3'}`);
+  return `Добудь реликвии (${relicN()}/4). ` + parts.join(' · '); }
+
 function goHome(fromHatch) { setInside('home'); showInside('home'); if (fromHatch) { const [hx, , hz] = homeHatch(0); placeHero(hx + 0.9, IN_Y, hz - 0.6, Math.PI * 0.75); } else { const [x, z] = homeDoor(); placeHero(x, IN_Y, z + 0.4, 0); } }
 function homePhys(p) { const { x: X, z: Z, w: W, d: D } = HOME, m = 0.4; p.x = Math.max(X - W / 2 + m, Math.min(X + W / 2 - m, p.x)); p.z = Math.max(Z - D / 2 + m, Math.min(Z + D / 2 - m, p.z));
   for (const [bx, bz, hw, hd] of HOME.boxes) { const dx = p.x - bx, dz = p.z - bz; if (Math.abs(dx) < hw && Math.abs(dz) < hd) { if (hw - Math.abs(dx) < hd - Math.abs(dz)) p.x = bx + Math.sign(dx) * hw; else p.z = bz + Math.sign(dz) * hd; } } }
@@ -4002,7 +4389,7 @@ function updateHome(dt) { if (P.indoors !== 'home' || !ind.home) return; if (QUE
   const n = typeof isNight === 'function' && isNight(); HOME.winM.color.setHex(n ? 0x152040 : 0x9fd3ff); }
 
 function updateExtra(dt) {
-  updateHitDir(dt); updateSnd(dt); updateStory(dt); updateHome(dt); updateHomeDecor(dt); updateNpc(dt); updateCraft(dt); updateWeather(dt); updateFx(dt); updateFlies(dt); updateAch(dt); updateBirds(dt); updateCrypt(dt); updateHeli(dt); updateBase(dt); updateRaft(dt); updateTrade();
+  updateHitDir(dt); updateSnd(dt); updateStory(dt); updateHome(dt); updateHomeDecor(dt); updateNpc(dt); updateCraft(dt); updateWeather(dt); updateFx(dt); updateFlies(dt); updateAch(dt); updateBirds(dt); updateCrypt(dt); updateHeli(dt); updateBase(dt); updateRaft(dt); updateTrade(); updatePeaks(dt); updateShrines(dt);
   updateSfx(dt);
   saveT += dt; if (saveT > 12) { saveT = 0; saveGame(); }
   P.bloom = Math.max(0, (P.bloom || 0) - dt * 0.09); updatePops(dt);
