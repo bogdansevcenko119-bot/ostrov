@@ -2150,7 +2150,7 @@ const QTEXT = [
 ];
 function updateQuestUI() {
   const el = $('quest'); if (!el) return;
-  const t = QUEST.step === 7 ? pkQuestText() : (QUEST.step === 6 ? (STORY.pk && STORY.pk.done ? 'Глава 1 пройдена. Остров твой, глава 2 — скоро' : STORY.flags.evac ? 'Новый вылет: борт «Грань-4» ждёт на площадке «H» у хутора' : 'Иди на площадку «H» у хутора: за тобой летит вертолёт') : QUEST.step === 5 && !STORY.flags.crypt ? 'Спустись в крипту под старым замком — там держится печать Стража' : (QUEST.step === 3 ? shrineQuestText() : QTEXT[QUEST.step]));
+  const t = QUEST.step === 7 ? pkQuestText() : (QUEST.step === 6 ? (STORY.pk && STORY.pk.done ? 'Глава 1 пройдена. Остров твой, глава 2 — скоро' : STORY.flags.evac ? 'Новый вылет: борт «Грань-4» ждёт на площадке «H» у хутора' : 'Иди на площадку «H» у хутора: за тобой летит вертолёт') : QUEST.step === 5 && !STORY.flags.crypt ? 'Спустись в крипту под старым замком — там держится печать Стража' : (QUEST.step === 3 ? shrineQuestText() : QUEST.step === 4 && pagesN() < 6 ? `Собери страницы дневника Матвея: ${pagesN()}/6 (в них код от бункера)` : QTEXT[QUEST.step]));
   if (!el.dataset.mini) { el.dataset.mini = '1'; el.style.pointerEvents = 'auto'; el.querySelector('.ql').textContent = 'ЗАДАНИЕ ▾'; if (localStorage.getItem('island_qmini') === '1') el.classList.add('mini');
     el.addEventListener('click', () => { const on = el.classList.toggle('mini'); el.querySelector('.ql').textContent = on ? 'ЗАДАНИЕ ▸' : 'ЗАДАНИЕ ▾'; try { localStorage.setItem('island_qmini', on ? '1' : '0'); } catch (e) {} });
     if (el.classList.contains('mini')) el.querySelector('.ql').textContent = 'ЗАДАНИЕ ▸';
@@ -2300,7 +2300,7 @@ function buildCamps() {
   }
   // финал главы: рация у бункера в горке
   const [bx, bz] = boothFront(3);
-  act(bx, bz, groundY(bx, bz), 'Включить запись Матвея', () => !P.indoors && QUEST.step === 4 && !CUT.on, () => cutBunker(), 3.5);
+  act(bx, bz, groundY(bx, bz), 'Включить запись Матвея', () => !P.indoors && QUEST.step === 4 && !CUT.on, () => { const n = pagesN(); if (n < 6) { toast(`Диктофон под кодом. Страниц дневника: ${n}/6`); say('eho', 'Запись зашифрована. Матвей разбросал код по страницам дневника. Нужно хотя бы шесть. Ищи у логов, в подвале и во втором гараже.'); return; } cutBunker(); }, 3.5);
 }
 function showEnding() {
   const e = $('ending'); if (!e) return; e.style.display = 'flex';
@@ -3251,7 +3251,8 @@ function pageMesh() { const g = new THREE.Group(); const cv = document.createEle
   x.fillStyle = '#efe3c2'; x.fillRect(0, 0, 64, 80); x.strokeStyle = '#6b5a3a'; x.lineWidth = 2; for (let i = 0; i < 8; i++) { x.beginPath(); x.moveTo(8, 12 + i * 8); x.lineTo(56 - (i % 3) * 8, 12 + i * 8); x.stroke(); }
   const tx = new THREE.CanvasTexture(cv); const m = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.52), new THREE.MeshBasicMaterial({ map: tx, side: THREE.DoubleSide })); m.position.y = 1.1; g.add(m);
   const glow = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 8), new THREE.MeshBasicMaterial({ color: 0xfff1b0, transparent: true, opacity: 0.18, depthWrite: false })); glow.position.y = 1.1; g.add(glow); g.userData.leaf = m; return g; }
-function readPage(pg) { STORY.pages[pg.id] = 1; if (SND.ready) { snd('page', 0.8); snd('book', 0.4); } toast(`📖 Дневник: «${pg.t}»`); say('matvey', pg.x); saveGame(); }
+const pagesN = () => Object.keys(STORY.pages).filter(k => k !== 'p8').length;
+function readPage(pg) { STORY.pages[pg.id] = 1; if (SND.ready) { snd('page', 0.8); snd('book', 0.4); } toast(`📖 Дневник: «${pg.t}» (${pagesN() + (STORY.pages[pg.id] ? 0 : 1)}/7)`); if (QUEST.step === 4) setTimeout(updateQuestUI, 50); say('matvey', pg.x); saveGame(); }
 function buildPages() {
   for (const pg of PAGES) { if (pg.id === 'p1' || pg.id === 'p8') continue; let x, z, y, can;
     if (pg.camp) { const c = CAMPS.find(q => q.id === pg.camp); if (!c || c.x === undefined) continue; const a = 2.2; x = c.x + Math.cos(a) * 5; z = c.z + Math.sin(a) * 5; y = groundY(x, z); can = () => !P.indoors; }
@@ -3272,6 +3273,7 @@ function questTarget() {
   if (s === 2) { if (P.indoors === 'home') { const h = homeHatch(0); return [h[0], h[2], 'Люк в подвал', h[1]]; } if (P.indoors) return null; const [x, z] = hutFront(4.4 * HUT_K + 1.0); return [x, z, 'Дом Матвея']; }
   if (P.indoors) return null; const p = hero.position;
   if (s === 3) return shrineTarget();
+  if (s === 4 && pagesN() < 6) { let best = null, bd = 1e9; for (const po of pageObjs) { if (STORY.pages[po.pg.id]) continue; const [x, z, nm] = po.pg.camp ? [po.x, po.z, 'Страница дневника'] : (() => { const f = hutFront(4.4 * HUT_K + 1.0); return [f[0], f[1], po.pg.where === 'g2' ? 'Гараж 2 (страница)' : 'Подвал (страница)']; })(); const d = Math.hypot(x - p.x, z - p.z); if (d < bd) { bd = d; best = [x, z, nm]; } } if (best) return best; }
   if (s === 4) { const [x, z] = boothFront(2); return [x, z, 'Бункер']; }
   if (s === 7) return pkTarget();
   if (s === 6 && !(STORY.pk && STORY.pk.done)) { const [x, z] = heliPad(); return [x, z, 'Вертолёт']; }
@@ -4012,10 +4014,16 @@ const PV = { X: 5000, Z: 0, N: 640, G: 161, grid: null, built: false, on: false,
 const PKS = { wreck: [0.42, 0.62, 0.05], station: [0.2, 0.27, 0.05], camp: [0.76, 0.78, 0.05], lake: [0.58, 0.42, 0.085], peak: [0.8, 0.2, 0.02] };
 const pkW = (u, v) => [PV.X + u * PV.N, PV.Z + v * PV.N];
 const pkSite = k => { const [x, z] = pkW(PKS[k][0], PKS[k][1]); return [x, groundY(x, z), z]; };
+const GORGE = [[0.31, 0.79], [0.19, 0.87], [0.1, 0.76]];
+function gorgeD(u, v) { let best = 1e9, bt = 0, acc = 0; const L = []; for (let i = 0; i < GORGE.length - 1; i++) L.push(Math.hypot(GORGE[i + 1][0] - GORGE[i][0], GORGE[i + 1][1] - GORGE[i][1])); const tot = L.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < GORGE.length - 1; i++) { const [ax, ay] = GORGE[i], [bx, by] = GORGE[i + 1], dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((u - ax) * dx + (v - ay) * dy) / (dx * dx + dy * dy))), d = Math.hypot(u - ax - dx * t, v - ay - dy * t); if (d < best) { best = d; bt = (acc + t * L[i]) / tot; } acc += L[i]; }
+  return [best, bt]; }
 function pkBase(u, v) {
   const e = Math.max(Math.abs(u - 0.5), Math.abs(v - 0.5));
   let h = 28 + fbm(u * 5, v * 5, 4, 901) * 30 + ss(0.34, 0.5, e) * 150 * (0.55 + 0.45 * ridged(u * 4, v * 4, 3, 77)) + ridged(u * 9, v * 9, 3, 33) * 10;
   const dp = Math.hypot(u - 0.8, v - 0.2); h += Math.pow(Math.max(0, 1 - dp / 0.15), 1.5) * 125;
+  const [gd, gt] = gorgeD(u, v); if (gt > 0.02) h += 42 * ss(0.013, 0.024, gd) * (1 - ss(0.05, 0.075, gd)); else if (gd < 0.075) h += 42 * ss(0.013, 0.024, gd) * (1 - ss(0.05, 0.075, gd)) * ss(0, 0.04, Math.hypot(u - GORGE[0][0], v - GORGE[0][1]) - 0.0) * 0;
+  if (gd < 0.02) h -= 2 * (1 - gd / 0.02);
   return h;
 }
 function pkGrid() {
@@ -4034,7 +4042,7 @@ function pkY(x, z) {
   return tx + tz <= 1 ? A + (D - A) * tx + (B2 - A) * tz : C2 + (B2 - C2) * (1 - tx) + (D - C2) * (1 - tz);
 }
 const pkSlope = (x, z) => Math.hypot(pkY(x + 2, z) - pkY(x - 2, z), pkY(x, z + 2) - pkY(x, z - 2)) / 4;
-const pkFree = (u, v, pad = 0.03) => Object.values(PKS).every(([su, sv, r]) => Math.hypot(u - su, v - sv) > r + pad);
+const pkFree = (u, v, pad = 0.03) => Object.values(PKS).every(([su, sv, r]) => Math.hypot(u - su, v - sv) > r + pad) && gorgeD(u, v)[0] > 0.03;
 const pkLake = (x, z) => { const [u, v] = [(x - PV.X) / PV.N, (z - PV.Z) / PV.N]; return Math.hypot(u - PKS.lake[0], v - PKS.lake[1]) < PKS.lake[2] * 0.75; };
 
 function pkBuild() {
@@ -4126,6 +4134,18 @@ function pkBuild() {
     const put = (x, z) => { const y = pkY(x, z), s = new THREE.Mesh(new THREE.OctahedronGeometry(0.35, 0), sm); s.position.set(x, y + 0.9, z); g.add(s); PV.shards.push({ x, y, z, s, i: n++ }); };
     { const [px, , pz] = pkSite('peak'); for (let k = 0; k < 6; k++) { const a = k * 1.05, r = 40 + k * 10; put(px + Math.cos(a) * r, pz + Math.sin(a) * r); } }
     for (let t = 0; t < 2000 && n < 22; t++) { const u = 0.1 + rnd() * 0.8, v = 0.1 + rnd() * 0.8; if (!pkFree(u, v, 0.01)) continue; const [x, z] = pkW(u, v); if (pkY(x, z) > 110) continue; put(x, z); } }
+  // ледяное ущелье: сосульки, стражи, бортовой самописец в тупике
+  { const gp = t => { let acc = 0; const L = []; for (let i = 0; i < GORGE.length - 1; i++) L.push(Math.hypot(GORGE[i + 1][0] - GORGE[i][0], GORGE[i + 1][1] - GORGE[i][1])); const tot = L.reduce((a, b) => a + b, 0); let d = t * tot;
+      for (let i = 0; i < L.length; i++) { if (d <= L[i] || i === L.length - 1) { const k = Math.min(1, d / L[i]); return pkW(GORGE[i][0] + (GORGE[i + 1][0] - GORGE[i][0]) * k, GORGE[i][1] + (GORGE[i + 1][1] - GORGE[i][1]) * k); } d -= L[i]; } };
+    PV.gp = gp; PV.ice = []; const icM = new THREE.MeshLambertMaterial({ color: 0xcfefff, emissive: 0x2a5a70, transparent: true, opacity: 0.9 });
+    for (let i = 0; i < 9; i++) { const [x, z] = gp(0.12 + i * 0.085), y = pkY(x, z); const ic = new THREE.Mesh(new THREE.ConeGeometry(0.45, 2.6, 6), icM); ic.rotation.x = Math.PI; ic.position.set(x, y + 14, z); g.add(ic);
+      const sh = new THREE.Mesh(new THREE.CircleGeometry(1.6, 16), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, depthWrite: false })); sh.rotation.x = -Math.PI / 2; sh.position.set(x, y + 0.05, z); g.add(sh); PV.ice.push({ x, z, y, ic, sh, t: -1, cd: 0 }); }
+    for (let i = 0; i < 26; i++) { const [x, z] = gp(Math.random()), a = Math.random() * 6.28, r = 6 + Math.random() * 4, cx = x + Math.cos(a) * r, cz = z + Math.sin(a) * r, cr = new THREE.Mesh(new THREE.OctahedronGeometry(0.6 + Math.random() * 1.2, 0), icM); cr.position.set(cx, pkY(cx, cz) + 0.5, cz); cr.scale.y = 2 + Math.random() * 2; cr.rotation.set(Math.random() * 0.4, Math.random() * 3, Math.random() * 0.4); g.add(cr); }
+    const gl = new THREE.PointLight(0x7fd8ff, 1.2, 30, 2); const [ex, ez] = gp(1); gl.position.set(ex, pkY(ex, ez) + 4, ez); g.add(gl);
+    const bx = new THREE.Group(); const bb = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.6, 1.2), new THREE.MeshLambertMaterial({ color: 0xff7a1a, emissive: 0x401800 })); bb.position.y = 0.3; bx.add(bb); const bl = new THREE.PointLight(0xff8a30, 1, 8, 2); bl.position.y = 1.2; bx.add(bl);
+    const [kx, kz] = gp(0.97); bx.position.set(kx, pkY(kx, kz), kz); bx.rotation.set(0.2, 0.7, 0.1); g.add(bx); PV.box = bx; PV.boxP = [kx, kz]; bx.visible = !(STORY.pk && STORY.pk.box);
+    act(kx, kz, pkY(kx, kz), 'Забрать бортовой самописец', () => pkSt() === 8 && !STORY.pk.box, () => { const live = mobs.filter(m => !m.dead && m.g.visible && Math.hypot(m.x - kx, m.z - kz) < 32).length; if (live) return toast(`Рядом ещё ${live} врагов: сначала зачисти ущелье`);
+      STORY.pk.box = 1; bx.visible = false; snd('metalclick', 0.8); snd('leather', 0.6); toast('📦 Бортовой самописец'); gainXP(120); STORY.pk.st = 4; updateQuestUI(); say('pilot', 'Самописец у тебя? Отлично, код внутри. Неси его сюда, будем заводиться.'); saveGame(); }, 2.6); }
   // снегопад вокруг камеры
   { const n = 1400, p = new Float32Array(n * 3); for (let i = 0; i < n; i++) { p[i * 3] = (Math.random() - 0.5) * 70; p[i * 3 + 1] = Math.random() * 36; p[i * 3 + 2] = (Math.random() - 0.5) * 70; }
     const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(p, 3)); PV.snow = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 0.13, transparent: true, opacity: 0.85, depthWrite: false })); PV.snow.frustumCulled = false; scene.add(PV.snow); }
@@ -4138,6 +4158,9 @@ function pkBuild() {
     for (let i = 0; i < c.n; i++) { const m = mkMob(c, i); if (!m) continue; pkFrostTint(m); mobs.push(m); c.mobs.push(m); } ROAMS.push(c); PV.camps[id] = c; return c; };
   { const [x, , z] = pkSite('station'); mk('station', x + 2, z + 9, ['frost', 'frost', 'frostar', 'frost', 'frostar'], [7, 8], true); }
   { const [x, , z] = pkSite('camp'); mk('camp', x, z + 2, ['ape', 'ape', 'frost'], [7, 8], true); }
+  { const gp = PV.gp, [ax, az] = gp(0.32), [bx2, bz2] = gp(0.62), [cx2, cz2] = gp(0.9);
+    mk('g1', ax, az, ['frost', 'frostar', 'frost', 'frost'], [8, 9], false); mk('g2', bx2, bz2, ['frost', 'frostar', 'frostar', 'frost'], [8, 9], false);
+    const c = mk('g3', cx2, cz2, ['ape', 'frost', 'frost'], [9, 9], false); const m = c.mobs[0]; if (m) { m.elite = true; m.hpMax = Math.round(m.hpMax * 2); m.hp = m.hpMax; m.g.scale.setScalar(1.25); m.T = Object.assign({}, m.T, { name: 'Страж ущелья' }); } }
   { const [x, , z] = pkSite('lake'); const c = mk('lake', x - 6, z + 6, ['skel2', 'frost', 'frostar', 'frost'], [8, 8], true); const m = c.mobs[0]; if (m) { m.elite = true; m.hpMax = Math.round(m.hpMax * 2.2); m.hp = m.hpMax; m.g.scale.setScalar(1.2); m.T = Object.assign({}, m.T, { name: 'Вожак льда' }); } }
   { let seed = 321; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647; let n = 0; const [wx, , wz] = pkSite('wreck');
     for (let t = 0; t < 2000 && n < 9; t++) { const u = 0.1 + rnd() * 0.8, v = 0.1 + rnd() * 0.8; if (!pkFree(u, v, 0.05)) continue; const [x, z] = pkW(u, v); if (Math.hypot(x - wx, z - wz) < 90 || pkY(x, z) > 100 || !landAt(x, z)) continue;
@@ -4181,6 +4204,7 @@ function pkTalk() {
     { from: () => offP(pkSite('peak'), 60, 30, 60), look: () => offP(pkSite('peak'), 0, 4, 0), dur: 5, who: 'eho', line: 'Вершина отмечена. Высота сто пятьдесят метров над нами. Там холодно даже для меня.' },
   ], () => { k.st = 3; updateQuestUI(); saveGame(); });
   if (s === 3) return cutPlay([sh('Антенна на вершине. Без неё не взлетим.', 'pilot', 3.5)], null);
+  if (s === 8) return cutPlay([sh('Самописец в ущелье на западе. Иди по маячку. Под сосульками не стой: увидишь тень — беги.', 'pilot', 5)], null);
   if (s === 4) return cutPlay([
     sh('Есть сигнал! База ответила: ждут нас к рассвету. Мне нужно три минуты, чтобы запустить турбину.', 'pilot', 5.5),
     sh('Но шум двигателя поднимет всё, что живёт в этих горах. Прикрой меня.', 'pilot', 4.5, () => { DAY.t = Math.floor(DAY.t / DAY.len) * DAY.len + DAY.len * 0.8; }),
@@ -4239,6 +4263,7 @@ function pkQuestText() { const k = STORY.pk || pkNew(), s = k.st;
   if (s === 2) return 'Неси детали пилоту к вертолёту';
   if (s === 3) return k.ant ? (PV.ambush && PV.ambush.mobs.some(m => !m.dead) ? 'Отбейся от засады на вершине' : 'Возвращайся к пилоту') : 'Поставь ретранслятор на вершине пика (джетпак, кристаллы по склонам)';
   if (s === 4) return 'Возвращайся к пилоту: сигнал есть';
+  if (s === 8) return 'Найди бортовой самописец в Ледяном ущелье (запад). Берегись сосулек';
   if (s === 5) return `Прикрой пилота: ремонт ${Math.floor(k.rep || 0)}%` + (PV.yeti && !PV.yeti.dead ? ' · убей исполина' : '');
   return 'Взлёт';
 }
@@ -4249,6 +4274,7 @@ function pkTarget() { const k = STORY.pk; if (!k || !PV.built) return null; cons
     if ((k.parts || 0) < 6) for (const c of PV.crates) if (!k.crates[c.i]) opts.push([c.x, c.z, 'Ящик с запчастями']);
     let best = null, bd = 1e9; for (const o of opts) { const d = Math.hypot(o[0] - p.x, o[1] - p.z); if (d < bd) { bd = d; best = o; } } return best; }
   if (s === 3) { if (!k.ant) { const [x, , z] = pkSite('peak'); return [x, z, 'Вершина']; } if (PV.ambush && PV.ambush.mobs.some(m => !m.dead)) return null; return pil(); }
+  if (s === 8 && PV.boxP) { const [ex, ez] = PV.gp(0.02); return Math.hypot(ex - p.x, ez - p.z) > 40 && Math.hypot(PV.boxP[0] - p.x, PV.boxP[1] - p.z) > 60 ? [ex, ez, 'Вход в ущелье'] : [PV.boxP[0], PV.boxP[1], 'Самописец']; }
   if (s === 5) { if (PV.yeti && !PV.yeti.dead) return [PV.yeti.x, PV.yeti.z, 'Исполин']; const [x, , z] = pkSite('wreck'); return [x, z, 'Вертолёт']; }
   return null; }
 // ---------- карта перевала ----------
@@ -4264,7 +4290,7 @@ function drawPeakMap(cw, dpr) { const g = mctx, p = hero.position; if (!PV.base)
   const ic = (x, z, t, col) => { const r = (bigMap ? 9 : 7) * dpr; g.fillStyle = col; g.strokeStyle = '#0b0f1a'; g.lineWidth = 2 * dpr; g.beginPath(); g.arc(X(x), Y(z), r, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.font = `800 ${Math.round(r * 1.2)}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, X(x), Y(z) + dpr); };
   const k = STORY.pk || pkNew(); const S2 = id => pkSite(id);
   ic(S2('wreck')[0], S2('wreck')[2], '✈', '#3ee6c9'); ic(S2('station')[0], S2('station')[2], k.bat ? '✓' : '🔋', k.bat ? '#5a6' : '#ff9f40'); ic(S2('camp')[0], S2('camp')[2], (k.fuel || 0) >= 3 ? '✓' : '⛽', (k.fuel || 0) >= 3 ? '#5a6' : '#ff9f40');
-  ic(S2('lake')[0], S2('lake')[2], k.blade ? '✓' : '⚒', k.blade ? '#5a6' : '#ff9f40'); ic(S2('peak')[0], S2('peak')[2], k.ant ? '✓' : '▲', k.ant ? '#5a6' : '#9fb3ff');
+  ic(S2('lake')[0], S2('lake')[2], k.blade ? '✓' : '⚒', k.blade ? '#5a6' : '#ff9f40'); ic(S2('peak')[0], S2('peak')[2], k.ant ? '✓' : '▲', k.ant ? '#5a6' : '#9fb3ff'); if (PV.boxP && (k.st === 8 || k.box)) ic(PV.boxP[0], PV.boxP[1], k.box ? '✓' : '📦', k.box ? '#5a6' : '#ff7a1a');
   for (const c of PV.crates) if (!k.crates[c.i] && k.st >= 1) { g.fillStyle = '#ffd23a'; g.strokeStyle = '#5a3500'; g.lineWidth = 1.5 * dpr; g.fillRect(X(c.x) - 4 * dpr, Y(c.z) - 3 * dpr, 8 * dpr, 6 * dpr); g.strokeRect(X(c.x) - 4 * dpr, Y(c.z) - 3 * dpr, 8 * dpr, 6 * dpr); }
   for (const f of PV.fires) { g.fillStyle = '#ff8a2a'; g.beginPath(); g.arc(X(f.x), Y(f.z), 3 * dpr, 0, 7); g.fill(); }
   for (const m of mobs) { if (m.dead || !m.g.visible || m.x < PV.X - 50) continue; if (!bigMap && Math.hypot(m.x - p.x, m.z - p.z) > span / 2) continue; g.fillStyle = m.elite ? '#ffc233' : m.tk === 'ghost' ? '#6ff' : '#ff4d6a'; g.beginPath(); g.arc(X(m.x), Y(m.z), (m.elite ? 3.6 : 2.6) * dpr, 0, 7); g.fill(); }
@@ -4307,7 +4333,9 @@ function updatePeaks(dt) {
   if (P.cold < 30) sayOnce('pk_cold30', 'eho', 'Температура костюма падает. Скоро понадобится огонь.');
   el.querySelector('i').style.width = P.cold + '%'; el.querySelector('i').style.background = P.cold < 25 ? 'linear-gradient(90deg,#ff5a5a,#ffb0a0)' : ''; el.querySelector('b').textContent = Math.round(P.cold) + '%' + (warm ? ' 🔥' : '');
   // засада на вершине
-  if (k.st === 3 && k.ant && !PV.ambPend && (!PV.ambush || PV.ambush.mobs.every(m => m.dead))) { k.st = 4; PV.dishL.intensity = 2; updateQuestUI(); say('pilot', 'Седьмой, слышу базу! Слабо, но слышу! Возвращайся, начинаем.'); gainXP(200); saveGame(); }
+  if (k.st === 3 && k.ant && !PV.ambPend && (!PV.ambush || PV.ambush.mobs.every(m => m.dead))) { k.st = k.box ? 4 : 8; PV.dishL.intensity = 2; updateQuestUI(); if (k.st === 8) { say('pilot', 'Седьмой, слышу базу! Но они требуют код опознавания, иначе ПВО платформы собьёт нас. Код в бортовом самописце.'); setTimeout(() => say('pilot', 'Самописец вылетел при падении. Маячок пищит на западе, в ледяном ущелье. Осторожно, там сосульки с меня ростом.'), 600); } else say('pilot', 'Седьмой, слышу базу! Возвращайся, начинаем.'); gainXP(120); saveGame(); }
+  // сосульки в ущелье: тень, потом падение
+  if (PV.ice) for (const c of PV.ice) { c.cd -= dt; if (c.t < 0 && c.cd <= 0 && Math.hypot(c.x - p.x, c.z - p.z) < 3.2) { c.t = 0; snd('creak', 0.6, 1.4, c.x, c.z); } if (c.t >= 0) { c.t += dt; c.sh.material.opacity = Math.min(0.5, c.t * 0.7); c.ic.position.y = c.y + 14 - Math.max(0, c.t - 0.75) ** 2 * 40; if (c.ic.position.y <= c.y + 1.2) { burst(c.x, c.y + 0.6, c.z, 20, [0.8, 0.93, 1], 5, 3); snd('glass2', 0.8, 0.7, c.x, c.z); if (Math.hypot(c.x - p.x, c.z - p.z) < 1.8 && p.y < c.y + 3) hurt(24, 'сосулька'); c.t = -1; c.cd = 6; c.ic.position.y = c.y + 14; c.sh.material.opacity = 0; } } }
   if (k.ant && PV.dishL) PV.dishL.intensity = (mobT % 1.2) < 0.15 ? 2.5 : 0;
   // оборона
   if (k.st === 5) { const before = k.rep; k.rep = Math.min(100, k.rep + dt * 100 / 180); PV.waveT -= dt; if (PV.waveT <= 0 && k.rep < 96) { PV.waveT = 32; pkWave(); }
