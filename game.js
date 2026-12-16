@@ -976,13 +976,16 @@ $('chatX').onclick = closeChat;
 $('chatGo').onclick = () => { runCmd(chatIn.value); closeChat(); };
 chatIn.addEventListener('keydown', e => { if (e.key === 'Enter') { runCmd(chatIn.value); closeChat(); } else if (e.key === 'Escape') closeChat(); e.stopPropagation(); });
 const CMD_LIST = [
-  ['help', 'список команд'], ['cheat', 'бесконечный джетпак'], ['case', 'кейс'], ['barrel', 'бочка'], ['truck', 'тележка'], ['bike', 'байк'],
+  ['help', 'список команд'], ['cheat', 'бесконечный джетпак'], ['ammo', 'бесконечные патроны (вкл/выкл)'], ['god', 'бессмертие (вкл/выкл)'], ['case', 'кейс'], ['barrel', 'бочка'], ['truck', 'тележка'], ['bike', 'байк'],
   ['canister', 'канистра бензина 35 л'], ['repair', 'ремнабор для байка'], ['c4', 'взрывчатка C4'], ['pistol', 'пистолет G17'], ['magp', 'магазин к пистолету'],
   ['ak', 'автомат АК'], ['magak', 'магазин к АК'], ['backpack', 'рюкзак'], ['heal', 'вылечиться'], ['fence', 'ставить забор'], ['hut', 'ставить избушку'], ['undo', 'убрать последнее своё'], ['clear', 'убрать всё своё']];
 const CMDS = {
   help: () => openChat('/'),
   cheat: () => { P.inf = !P.inf; if (P.inf) P.fuel = 100; toast(P.inf ? 'Чит включён: джетпак бесконечный' : 'Чит выключен'); },
   heal: () => { P.hp = P.hpMax; toast('ХП полные'); },
+  ammo: () => { P.infAmmo = !P.infAmmo; if (P.infAmmo && P.weapon && GUN[P.weapon.k] && !GUN[P.weapon.k].melee) { P.weapon.ammo = GUN[P.weapon.k].cap; P.reloadT = 0; } toast(P.infAmmo ? 'Чит: бесконечные патроны' : 'Бесконечные патроны выключены'); },
+  god: () => { P.god = !P.god; if (P.god) P.hp = P.hpMax; toast(P.god ? 'Чит: бессмертие' : 'Бессмертие выключено'); },
+  патроны: () => CMDS.ammo(), бессмертие: () => CMDS.god(),
   fence: () => startBuild('fence'), забор: () => startBuild('fence'),
   hut: () => startBuild('hut'), избушка: () => startBuild('hut'),
   undo: () => { const b = built.pop(); if (!b) return toast('Нечего убирать'); scene.remove(b.obj); removeCol(b.col); saveBuilt(); toast('Убрано'); },
@@ -1891,6 +1894,7 @@ function explodeItem(it) {
   if (it.kind === 'bike') { it.hp = 0; it.eng = 0; wreck(it, true); if (riding() === it) dropCarry(); if (it.cargo && !it.fixed) cargoFall(it); explodeAt(x, y, z, 300 + it.fuel * 6, inside); it.fuel = 0; return; }
 }
 function hurt(dmg, from) {
+  if (P.god) { P.hp = P.hpMax; return; }
   if (P.iframe > 0) { toast('Уклонился!'); return; }
   if (typeof sfx === 'function') sfx('hurt');
   if (STORY.flags.armor) dmg = Math.round(dmg * 0.85); P.lastHurt = mobT; if (typeof hitDir === 'function') hitDir(); P.hp = Math.max(0, P.hp - dmg); if (dmg >= 25) toast(`-${dmg} ХП: ${from}`); if (typeof hurtFlash === 'function') hurtFlash(dmg);
@@ -1948,8 +1952,8 @@ function updateWeapon(dt) {
   const held = btns.fire || keys.KeyG, press = held && !firePrev; firePrev = held;
   if (g.melee) { if ((press || held) && !(P.swingT > 0.1)) { P.combo = performance.now() - (P.lastSwing || 0) < 900 ? (P.combo || 0) + 1 : 0; P.lastSwing = performance.now(); P.swingT = 0.42; P.swHit = false; P.fireT = 0.7; sfx('swing'); } return; }
   if ((g.auto ? held : press) && fireCd <= 0 && !(P.reloadT > 0)) {
-    if (P.weapon.ammo <= 0) { if (P.inv.some(e => e.k === g.mag)) { P.reloadT = 1.3; } else if (press) toast('Нет патронов — нужен магазин'); return; }
-    P.weapon.ammo--; fireCd = g.rate; P.recoil = 1; P.fireT = 1.2; shoot(g);
+    if (P.weapon.ammo <= 0 && !P.infAmmo) { if (P.inv.some(e => e.k === g.mag)) { P.reloadT = 1.3; } else if (press) toast('Нет патронов — нужен магазин'); return; }
+    if (P.infAmmo) P.weapon.ammo = g.cap; else P.weapon.ammo--; fireCd = g.rate; P.recoil = 1; P.fireT = 1.2; shoot(g);
     if (P.weapon.ammo === 0 && P.inv.some(e => e.k === g.mag)) P.reloadT = 1.3;
   }
 }
