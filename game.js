@@ -968,6 +968,7 @@ const inp = { mx: 0, my: 0, lookX: 0, lookY: 0, jump: false, jumpPrev: false, je
 let pinchD = 0, joyId = null, joyC = [0, 0]; const looks = new Map(); const btns = { aim: false, gas: false, brake: false, jump: false, jet: false, run: false, zin: false, zout: false, act: false, act2: false, fire: false }; const btnPtr = new Map();
 const ring = $('ring'), knob = $('knob');
 function down(e) {
+  if (pcDown(e)) return;
   const t = e.target; if (t.id === 'go' || t.closest('#chat,#build,#bChat,#keypad,#inv,#bInv,#mapUI,#bBoom,#cmdList,#ending,#settings,#bSet')) return;
   if (t.id === 'map') { if (bigMap) placeMark(e); else toggleMap(); return; }
   e.preventDefault();
@@ -977,6 +978,7 @@ function down(e) {
 }
 const dragAim = new Map(); // палец на кнопке огня можно вести — камера и прицел поворачиваются
 function move(e) {
+  if (document.pointerLockElement === canvas) { inp.lookX += e.movementX || 0; inp.lookY += e.movementY || 0; return; }
   const da = dragAim.get(e.pointerId); if (da) { inp.lookX += e.clientX - da[0]; inp.lookY += e.clientY - da[1]; da[0] = e.clientX; da[1] = e.clientY; }
   if (e.pointerId === joyId) { let dx = e.clientX - joyC[0], dy = e.clientY - joyC[1]; const l = Math.hypot(dx, dy), mx = 55; if (l > mx) { dx *= mx / l; dy *= mx / l; } inp.mx = dx / mx; inp.my = -dy / mx; knob.style.left = joyC[0] + dx + 'px'; knob.style.top = joyC[1] + dy + 'px'; return; }
   const lk = looks.get(e.pointerId); if (!lk) return;
@@ -987,6 +989,7 @@ function move(e) {
   inp.lookX += e.clientX - lk[0]; inp.lookY += e.clientY - lk[1]; lk[0] = e.clientX; lk[1] = e.clientY;
 }
 function up(e) {
+  if (pcUp(e)) return;
   if (e.pointerId === joyId) { joyId = null; inp.mx = inp.my = 0; ring.style.display = knob.style.display = 'none'; }
   const b = btnPtr.get(e.pointerId); if (b) { btns[b.dataset.b] = false; b.classList.remove('on'); btnPtr.delete(e.pointerId); }
   looks.delete(e.pointerId); dragAim.delete(e.pointerId); pinchD = 0;
@@ -2146,8 +2149,8 @@ function updateIndoor(dt) {
   itemActs(c); skateActs(c); c.sort((a, b) => a.pr - b.pr || a.d - b.d);
   const list = []; for (const a of c) if (!list.some(b => b.label === a.label) && list.length < 2) list.push(a);
   curAct = list[0] || null; const act2 = list[1] || null;
-  const btn = $('bAct'), btn2 = $('bAct2'); btn.style.display = curAct ? 'flex' : 'none'; if (curAct) btn.textContent = curAct.label;
-  btn2.style.display = act2 ? 'flex' : 'none'; if (act2) btn2.textContent = act2.label;
+  const btn = $('bAct'), btn2 = $('bAct2'); btn.style.display = curAct ? 'flex' : 'none'; if (curAct) btn.textContent = (PC.on ? '[E] ' : '') + curAct.label;
+  btn2.style.display = act2 ? 'flex' : 'none'; if (act2) btn2.textContent = (PC.on ? '[Q] ' : '') + act2.label;
   if (curAct && (btns.act || keys.KeyE)) { btns.act = false; keys.KeyE = false; actSound(curAct.label); curAct.fn(); }
   else if (act2 && (btns.act2 || keys.KeyQ)) { btns.act2 = false; keys.KeyQ = false; actSound(act2.label); act2.fn(); }
 }
@@ -4477,6 +4480,41 @@ function updateGates(dt) {
   if (!P.indoors && hero.position.x < 4000) { const sec = sectorOf(hero.position.x, hero.position.z); if (sec !== P.lastSec) { P.lastSec = sec; } }
 }
 
+// ================= управление с ПК: мышь и клавиатура =================
+const PC = { on: false };
+function pcPanelOpen() { return bigMap || $('inv').classList.contains('on') || ($('menuP') && $('menuP').classList.contains('on')) || ($('diaryP') && $('diaryP').classList.contains('on')) || $('chat').classList.contains('on') || ($('settings') && $('settings').classList.contains('on')) || ($('tradeP') && $('tradeP').classList.contains('on')) || document.body.classList.contains('cut'); }
+function pcOn() { if (PC.on) return; PC.on = true; document.body.classList.add('pc'); }
+function pcDown(e) {
+  if (e.pointerType !== 'mouse') return false; pcOn();
+  if (document.pointerLockElement === canvas) { if (e.button === 0) { btns.fire = true; $('bFire') && $('bFire').classList.add('on'); } else if (e.button === 2) { P.aiming = true; } e.preventDefault(); return true; }
+  if (e.target === canvas && e.button === 0 && running && !pcPanelOpen()) { try { canvas.requestPointerLock(); } catch (x) {} e.preventDefault(); return true; }
+  return false; }
+function pcUp(e) {
+  if (e.pointerType !== 'mouse' || document.pointerLockElement !== canvas) return false;
+  if (e.button === 0) { btns.fire = false; $('bFire') && $('bFire').classList.remove('on'); } else if (e.button === 2) P.aiming = false; return true; }
+document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement !== canvas) { btns.fire = false; } else if (!PC.hint) { PC.hint = 1; toast('Мышь — камера, ЛКМ — огонь, ПКМ — прицел. Esc — отпустить курсор'); } });
+function pcFree() { if (document.pointerLockElement) document.exitPointerLock(); }
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.repeat) return; pcOn(); const c = e.code;
+  if (c === 'Space' || c === 'Tab') e.preventDefault();
+  if (!running) return;
+  if (c === 'KeyI') { pcFree(); $('bInv').click(); }
+  else if (c === 'Tab') { pcFree(); $('menuB') && $('menuB').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); }
+  else if (c === 'KeyM') pcFree();
+  else if (c === 'KeyJ') { pcFree(); if (typeof openDiary === 'function') openDiary(); }
+  else if (c === 'KeyK') document.body.classList.toggle('nokeys');
+  else if (c === 'KeyB') detonate();
+  else if (c === 'KeyH') { const h = P.inv.find(x => x.k === 'heal') || P.inv.find(x => x.k === 'medkit'); if (h) useInv(h); else toast('Аптечек нет'); }
+  else if (/^Digit[1-6]$/.test(c)) { const ws = P.inv.filter(x => GUN[x.k]), w = ws[+c.slice(5) - 1]; if (w) useInv(w); else toast('В слоте ' + c.slice(5) + ' нет оружия'); }
+  else if (c === 'Enter' || c === 'Slash') pcFree();
+});
+{ const st = document.createElement('style'); st.textContent = `.b .kb,.pill .kb{position:absolute;top:3px;right:5px;font:800 10px system-ui;letter-spacing:0;background:rgba(0,0,0,.6);color:#ffd166;border:1px solid rgba(255,209,102,.5);border-radius:5px;padding:1px 4px;line-height:1.2;display:none;pointer-events:none}body.pc .kb{display:block}body.pc #joy,body.pc #ring,body.pc #knob{display:none!important}#pcKeys{display:none;position:fixed;left:12px;bottom:12px;font:600 11px/1.5 system-ui;color:#cfe;background:rgba(8,14,20,.55);border-radius:10px;padding:6px 10px;pointer-events:none;z-index:5}body.pc #pcKeys{display:block}body.pc.nokeys #pcKeys{display:none}body.cut #pcKeys{display:none}`; document.head.appendChild(st);
+  const kb = { bJump: 'Space', bJet: 'F', bRun: 'Shift', bAct: 'E', bAct2: 'Q', bFire: 'ЛКМ', bAim: 'ПКМ', bGas: 'W', bBrake: 'S', bBoom: 'B', bInv: 'I', bChat: 'Enter', bSet: '', menuB: 'Tab' };
+  const tag = () => { for (const [id, k] of Object.entries(kb)) { const el = $(id); if (!el || !k || el.querySelector('.kb')) continue; const s2 = document.createElement('span'); s2.className = 'kb'; s2.textContent = k; el.appendChild(s2); } };
+  tag(); setTimeout(tag, 1500); setTimeout(tag, 6000);
+  const pk = document.createElement('div'); pk.id = 'pcKeys'; pk.innerHTML = 'WASD — ходьба · Shift — бег · Space — прыжок · F — джетпак<br>ЛКМ — огонь · ПКМ — прицел · 1–6 — оружие · H — аптечка<br>E/Q — действие · I — вещи · M — карта · J — дневник · Tab — меню · B — взрыв · K — скрыть подсказку'; document.body.appendChild(pk);
+  if (matchMedia('(hover: hover) and (pointer: fine)').matches) pcOn(); }
+
 function goHome(fromHatch) { setInside('home'); showInside('home'); if (fromHatch) { const [hx, , hz] = homeHatch(0); placeHero(hx + 0.9, IN_Y, hz - 0.6, Math.PI * 0.75); } else { const [x, z] = homeDoor(); placeHero(x, IN_Y, z + 0.4, 0); } }
 function homePhys(p) { const { x: X, z: Z, w: W, d: D } = HOME, m = 0.4; p.x = Math.max(X - W / 2 + m, Math.min(X + W / 2 - m, p.x)); p.z = Math.max(Z - D / 2 + m, Math.min(Z + D / 2 - m, p.z));
   for (const [bx, bz, hw, hd] of HOME.boxes) { const dx = p.x - bx, dz = p.z - bz; if (Math.abs(dx) < hw && Math.abs(dz) < hd) { if (hw - Math.abs(dx) < hd - Math.abs(dz)) p.x = bx + Math.sign(dx) * hw; else p.z = bz + Math.sign(dz) * hd; } } }
@@ -4492,10 +4530,10 @@ function updateExtra(dt) {
   if (P.swingT > 0) { P.swingT -= dt; if (!P.swHit && P.swingT < 0.42 * 0.55) { P.swHit = true; swordStrike(); } }
   updateArrows(dt);
   if (SK.riding && (carry || P.swimming)) skateOff();
-  const sf = $('bFire'); if (sf) { const melee = P.weapon && GUN[P.weapon.k] && GUN[P.weapon.k].melee; if (sf.dataset.m !== String(!!melee)) { sf.dataset.m = String(!!melee); const t = sf.querySelector('span') || sf; if (t.childNodes.length) for (const n of t.childNodes) if (n.nodeType === 3 && n.textContent.trim()) n.textContent = melee ? 'УДАР' : 'ОГОНЬ'; } }
+  const sf = $('bFire'); if (sf) { const melee = P.weapon && GUN[P.weapon.k] && GUN[P.weapon.k].melee; if (sf.dataset.m !== String(!!melee)) { sf.dataset.m = String(!!melee); const t = sf.querySelector('span:not(.kb)') || sf; if (t.childNodes.length) for (const n of t.childNodes) if (n.nodeType === 3 && n.textContent.trim()) n.textContent = melee ? 'УДАР' : 'ОГОНЬ'; } }
   brainSaveT += dt; if (brainSaveT > 30) { brainSaveT = 0; saveBrains(); }
-  if (SK.lbl !== SK.riding) { SK.lbl = SK.riding; const lab = (id, t, ic) => { const el = $(id); if (!el) return; el.innerHTML = `<i>${ic}</i>${t}`; };
-    if (SK.riding) { lab('bJump', 'ГАЗ', '⏩'); lab('bRun', 'ПРЫЖОК', '▲'); lab('bJet', 'НИТРО', '🔥'); } else { lab('bJump', 'ПРЫЖОК', '▲'); lab('bRun', 'БЕГ', '»'); lab('bJet', 'ДЖЕТ', '🔥'); } }
+  if (SK.lbl !== SK.riding) { SK.lbl = SK.riding; const lab = (id, t, ic, k) => { const el = $(id); if (!el) return; el.innerHTML = `<i>${ic}</i>${t}<span class="kb">${k}</span>`; };
+    if (SK.riding) { lab('bJump', 'ГАЗ', '⏩', 'W'); lab('bRun', 'ПРЫЖОК', '▲', 'Space'); lab('bJet', 'НИТРО', '🔥', 'F'); } else { lab('bJump', 'ПРЫЖОК', '▲', 'Space'); lab('bRun', 'БЕГ', '»', 'Shift'); lab('bJet', 'ДЖЕТ', '🔥', 'F'); } }
   // нитро: пламя за доской и полоска баллона
   if (SK.board && !SK.board.userData.fl) { const f = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.7, 8), new THREE.MeshBasicMaterial({ color: 0x40b8ff, transparent: true, opacity: 0.85 })); f.rotation.x = -Math.PI / 2; f.position.set(0, 0.12, -0.75); SK.board.add(f); SK.board.userData.fl = f; }
   if (SK.board && SK.board.userData.fl) { const f = SK.board.userData.fl; f.visible = SK.riding && !!SK.nitroOn; if (f.visible) f.scale.set(1, 0.8 + Math.random() * 0.6, 1); }
