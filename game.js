@@ -1,6 +1,6 @@
 {
 // ================= Мир: раскладка и рельеф (порт WorldLayout.cs) =================
-const S = 2700, MAXH = 1200 * 0.2 * 1.6, SEA = 0.025, LAKE = 0.062;
+const S = 1200, MAXH = 1200 * 0.2 * 1.6, SEA = 0.025, LAKE = 0.062;
 const $ = id => document.getElementById(id);
 
 function hash(ix, iy, seed) {
@@ -37,42 +37,54 @@ const clamp01 = x => x < 0 ? 0 : x > 1 ? 1 : x;
 function ss(e0, e1, x) { const t = clamp01((x - e0) / (e1 - e0)); return t * t * (3 - 2 * t); }
 const lerp = (a, b, t) => a + (b - a) * t;
 
-const KM = 1200 / S; // нормированные размеры старой карты 1,2 км → новая 2,7 км
-const City = { name: 'Хутор', cx: 0.42, cy: 0.22, hx: 0.075 * KM, hy: 0.075 * KM };
-const LakeR = { name: 'Хрустальное озеро', cx: 0.53, cy: 0.43, hx: 0.06, hy: 0.05 };
-const ISL = { cx: -9, cy: -9, hx: 0.01, hy: 0.01 }; // острова больше нет
+const KM = 1; // остров Noble's Isle по книге: ~1 × 0,8 км, плотный
+// ===== Noble's Isle («Остров доктора Моро»): u — восток, v — север; бухта на юге, вулкан на севере =====
+const ISLE = { cx: 0.5, cy: 0.5, rx: 0.40, ry: 0.33 };
+const VOLC = { name: 'Fumaroles', cx: 0.52, cy: 0.70, R: 0.17 };            // вулкан, на вершине фумаролы
+const ENCL = { name: 'The Enclosure', cx: 0.59, cy: 0.362, half: 20 };      // ограда Моро (House of Pain), полуразмер в метрах
+const RAVINE = [[0.635, 0.735], [0.65, 0.69], [0.665, 0.645], [0.685, 0.60]]; // Ravine of the Huts
+const CANES = { name: 'The Canes', cx: 0.39, cy: 0.48, hx: 0.085, hy: 0.075 };
+const HEAD = { name: 'The Headland', cx: 0.805, cy: 0.345 };                // мыс, пещера Leopard-Man
+const CAMPG = { name: "Edward's Camp", cx: 0.27, cy: 0.69 };               // лагерь деда в лесу
+const PUMA = { cx: 0.515, cy: 0.815 };                                      // логово Пумы у фумарол
+const WILD = { name: 'Wild Shore', cx: 0.20, cy: 0.49 };                   // дикий берег: плот и лодка
+const City = { name: "Wade's Cottage", cx: 0.635, cy: 0.285, hx: 0.022, hy: 0.022 };
+const LakeR = { name: 'озеро', cx: -9, cy: -9, hx: 0.01, hy: 0.01 }; // озера на острове нет
+const ISL = { cx: -9, cy: -9, hx: 0.01, hy: 0.01 };
 const CRT = { cx: 0.5, cy: 0.5, R: 0.29 };
-const Snow = { name: 'Снежные горы', cx: 0.62, cy: 0.80, hx: 0.22, hy: 0.12 };
-const Forest = { name: 'Зачарованный лес', cx: 0.22, cy: 0.45, hx: 0.12, hy: 0.16 };
-const Ruins = { name: 'Древние руины', cx: 0.80, cy: 0.32, hx: 0.08, hy: 0.07 };
-const Swamp = { name: 'Гнилое болото', cx: 0.76, cy: 0.12, hx: 0.11, hy: 0.065 };
-const Plateau = { name: 'Плато цитадели', cx: 0.47, cy: 0.87 }; // высокое плато в горах, цитадель видна издалека
+const Snow = { name: 'Fumaroles', cx: VOLC.cx, cy: VOLC.cy + 0.02, hx: 0.12, hy: 0.10 }; // «снег» = пепел и сера у вершины
+const Forest = { name: 'The Jungle', cx: 0.30, cy: 0.66, hx: 0.13, hy: 0.15 };
+const Ruins = { name: 'Ravine of the Huts', cx: 0.66, cy: 0.665, hx: 0.035, hy: 0.075 };
+const Swamp = { name: '', cx: -9, cy: -9, hx: 0.01, hy: 0.01 };
+const Plateau = { name: '', cx: -9, cy: -9 };
 const PASSES = [], SPURS = [];
 const angD = (a, b) => { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
-const yardSize = i => 24;
+const yardSize = i => i === 4 ? 24 : 9;
 const yards = [], YARD = 24, FENCE_L = 2, HUT_K = 1.56; // дверь избушки чуть выше героя (рост 2,3)
-const Villages = [[0.19, 0.24], [0.63, 0.19], [0.33, 0.60], [0.87, 0.52], [0.42, 0.22]]; // последний: хутор
-const VillageNames = ['Деревня Ольховка', 'Деревня Солнечная', 'Деревня Северная', 'Рыбацкая деревня', 'Хутор'];
-const Castle = [0.27, 0.75];
+// хижины зверолюдей в ущелье (0–3) и дом Уэйдов (4, с забором)
+const Villages = [[0.640, 0.722], [0.651, 0.688], [0.662, 0.655], [0.674, 0.623], [City.cx, City.cy]];
+const VillageNames = ['Ravine of the Huts', 'Ravine of the Huts', 'Ravine of the Huts', 'Ravine of the Huts', "Wade's Cottage"];
+const Castle = [-9, -9];
 const Rivers = [
-  [[0.64, 0.73], [0.61, 0.65], [0.585, 0.56], [0.565, 0.505], [0.552, 0.474]], // с ледников в озеро
-  [[0.505, 0.388], [0.49, 0.33], [0.50, 0.26], [0.525, 0.17], [0.54, 0.09], [0.55, 0.02]], // из озера в море мимо хутора
-  [[0.35, 0.70], [0.27, 0.66], [0.18, 0.64], [0.10, 0.62], [0.02, 0.60]]]; // от замковых холмов на запад к морю
-const RiverEnd = [LAKE, SEA, SEA];
-const RR = 0.025 * KM, SP = 0.075 * KM; // радиус дорожки вокруг хутора и длина отводов
+  [[0.40, 0.67], [0.42, 0.58], [0.40, 0.49], [0.425, 0.425], [0.46, 0.39], [0.49, 0.37], [0.505, 0.345]], // ручей в долине → вершина бухты
+  [[0.60, 0.775], [0.665, 0.745], [0.71, 0.66], [0.735, 0.56], [0.755, 0.47], [0.78, 0.39], [0.80, 0.335], [0.83, 0.30]]]; // горячий ручей → море у мыса
+const RiverEnd = [SEA, SEA];
+const RR = 0.016, SP = 0.03; // дорожка вокруг дома Уэйдов
 const ringRoad = (cx, cy, r) => Array.from({ length: 21 }, (_, i) => [+(cx + r * Math.sin(i * Math.PI / 10)).toFixed(5), +(cy + r * Math.cos(i * Math.PI / 10)).toFixed(5)]);
-const HX = 0.42, HZ = 0.22;
+const HX = City.cx, HZ = City.cy;
+const HEADP = [0.79, 0.35];
+const PIER = [0.548, 0.318]; // причал уходит на запад в бухту // начало причала на берегу бухты
 const Roads = [
-  ringRoad(HX, HZ, RR), // кольцевая дорожка вокруг хутора
-  [[HX + SP, HZ], [HX + RR, HZ]], [[HX, HZ - SP], [HX, HZ - RR]], [[HX - SP, HZ], [HX - RR, HZ]], [[HX, HZ + SP], [HX, HZ + RR]],
-  [[HX, HZ + RR], [HX, HZ]],
-  [[HX, HZ + SP], [0.44, 0.30], [0.48, 0.355], [0.53, 0.37], [0.60, 0.40], [0.615, 0.47], [0.625, 0.56], [0.60, 0.66], [0.54, 0.74], [0.50, 0.80], [0.47, 0.845]], // к озеру и в горы, к цитадели
-  [[HX - SP, HZ], [0.31, 0.25], [0.26, 0.33], [0.22, 0.42], [0.25, 0.52], [0.33, 0.60], [0.32, 0.68], [0.27, 0.75]], // через лес к замку
-  [[0.31, 0.25], [0.19, 0.24]],
-  [[HX + SP, HZ], [0.55, 0.21], [0.63, 0.19], [0.72, 0.24], [0.80, 0.32], [0.85, 0.42], [0.87, 0.52]], // на восток: руины и рыбаки
-  [[HX, HZ - SP], [0.47, 0.11], [0.62, 0.10], [0.72, 0.12]], // на юг к болоту
-  [[0.53, 0.37], [0.47, 0.42], [0.40, 0.48], [0.33, 0.60]]]; // вдоль озера к Северной
-const RHW = 0.002 * KM; // полуширина дороги (~2.9 м)
+  ringRoad(HX, HZ, RR),
+  [[HX - SP, HZ + 0.01], [HX - RR, HZ]], [[HX, HZ + RR], [HX, HZ]],
+  [PIER, [0.565, 0.33], [ENCL.cx, 0.335]], // причал → ворота ограды
+  [[0.565, 0.33], [0.585, 0.31], [HX - SP, HZ + 0.01]], // ограда → дом Уэйдов
+  [[ENCL.cx, 0.335], [0.615, 0.338], [0.628, 0.385], [0.64, 0.45], [0.655, 0.52], [0.672, 0.575], [0.68, 0.598]], // тропа в ущелье хижин
+  [[0.565, 0.33], [0.552, 0.39], [0.515, 0.415], [0.47, 0.44], [0.43, 0.46], [0.38, 0.50], [0.33, 0.54], [0.29, 0.60], [0.27, 0.66], [CAMPG.cx, CAMPG.cy - 0.012]], // через тростник в лес, к лагерю деда
+  [[0.33, 0.54], [0.28, 0.52], [0.235, 0.50]], // к дикому берегу
+  [[HX + RR, HZ], [0.68, 0.30], [0.73, 0.315], [0.77, 0.335], HEADP], // к мысу
+  [[0.672, 0.575], [0.63, 0.64], [0.58, 0.70], [0.55, 0.76], [PUMA.cx + 0.01, PUMA.cy - 0.02]]]; // от ущелья вверх к фумаролам
+const RHW = 0.0018; // полуширина тропы (~2,2 м)
 
 // предрасчёт длин путей
 function prep(path) {
@@ -90,8 +102,9 @@ const VillageFront = Villages.map(([vu, vv], vi) => {
   }
   return Math.atan2(0.5 - vu, 0.5 - vv);
 });
+for (let i = 0; i < 4; i++) VillageFront[i] = 2.79 + [0.35, -0.4, 0.3, -0.25][i]; // хижины в ущелье смотрят вниз по ущелью
 // горка с бункером-выходом далеко от хутора (~240 м): дверь бункера в выемке на склоне, смотрит на хутор
-const HILL = (() => { const x = 0.335 * S, z = 0.20 * S, dx = City.cx * S - x, dz = City.cy * S - z, rot = Math.atan2(-dz, dx);
+const HILL = (() => { const x = 0.58 * S, z = 0.45 * S, dx = City.cx * S - x, dz = City.cy * S - z, rot = Math.atan2(-dz, dx);
   return { x, z, rot, c: Math.cos(rot), s: Math.sin(rot), H: 5.6, R: 30, X0: -46, X1: 20, Z: 33 }; })();
 function hillLocal(x, z) { const dx = x - HILL.x, dz = z - HILL.z; return [dx * HILL.c - dz * HILL.s, dx * HILL.s + dz * HILL.c]; } // от двери наружу, вбок
 function hillAdd(lx, lz) { // насколько горка выше родной земли
@@ -120,38 +133,41 @@ function pointAt(P, t) {
 const boxMask = (u, v, r, soft) => 1 - ss(1, 1 + soft, Math.max(Math.abs(u - r.cx) / r.hx, Math.abs(v - r.cy) / r.hy));
 const ellDist = (u, v, r) => Math.hypot((u - r.cx) / r.hx, (v - r.cy) / r.hy);
 
-function landMask(u, v) {
-  const du = Math.abs(u - 0.5), dv = Math.abs(v - 0.5);
-  const r = Math.pow(du ** 4 + dv ** 4, 0.25) + (fbm(u * 4, v * 4, 4, 7) - 0.5) * 0.10;
-  return ss(0.485, 0.42, r);
+function isleR(u, v) { // радиус берега в долях эллипса для направления на (u, v): неровный, с бухтой на юге
+  const dx = (u - ISLE.cx) / ISLE.rx, dy = (v - ISLE.cy) / ISLE.ry, a = -Math.atan2(dy, dx); // a — угол как на карте (y вниз)
+  let rad = 1 + 0.18 * Math.sin(3 * a + 1) + 0.10 * Math.sin(5 * a + 2) + (fbm(u * 5, v * 5, 4, 7) - 0.5) * 0.28;
+  const db = angD(a, Math.PI / 2); rad -= Math.exp(-db * db / 0.05) * 0.56; // бухта
+  return { r: Math.hypot(dx, dy), rad: Math.min(rad, 1.12) };
 }
+function canesW(u, v) { return ss(1.05, 0.6, ellDist(u, v, CANES) + (fbm(u * 18, v * 18, 3, 23) - 0.5) * 0.6); } // тростниковая низина, рваный край
+function landMask(u, v) { const q = isleR(u, v); return ss(1.04, 0.97, q.r / q.rad); }
+function inland(u, v) { const q = isleR(u, v); return clamp01(1 - q.r / q.rad); } // 0 у берега → 1 в центре
+function ravineDist(u, v) { let b = 1e9, t = 0; for (let i = 0; i < RAVINE.length - 1; i++) { const [ax, ay] = RAVINE[i], [bx, by] = RAVINE[i + 1], dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+  const k = clamp01(((u - ax) * dx + (v - ay) * dy) / l2), d = Math.hypot(u - ax - dx * k, v - ay - dy * k); if (d < b) { b = d; t = (i + k) / (RAVINE.length - 1); } } return [b, t]; }
 let villageFlat = false; const VillageH = [];
 function naturalHeight(u, v) {
-  const land = landMask(u, v);
-  const baseH = 0.035 + 0.05 * fbm(u * 6, v * 6, 5, 1) + 0.035 * ss(0.3, 0.7, fbm(u * 2.5, v * 2.5, 3, 3)) + 0.04 * ss(0.55, 0.8, fbm(u * 3.5, v * 3.5, 3, 5));
-  let h = SEA * 0.4 + (baseH - SEA * 0.4) * land;
-  const md = Math.hypot((u - Snow.cx) / 0.26, (v - Snow.cy) / 0.16) + (fbm(u * 5, v * 5, 3, 13) - 0.5) * 0.5;
-  const mt = ss(1, 0, md);
-  if (mt > 0) h += (Math.pow(mt, 1.5) * (0.75 * ridged(u * 7, v * 7, 6, 11) + 0.25) * 0.85 + 0.12 * mt) * land;
-  const ed = Math.hypot((u - 0.86) / 0.12, (v - 0.30) / 0.2); // восточное нагорье с руинами
-  if (ed < 1.2) h += 0.09 * ss(1.2, 0.3, ed) * (0.5 + ridged(u * 12, v * 12, 4, 17)) * land;
-  { const hm = ss(0.33, 0.6, fbm(u * 3.2, v * 3.2, 3, 29)); // холмы и скальные гряды по всему острову
-    if (hm > 0) h += hm * (0.04 + 0.16 * Math.pow(ridged(u * 9, v * 9, 5, 33), 1.4)) * land * ss(0.05, 0.12, Math.hypot(u - City.cx, v - City.cy)) * ss(1.1, 1.8, ellDist(u, v, LakeR)); }
-  const fd = ellDist(u, v, Forest);
-  if (fd < 1.3) h += 0.05 * ss(1.3, 0.3, fd) * fbm(u * 14, v * 14, 4, 21);
-  const rw = 1 - ss(1, 1.5, ellDist(u, v, Ruins));
-  if (rw > 0) h += rw * (0.02 + 0.04 * ridged(u * 30, v * 30, 4, 41));
-  const sw = 1 - ss(0.8, 1.2, ellDist(u, v, Swamp)); // болото: низина с лужами
-  if (sw > 0) h += (SEA + 0.003 + 0.016 * fbm(u * 40, v * 40, 3, 91) - h) * sw;
-  const cd = Math.hypot(u - Castle[0], v - Castle[1]);
-  h += 0.09 * ss(0.035, 0, cd);
-  const pd = Math.hypot(u - Plateau.cx, v - Plateau.cy); // плато цитадели
-  h += (0.36 + 0.004 * fbm(u * 60, v * 60, 2, 7) - h) * ss(0.06, 0.022, pd);
-  const cw = boxMask(u, v, City, 0.5);
-  h += (0.075 - h) * cw;
-  if (!villageFlat) for (let i = 0; i < Villages.length; i++) { // двор деревни ровный
-    const [x, y] = Villages[i], vw = ss(0.032 * KM, 0.014 * KM, Math.hypot(u - x, v - y)); if (vw <= 0) continue;
-    if (VillageH[i] === undefined) { villageFlat = true; const c = naturalHeight(x, y); villageFlat = false; VillageH[i] = Math.max(c * 0.3 + 0.05, 0.055); }
+  const land = landMask(u, v), d = inland(u, v);
+  // берег: пляж → низина → холмы; всё в джунглях
+  let h = SEA * 0.35 + land * (0.004 + SEA * 0.65 + 0.03 * ss(0.0, 0.35, d) + 0.03 * ss(0.15, 0.7, d) * fbm(u * 7, v * 7, 4, 1) + 0.012 * fbm(u * 22, v * 22, 3, 2) + 0.05 * ss(0.25, 0.6, d) * Math.pow(ridged(u * 8, v * 8, 4, 33), 1.5) * ss(0.45, 0.7, fbm(u * 3, v * 3, 3, 29)));
+  // вулкан: конус с кратером, рёбра-«складки» по склонам
+  const vd = Math.hypot(u - VOLC.cx, (v - VOLC.cy) * 1.15) / VOLC.R;
+  if (vd < 1.25) { const k = ss(1.25, 0, vd), ang = Math.atan2(v - VOLC.cy, u - VOLC.cx);
+    const ribs = 0.5 + 0.5 * Math.sin(ang * 9 + fbm(u * 9, v * 9, 3, 5) * 6);
+    let cone = 0.30 * Math.pow(k, 1.6) * (0.92 + 0.14 * ribs * ss(0.15, 0.6, vd)) + 0.012 * ridged(u * 16, v * 16, 4, 11) * k;
+    cone -= 0.045 * ss(0.17, 0.06, vd); // чаша кратера
+    h += cone * land; }
+  // мыс: скалистый горб у моря
+  { const hd = Math.hypot(u - HEAD.cx, v - HEAD.cy) / 0.045; if (hd < 1.3) h += 0.035 * ss(1.3, 0.2, hd) * (0.7 + 0.6 * ridged(u * 40, v * 40, 3, 17)) * land; }
+  // тростник: ровная сырая низина
+  { const cw = canesW(u, v); if (cw > 0) h += (SEA + 0.014 + 0.008 * fbm(u * 30, v * 30, 2, 19) - h) * cw * 0.8; }
+  // ущелье хижин: врезано в склон, дно ровное
+  { const [rd, rt] = ravineDist(u, v); if (rd < 0.03) h -= 0.042 * ss(0.019, 0.0085, rd) * ss(0, 0.06, rt) * ss(1, 0.8, rt) * land; }
+  // ограда Моро и двор Уэйдов — ровные площадки
+  { const ew = ss(0.032, 0.022, Math.max(Math.abs(u - ENCL.cx), Math.abs(v - ENCL.cy))); if (ew > 0) h += (0.052 - h) * ew; }
+  const cw = boxMask(u, v, City, 0.6); h += (0.046 - h) * cw;
+  if (!villageFlat) for (let i = 0; i < Villages.length - 1; i++) { // площадки под хижины в ущелье
+    const [x, y] = Villages[i], vw = ss(0.012, 0.006, Math.hypot(u - x, v - y)); if (vw <= 0) continue;
+    if (VillageH[i] === undefined) { villageFlat = true; VillageH[i] = naturalHeight(x, y); villageFlat = false; }
     h += (VillageH[i] - h) * vw;
   }
   return h;
@@ -168,12 +184,12 @@ function roadHeight(u, v) {
 }
 const RS = 256, riverSurf = [];
 for (let r = 0; r < Rivers.length; r++) {
-  const s = new Float32Array(RS); let run = r === 1 ? LAKE : 10;
+  const s = new Float32Array(RS); let run = 10;
   for (let i = 0; i < RS; i++) { const t = i / (RS - 1); const [x, y] = pointAt(RiverP[r], t); run = Math.min(run, roadHeight(x, y) - 0.004); s[i] = Math.max(run, RiverEnd[r]); }
   riverSurf.push(s);
 }
 function riverSurface(r, t) { const f = clamp01(t) * (RS - 1); const i = Math.min(f | 0, RS - 2); return lerp(riverSurf[r][i], riverSurf[r][i + 1], f - i); }
-const riverHW = t => (0.004 + 0.005 * t) * KM;
+const riverHW = t => 0.0022 + 0.0026 * t; // ручьи узкие: 2,6–5,8 м
 
 function height(u, v) {
   let h = roadHeight(u, v);
@@ -198,16 +214,17 @@ function riverDist(u, v) { let b = 1e9, hw = 0.004, ri = -1, rt = 0; for (let r 
 function regionAt(u, v) {
   if (u > 3) return 'Снежный перевал';
   if (landMask(u, v) < 0.3) return 'Море';
-  if (boxMask(u, v, City, 0.02) > 0.5) return City.name;
-  if (ellDist(u, v, LakeR) < 1.15) return LakeR.name;
-  for (let i = 0; i < Villages.length; i++) if (Math.hypot(u - Villages[i][0], v - Villages[i][1]) < 0.035 * KM) return VillageNames[i];
-  if (Math.hypot(u - Castle[0], v - Castle[1]) < 0.022) return 'Старый замок';
+  if (boxMask(u, v, City, 0.3) > 0.5) return City.name;
+  if (Math.max(Math.abs(u - ENCL.cx), Math.abs(v - ENCL.cy)) < 0.03) return ENCL.name;
+  if (ravineDist(u, v)[0] < 0.03) return Ruins.name;
+  if (Math.hypot(u - VOLC.cx, (v - VOLC.cy) * 1.15) < VOLC.R * 0.55) return VOLC.name;
+  if (Math.hypot(u - HEAD.cx, v - HEAD.cy) < 0.05) return HEAD.name;
+  if (canesW(u, v) > 0.5) return CANES.name;
+  if (Math.hypot(u - WILD.cx, v - WILD.cy) < 0.06) return WILD.name;
+  if (v < 0.36 && Math.abs(u - 0.49) < 0.07) return 'The Bay';
   if (ellDist(u, v, Forest) < 1.1) return Forest.name;
-  if (boxMask(u, v, Snow, 0.3) > 0.3) return Snow.name;
-  if (ellDist(u, v, Ruins) < 1.1) return Ruins.name;
-  if (Math.hypot(u - Plateau.cx, v - Plateau.cy) < 0.04) return Plateau.name;
-  if (ellDist(u, v, Swamp) < 1.1) return Swamp.name;
-  return v > 0.5 ? 'Северные луга' : 'Южные долины';
+  if (Math.hypot(u - VOLC.cx, (v - VOLC.cy) * 1.15) < VOLC.R * 1.05) return 'Volcano Slopes';
+  return u > 0.62 ? 'East Jungle' : 'The Jungle';
 }
 
 // ================= сетка высот =================
@@ -335,24 +352,24 @@ steps.push(['Рельеф', () => {
 const TEX = 1024; let texCanvas, maskCanvas;
 function splatColor(u, v, out) {
   const h = hAt(u, v), s = slopeAt(u, v);
-  let wG = 1, wF = 0, wD = 0, wS = 0, wR = 0, wN = 0;
-  const fd = ellDist(u, v, Forest), patch = fbm(u * 30, v * 30, 3, 9);
-  if (fd < 1.2) wF = ss(1.2, 0.85, fd) * (1.5 + patch) * 1.6;
+  let wG = 1, wF = 0, wD = 0, wS = 0, wR = 0, wN = 0, wY = 0, wC = 0;
+  const patch = fbm(u * 30, v * 30, 3, 9), isl = inland(u, v), vd = Math.hypot(u - VOLC.cx, (v - VOLC.cy) * 1.15) / VOLC.R;
+  wF = ss(0.03, 0.15, isl) * ss(0.6, 0.85, vd) * (1.2 + patch) * 1.4; // тёмная подстилка джунглей
   wG += ss(0.55, 0.75, fbm(u * 40, v * 40, 2, 77)) * 0.6;
   const wRoad = ss(RHW * 1.3, RHW * 0.6, roadDist(u, v)) * 8; wD += wRoad;
-  const re = ellDist(u, v, Ruins); if (re < 1.2) { const rw = 1 - ss(0.9, 1.2, re); wD += rw * ss(0.4, 0.6, patch) * 3; wR += rw * ss(0.55, 0.75, fbm(u * 50, v * 50, 2, 31)) * 3; }
   wS += ss(SEA + 0.012, SEA + 0.004, h) * 6;
-  const ld = ellDist(u, v, LakeR); if (ld < 1.2) wS += ss(1.18, 1.05, ld) * ss(LAKE + 0.008, LAKE + 0.003, h) * 6;
   const rd = riverDist(u, v); wS += ss(rd.hw * 1.8, rd.hw * 1.1, rd.d) * 3;
-  const mount = ss(0.08, 0.2, h); wR += ss(0.55, 0.95, s) * 8 + mount * ss(0.3, 0.55, s) * 4;
-  const sw = boxMask(u, v, Snow, 0.3);
-  wN += Math.max(sw * ss(0.15, 0.21, h), ss(0.38, 0.45, h)) * (1 - ss(1, 1.5, s)) * 14;
-  const sum = wG + wF + wD + wS + wR + wN;
+  wR += ss(0.55, 0.95, s) * 8;
+  wN += ss(0.75, 0.35, vd) * (3 + 6 * ss(0.4, 0.2, vd)); // пепел и тёмный камень вулкана
+  { const sd = Math.min(Math.hypot(u - 0.60, v - 0.775), Math.hypot(u - 0.53, v - 0.71)); wY += ss(0.05, 0.015, sd) * ss(0.4, 0.6, fbm(u * 60, v * 60, 2, 13)) * 9; } // серная корка
+  { const [rv] = ravineDist(u, v); wD += ss(0.022, 0.008, rv) * 3; wN += ss(0.03, 0.015, rv) * ss(0.4, 0.9, s) * 3; }
+  { wC += canesW(u, v) * 4; }
+  if (Math.max(Math.abs(u - ENCL.cx), Math.abs(v - ENCL.cy)) < 0.018) wD += 4;
+  const sum = wG + wF + wD + wS + wR + wN + wY + wC;
   const n = 0.88 + 0.24 * fbm(u * 160, v * 160, 2, 5);
-  // цвета слоёв
-  out[0] = (wG * 0.42 + wF * 0.20 + wD * 0.62 + wS * 0.88 + wR * 0.50 + wN * 0.95) / sum * n;
-  out[1] = (wG * 0.66 + wF * 0.40 + wD * 0.50 + wS * 0.82 + wR * 0.48 + wN * 0.97) / sum * n;
-  out[2] = (wG * 0.26 + wF * 0.18 + wD * 0.34 + wS * 0.62 + wR * 0.45 + wN * 1.00) / sum * n;
+  out[0] = (wG * 0.40 + wF * 0.17 + wD * 0.55 + wS * 0.88 + wR * 0.45 + wN * 0.28 + wY * 0.86 + wC * 0.58) / sum * n;
+  out[1] = (wG * 0.64 + wF * 0.36 + wD * 0.45 + wS * 0.82 + wR * 0.42 + wN * 0.26 + wY * 0.78 + wC * 0.60) / sum * n;
+  out[2] = (wG * 0.24 + wF * 0.15 + wD * 0.30 + wS * 0.62 + wR * 0.38 + wN * 0.25 + wY * 0.36 + wC * 0.30) / sum * n;
   out[3] = (wG + wF) / sum; out[4] = wRoad / sum;
 }
 steps.push(['Текстура земли', () => {
@@ -477,6 +494,7 @@ steps.push(['Деревни и замок', () => {
     const x = vu * S, z = vv * S, y = groundY(x, z), rot = VillageFront[vi], YS = yardSize(vi);
     const yard = { x, z, y, rot, segs: [] }; yards.push(yard);
     colBox(x, z, 3.6 * HUT_K, 4.0 * HUT_K, rot, y - 1, y + 6);
+    if (vi !== 4) continue; // хижины зверолюдей без забора
     const half = YS / 2, n = Math.round(YS / FENCE_L);
     for (let side = 0; side < 4; side++) for (let i = 0; i < n; i++) {
       if (side === 0 && (i === n / 2 - 1 || i === n / 2)) continue; // калитка спереди
@@ -498,31 +516,54 @@ steps.push(['Деревни и замок', () => {
       }
     }
   }
-  // старый замок на холме
-  const cu = Castle[0], cv = Castle[1], r = M(26), cs = [];
-  for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; cs.push([cu + Math.cos(a) * r, cv + Math.sin(a) * r]); }
-  for (let i = 0; i < 6; i++) { wall(cs[i], cs[(i + 1) % 6], 7, 2.2, DSTONE, i === 4 ? 0.5 : -1, 8); tower(cs[i][0] * S, cs[i][1] * S, 3.2, 12, DSTONE, C(0x5a3f4e)); }
-  const x = cu * S, z = cv * S, y = groundY(x, z);
-  box(B, x, y - 2, z, 14, 24, 14, 0.25, DSTONE); colBox(x, z, 7, 7, 0.25, y - 2, y + 22); tower(x + 2, z + 2, 4, 32, DSTONE, C(0x5a3f4e));
-  addChest(x + 9, y, z - 5);
+  buildEnclosure();
 }]);
+// ===== ограда Моро (House of Pain): стены из коралла и пемзы, ворота на юг, два дома под соломой =====
+const THATCH = C(0xb89a5c), CORAL = C(0xd9cfc0), LAVA = C(0x5a524c);
+function thatchHouse(x, z, rot, w, d, h) {
+  const y = groundY(x, z) - 1; box(B, x, y, z, w, h + 1, d, rot, C(0xcbbfa8));
+  box(B, x, y, z, w + 0.1, 1.2, d + 0.1, rot, LAVA);
+  roof(B, x, y + h + 1, z, w + 1.6, Math.min(w, d) * 0.6, d + 1.6, rot, THATCH);
+  const door = tf(0, 0, -d / 2 - 0.05, x, y + 1, z, rot); box(B, door[0], door[1], door[2], 1.4, 2.4, 0.15, rot, WOOD);
+  for (const sx of [-w * 0.3, w * 0.3]) { const wn = tf(sx, 0, -d / 2 - 0.05, x, y + 2, z, rot); box(B, wn[0], wn[1], wn[2], 1.0, 0.9, 0.12, rot, C(0x2d3a44)); }
+  colBox(x, z, w / 2, d / 2, rot, y, y + h + 1 + Math.min(w, d) * 0.6);
+}
+function buildEnclosure() {
+  const cx = ENCL.cx * S, cz = ENCL.cy * S, H = ENCL.half, WH = 4.6, TH = 1.3, y0 = groundY(cx, cz);
+  const seg = (ax, az, bx, bz) => { const len = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(len / 4)), rot = Math.atan2(bx - ax, bz - az);
+    for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, x = lerp(ax, bx, t), z = lerp(az, bz, t), y = groundY(x, z) - 1.5, col = CORAL.clone().multiplyScalar(0.86 + 0.2 * rnd());
+      box(B, x, y, z, TH, WH + 1.5, len / n + 0.05, rot, col, col.clone().multiplyScalar(1.06)); box(B, x, y, z, TH + 0.25, 2.1, len / n + 0.05, rot, LAVA);
+      colBox(x, z, TH / 2, len / n / 2 + 0.05, rot, y, y + WH + 1.5); } };
+  const g = 2.4; // полуширина ворот
+  seg(cx - H, cz - H, cx - g, cz - H); seg(cx + g, cz - H, cx + H, cz - H); // южная стена с воротами
+  seg(cx + H, cz - H, cx + H, cz + H); seg(cx + H, cz + H, cx - H, cz + H); seg(cx - H, cz + H, cx - H, cz - H);
+  for (const [px, pz] of [[-H, -H], [H, -H], [H, H], [-H, H], [-g - 0.6, -H], [g + 0.6, -H]]) { const x = cx + px, z = cz + pz, y = groundY(x, z) - 1.5; box(B, x, y, z, 2, WH + 2.4, 2, 0, CORAL.clone().multiplyScalar(0.8)); colBox(x, z, 1, 1, 0, y, y + WH + 2.4); }
+  // ворота: створка — отдельный меш, её откроет сюжет (ENCL.open)
+  const dm = new THREE.Mesh(new THREE.BoxGeometry(g * 2, WH - 0.4, 0.35), new THREE.MeshLambertMaterial({ color: 0x6b4a2e }));
+  dm.position.set(cx, groundY(cx, cz - H) + (WH - 0.4) / 2, cz - H); scene.add(dm); ENCL.doorM = dm;
+  ENCL.doorCol = colBox(cx, cz - H, g, 0.3, 0, y0 - 3, y0 + WH);
+  { const l = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.5, 0.2), new THREE.MeshLambertMaterial({ color: 0x9a8a4a, emissive: 0x221a00 })); l.position.set(cx + 0.9, dm.position.y, cz - H - 0.3); scene.add(l); ENCL.lockM = l; }
+  // внутри: лаборатория (запертая комната) и жилой дом, двор
+  thatchHouse(cx - 8, cz + 10, Math.PI, 14, 8, 3.6); // лаборатория: дверь смотрит во двор (на юг)
+  thatchHouse(cx + 10, cz + 4, -Math.PI / 2, 12, 7, 3.2); // жилой дом Моро и Монтгомери
+  ENCL.lab = [cx - 8, cz + 5.6]; ENCL.home = [cx + 5.6, cz + 4];
+  // клетка пумы у западной стены
+  for (let i = 0; i <= 6; i++) { const x = cx - H + 1.5 + i * 0.9, z = cz - 6, y = groundY(x, z); cyl(B, x, y, z, 0.07, 0.07, 3, 5, DSTONE); cyl(B, cx - H + 1.5, y, z - i * 0.9, 0.07, 0.07, 3, 5, DSTONE); }
+  box(B, cx - H + 4.2, groundY(cx - H + 4, cz - 8.7) + 3, cz - 8.7, 5.6, 0.2, 5.6, 0, DSTONE);
+  colBox(cx - H + 4.2, cz - 8.7, 2.9, 2.9, 0, y0 - 1, y0 + 3.2);
+  // колодец и стол во дворе
+  { const x = cx + 4, z = cz - 8, y = groundY(x, z); cyl(B, x, y - 0.5, z, 1.1, 1.1, 1.4, 10, CORAL); cyl(B, x, y + 0.8, z, 0.95, 0.95, 0.05, 10, C(0x2a4b66)); colCirc(x, z, 1.1, y, y + 1); }
+  { const x = cx + 6, z = cz + 13, y = groundY(x, z); box(B, x, y + 0.8, z, 3, 0.15, 1.4, 0, PLANK); for (const [a, b] of [[-1.3, -0.6], [1.3, -0.6], [-1.3, 0.6], [1.3, 0.6]]) box(B, x + a, y, z + b, 0.15, 0.8, 0.15, 0, WOOD); colBox(x, z, 1.5, 0.7, 0, y, y + 0.95); }
+}
+function setEnclosureOpen(on) { if (!ENCL.doorM || ENCL.open === on) return; ENCL.open = on; ENCL.doorM.visible = !on; ENCL.lockM.visible = !on;
+  if (on) removeCol(ENCL.doorCol); else ENCL.doorCol = colBox(ENCL.doorM.position.x, ENCL.doorM.position.z, 2.4, 0.3, 0, ENCL.doorM.position.y - 5, ENCL.doorM.position.y + 3); }
 steps.push(['Руины, мосты и пещеры', () => {
-  const RS_ = C(0xc9b896), MOSS = C(0x7d8f5e);
-  const tx = Ruins.cx * S, tz = Ruins.cy * S, ty = groundY(tx, tz);
-  for (let s = 0; s < 4; s++) { const top = 0.6 + s * 1.2, w = 36 - s * 6; box(B, tx, ty - 3, tz, w, top + 3, w, 0, s % 2 ? MOSS : RS_); colBox(tx, tz, w / 2, w / 2, 0, ty - 3, ty + top); }
-  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, x = tx + Math.cos(a) * 13.5, z = tz + Math.sin(a) * 13.5, h = i % 3 === 0 ? R(2, 4) : R(7, 11); cyl(B, x, ty, z, 0.8, 0.75, h, 8, RS_); colCirc(x, z, 0.8, ty, ty + h); }
-  addChest(tx, ty + 4.2, tz);
-  for (let i = 0; i < 38; i++) {
-    const a = R(0, Math.PI * 2), d = R(0.25, 0.95), u = Ruins.cx + Math.cos(a) * Ruins.hx * d, v = Ruins.cy + Math.sin(a) * Ruins.hy * d;
-    if (hAt(u, v) < SEA + 0.005) continue;
-    const x = u * S, z = v * S, y = groundY(x, z) - 0.5, rot = R(0, 6.28), k = (rnd() * 4) | 0;
-    if (k === 0) { const h = R(2, 8); cyl(B, x, y, z, 0.75, 0.7, h, 8, RS_); colCirc(x, z, 0.75, y, y + h); }
-    else if (k === 1) { const w = R(6, 12), h = R(3, 6); box(B, x, y - 1, z, w, h + 1, 1.4, rot, rnd() < 0.5 ? RS_ : MOSS); colBox(x, z, w / 2, 0.7, rot, y - 1, y + h); }
-    else if (k === 2) {
-      for (const s of [-3, 3]) { const p = tf(s, 0, 0, x, y, z, rot); box(B, p[0], p[1], p[2], 1.4, 8, 1.4, rot, RS_); colBox(p[0], p[2], 0.7, 0.7, rot, y, y + 8); }
-      const p = tf(0, 0, 0, x, y + 8, z, rot); box(B, p[0], p[1], p[2], 8, 1.3, 1.7, rot, MOSS);
-    } else { const w = R(2, 4), h = R(1, 2.5); box(B, x, y, z, w, h, w, rot, RS_); colBox(x, z, w / 2, w / 2, rot, y, y + h); }
-  }
+  const ROCKC = C(0x6f655c), SULF = C(0xd8c25a);
+  // ущелье хижин: валуны по склонам, у вершины серная корка
+  for (let i = 0; i < 46; i++) { const t = rnd(), k = Math.min(RAVINE.length - 2, Math.floor(t * (RAVINE.length - 1))), f = t * (RAVINE.length - 1) - k;
+    const [ax, ay] = RAVINE[k], [bx, by] = RAVINE[k + 1], du = bx - ax, dv = by - ay, l = Math.hypot(du, dv), side = rnd() < 0.5 ? -1 : 1, off = R(0.011, 0.022) * side;
+    const u = ax + du * f - dv / l * off, v = ay + dv * f + du / l * off, x = u * S, z = v * S, y = groundY(x, z), sc = R(0.8, 2.6);
+    blob(B, x, y + sc * 0.3, z, sc, t < 0.25 && rnd() < 0.6 ? SULF : ROCKC, 1.2, 0.8, 1.1, 0.45); colCirc(x, z, sc * 0.9, y - 1, y + sc); }
   // мосты там, где дороги пересекают реки
   for (const road of Roads) for (let i = 0; i < road.length - 1; i++) for (let r = 0; r < Rivers.length; r++) {
     const riv = Rivers[r];
@@ -537,14 +578,14 @@ steps.push(['Руины, мосты и пещеры', () => {
         for (let k = -2; k <= 2; k++) { const q = tf(s, 0, k * halfLen / 2.5, x, y - 8, z, rot); box(B, q[0], q[1], q[2], 0.5, 9.1, 0.5, rot, WOOD); } }
     }
   }
-  // причал
-  const px = 0.53 * S; let pz = 0.35 * S; for (let k = 0; k < 300 && hAt(0.53, pz / S) > LAKE - 0.002; k++) pz += 1; pz -= 5; const py = LAKE * MAXH + 0.7; // причал у хутора, на север к цитадели
-  box(B, px, py - 0.4, pz + 14, 4, 0.4, 30, 0, PLANK); colBox(px, pz + 14, 2, 15, 0, py - 3, py);
-  for (let k = 0; k < 6; k++) for (const s of [-1.8, 1.8]) box(B, px + s, py - 6, pz + k * 5.5, 0.4, 6.2, 0.4, 0, WOOD);
-  addChest(px, py, pz + 26, Math.PI);
+  // причал в бухте: от берега на запад, пока не станет глубоко
+  { const pz = PIER[1] * S; let px = PIER[0] * S; for (let k = 0; k < 200 && hAt(px / S, PIER[1]) > SEA - 0.001; k++) px -= 1; px += 3; const py = SEA * MAXH + 1.1, L = 26;
+    box(B, px - L / 2, py - 0.4, pz, L, 0.4, 4, 0, PLANK); colBox(px - L / 2, pz, L / 2, 2, 0, py - 3, py);
+    for (let k = 0; k < 6; k++) for (const s_ of [-1.8, 1.8]) box(B, px - k * 5, py - 7, pz + s_, 0.4, 7.2, 0.4, 0, WOOD);
+    ISLE.pierEnd = [px - L + 2, pz]; ISLE.pierY = py; }
   // пещеры
   const ROCK = C(0x7a746c);
-  for (const c0 of [[0.10, 0.45], [0.62, 0.88], [0.90, 0.32], [0.32, 0.12], [0.12, 0.20], [0.68, 0.36], [0.40, 0.72], [0.80, 0.70], [0.15, 0.70], [0.58, 0.28], [0.86, 0.12], [0.30, 0.40]]) {
+  for (const c0 of [[HEAD.cx, HEAD.cy], [PUMA.cx, PUMA.cy], [0.22, 0.62], [0.78, 0.55], [0.36, 0.76], [0.70, 0.78], [0.28, 0.36]]) { // пещера Leopard-Man на мысу, логово Пумы, гроты
     const [u, v] = findLand(c0), x = u * S, z = v * S, y = groundY(x, z), open = R(0, 6.28);
     for (let i = 0; i < 9; i++) {
       const a = open + Math.PI + (i / 8 - 0.5) * (300 / 180) * Math.PI, sc = R(2.4, 3.2);
@@ -554,20 +595,66 @@ steps.push(['Руины, мосты и пещеры', () => {
     blob(B, x, y + 5.6, z, 6, ROCK, 1.1, 0.35, 1.1, 0.3); colCirc(x, z, 7, y + 4.6, y + 7.6);
     addChest(x - Math.sin(open) * 1.5, y, z - Math.cos(open) * 1.5, open);
   }
-  for (const p of [[0.12, 0.62], [0.38, 0.86], [0.60, 0.08], [0.90, 0.66], [0.72, 0.42], [0.25, 0.15], [0.48, 0.55], [0.80, 0.20], [0.20, 0.80], [0.66, 0.62]]) { const [u, v] = findLand(p); addChest(u * S, groundY(u * S, v * S), v * S); }
+  for (const p of [[0.25, 0.56], [0.40, 0.80], [0.86, 0.46], [0.72, 0.30], [0.34, 0.30], [0.46, 0.60], [0.82, 0.62], [0.60, 0.52], [0.18, 0.44], [0.56, 0.86]]) { const [u, v] = findLand(p); addChest(u * S, groundY(u * S, v * S), v * S); }
   let best = [0.62, 0.8], bh = 0;
-  for (let i = 0; i < 3000; i++) { const u = R(0.4, 0.9), v = R(0.65, 0.95), h = hAt(u, v); if (h > bh && slopeAt(u, v) < 0.8) { bh = h; best = [u, v]; } }
+  for (let i = 0; i < 3000; i++) { const u = R(0.4, 0.65), v = R(0.6, 0.85), h = hAt(u, v); if (h > bh && slopeAt(u, v) < 0.8) { bh = h; best = [u, v]; } }
   addChest(best[0] * S, bh * MAXH, best[1] * S);
   // кристаллы топлива
   const cg = new THREE.OctahedronGeometry(0.6, 0); cg.scale(1, 1.6, 1);
   const cm = new THREE.MeshBasicMaterial({ color: 0x6ff3ff });
   let made = 0;
-  for (let t = 0; t < 9000 && made < 90; t++) {
+  for (let t = 0; t < 9000 && made < 70; t++) {
     const u = R(0.08, 0.92), v = R(0.08, 0.92); if (!dryLand(u, v)) continue;
-    const special = boxMask(u, v, Snow, 0.4) > 0.3 || ellDist(u, v, Ruins) < 1.1; if (!special && rnd() < 0.6) continue;
+    const special = Math.hypot(u - VOLC.cx, v - VOLC.cy) < 0.12 || ravineDist(u, v)[0] < 0.04; if (!special && rnd() < 0.6) continue;
     const m = new THREE.Mesh(cg, cm); m.position.set(u * S, hAt(u, v) * MAXH + 1.1, v * S); scene.add(m); crystals.push({ m, t: 0 }); made++;
   }
 }]);
+// ===== берега Noble's Isle: рифы, лагерь деда, обломки шлюпки, пар фумарол =====
+const STEAM = [];
+function coastPoint(u, v, du, dv) { for (let k = 0; k < 400; k++) { if (hAt(u, v) < SEA - 0.001) return [u - du * 3, v - dv * 3]; u += du; v += dv; } return [u, v]; }
+steps.push(['Рифы и лагерь', () => {
+  // коралловые рифы с трёх сторон (запад, север, восток), на юге вход в бухту
+  const REEF = C(0x9c8a7a), foamP = [];
+  for (let i = 0; i < 520; i++) { const a = i / 520 * Math.PI * 2, ai = -a; if (Math.abs(angD(ai, Math.PI / 2)) < 0.8) continue;
+    const dx = Math.cos(a), dy = Math.sin(a); let k = 1.0; for (; k < 1.5; k += 0.01) { if (landMask(ISLE.cx + dx * ISLE.rx * k, ISLE.cy + dy * ISLE.ry * k) < 0.02) break; }
+    const kk = k + 0.13 + 0.03 * Math.sin(a * 7), u = ISLE.cx + dx * ISLE.rx * kk, v = ISLE.cy + dy * ISLE.ry * kk; if (u < 0.01 || u > 0.99 || v < 0.01 || v > 0.99) continue;
+    if (i % 2 === 0) { const sc = R(0.5, 1.6); blob(B, u * S, SEA * MAXH - 0.6 + sc * 0.3, v * S, sc, REEF.clone().multiplyScalar(R(0.8, 1.15)), 1.4, 0.5, 1.2, 0.5); }
+    foamP.push([u * S, v * S, a]); }
+  { const pos = [], idx = []; foamP.forEach(([x, z, a], i) => { const tx = -Math.sin(a) * 3.2, tz = Math.cos(a) * 3.2, nx = Math.cos(a) * 1.4, nz = Math.sin(a) * 1.4, y = SEA * MAXH + 0.08;
+      pos.push(x - tx - nx, y, z - tz - nz, x + tx - nx, y, z + tz - nz, x + tx + nx, y, z + tz + nz, x - tx + nx, y, z - tz + nz); const b = i * 4; idx.push(b, b + 1, b + 2, b, b + 2, b + 3); });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xf4fbff, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide })); scene.add(m); ISLE.foam = m; }
+  // лагерь деда: палатка, кострище, ящики
+  { const [u, v] = findLand([CAMPG.cx, CAMPG.cy]), x = u * S, z = v * S, y = groundY(x, z), rot = 0.6; CAMPG.x = x; CAMPG.z = z;
+    const canvas_ = C(0x7f7a52), P_ = (a, b, c) => tf(a, b, c, x, y, z, rot);
+    const t0 = P_(-2, 0, -2.6), t1 = P_(2, 0, -2.6), t2 = P_(2, 0, 2.6), t3 = P_(-2, 0, 2.6), r0 = P_(0, 2.4, -2.6), r1 = P_(0, 2.4, 2.6);
+    B.quad(t3, r1, r0, t0, canvas_); B.quad(t1, r0, r1, t2, canvas_.clone().multiplyScalar(0.85)); B.tri(t0, r0, t1, canvas_.clone().multiplyScalar(0.7));
+    colBox(x, z, 2, 2.6, rot, y, y + 2.4);
+    const f = P_(0, 0, -6); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.28; blob(B, f[0] + Math.cos(a) * 1.1, f[1] + 0.15, f[2] + Math.sin(a) * 1.1, 0.32, DSTONE); }
+    box(B, f[0] - 0.4, f[1], f[2], 0.15, 0.15, 1.6, 0.7, WOOD); box(B, f[0] + 0.3, f[1], f[2] + 0.2, 0.15, 0.15, 1.5, -0.6, WOOD);
+    CAMPG.fire = [f[0], f[1], f[2]];
+    const c1 = P_(3.4, 0, 1); box(B, c1[0], c1[1], c1[2], 1.2, 0.9, 1.0, rot + 0.3, PLANK); colBox(c1[0], c1[2], 0.6, 0.5, rot + 0.3, y, y + 0.9);
+    const c2 = P_(3.3, 0.9, 1.1); box(B, c2[0], c2[1], c2[2], 0.8, 0.6, 0.7, rot + 0.1, PLANK);
+    const ch = P_(-3.2, 0, 0.5); addChest(ch[0], groundY(ch[0], ch[2]), ch[2], rot + Math.PI / 2); }
+  // дикий берег: перевёрнутая шлюпка «Lady Vain»
+  { const [u, v] = coastPoint(WILD.cx + 0.08, WILD.cy, -0.002, 0), x = u * S + 4, z = v * S, y = Math.max(groundY(x, z), SEA * MAXH) - 0.2; WILD.x = x; WILD.z = z;
+    const hull = C(0x8a6a48), rot = 0.3;
+    for (let i = -3; i <= 3; i++) { const w = 1.6 * Math.cos(i / 4.2 * 1.3); const p = tf(0, 0, i * 0.8, x, y, z, rot); box(B, p[0], p[1], p[2], w * 2, 0.9 * Math.cos(i / 4.2), 0.82, rot, hull.clone().multiplyScalar(0.9 + 0.05 * (i & 1))); }
+    colBox(x, z, 1.6, 2.8, rot, y, y + 1);
+    for (let i = 0; i < 5; i++) { const p = tf(R(-4, 4), 0, R(-5, 5), x, y, z, rot); box(B, p[0], groundY(p[0], p[2]) - 0.05, p[2], R(1.5, 3), 0.12, 0.25, R(0, 3), PLANK); } }
+  // пар: фумаролы у вершины, голова ущелья, горячий ручей
+  const vents = [[0.60, 0.775], [0.585, 0.765], [0.61, 0.79], [0.55, 0.745], [0.53, 0.70], [0.505, 0.715], [0.635, 0.735], [0.665, 0.745], [0.71, 0.66], [0.735, 0.56]];
+  const SUL = C(0xd9c55a); for (const [u, v] of vents) { const x = u * S, z = v * S, y = groundY(x, z); for (let i = 0; i < 4; i++) blob(B, x + R(-3, 3), y - 0.2, z + R(-3, 3), R(0.6, 1.4), SUL.clone().multiplyScalar(R(0.85, 1.1)), 1.3, 0.35, 1.3, 0.5); STEAM.push({ x, y, z }); }
+}]);
+const STEAMP = { list: [], tex: null };
+function updateIsle(dt) {
+  if (!STEAMP.tex) { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 2, 32, 32, 30); gr.addColorStop(0, 'rgba(255,255,255,0.85)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); STEAMP.tex = new THREE.CanvasTexture(c);
+    for (const v of STEAM) for (let i = 0; i < 5; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: STEAMP.tex, transparent: true, depthWrite: false, color: 0xf2f2ee })); sp.userData = { v, t: i / 5 }; scene.add(sp); STEAMP.list.push(sp); } }
+  const vis = !P.indoors && !PV.on;
+  for (const sp of STEAMP.list) { const d = sp.userData; sp.visible = vis; if (!vis) continue; d.t += dt * 0.12; if (d.t > 1) d.t -= 1;
+    const t = d.t, s = 3 + t * 11; sp.position.set(d.v.x + Math.sin(t * 5 + d.v.x) * 1.5 + t * 6, d.v.y + 1 + t * 22, d.v.z + t * 3); sp.scale.set(s, s, 1); sp.material.opacity = 0.55 * Math.sin(Math.PI * t); }
+  if (ISLE.foam) ISLE.foam.material.opacity = 0.42 + 0.18 * Math.sin(performance.now() / 700);
+}
 function intersect(p1, p2, p3, p4) {
   const rx = p2[0] - p1[0], ry = p2[1] - p1[1], sx = p4[0] - p3[0], sy = p4[1] - p3[1], den = rx * sy - ry * sx;
   if (Math.abs(den) < 1e-9) return null; const qx = p3[0] - p1[0], qy = p3[1] - p1[1];
@@ -585,7 +672,18 @@ steps.push(['Деревья', () => {
     geoFromBatch(b => { cyl(b, 0, 0, 0, 0.35, 0.25, 3.4, 6, C(0x6b4a2e)); blob(b, 0, 4.2, 0, 2.3, C(0x5c9e34)); blob(b, 1.3, 3.6, 0.4, 1.6, C(0x67a83a)); blob(b, -1.1, 3.7, -0.6, 1.7, C(0x56962f)); blob(b, 0.2, 5.3, -0.3, 1.5, C(0x72b343)); }),
     geoFromBatch(b => { blob(b, 0, 0.5, 0, 0.9, C(0x4c8a2c)); blob(b, 0.6, 0.4, 0.2, 0.6, C(0x5a9a34)); }),
     geoFromBatch(b => { blob(b, 0, 0.3, 0, 1, C(0x8d877e), 1.3, 0.7, 1, 0.45); }),
-    geoFromBatch(b => { cyl(b, 0, 0, 0, 0.3, 0.2, 3, 6, C(0xe8e2d6)); blob(b, 0, 4, 0, 2.1, C(0xd98ab8)); blob(b, 1, 3.6, 0.5, 1.4, C(0xe7a2c8)); blob(b, -0.9, 3.5, -0.4, 1.4, C(0xc978a8)); }), // волшебное дерево
+    geoFromBatch(b => { cyl(b, 0, 0, 0, 0.45, 0.3, 4.2, 7, C(0x5b4a36)); blob(b, 0, 5.6, 0, 2.9, C(0x2f6a2a)); blob(b, 1.8, 4.8, 0.6, 2.1, C(0x3b7a30)); blob(b, -1.6, 5.0, -0.8, 2.2, C(0x295f25)); blob(b, 0.3, 7.0, -0.4, 1.9, C(0x41832f)); }), // дерево джунглей
+    geoFromBatch(b => { // пальма: изогнутый ствол, веер листьев
+      let px = 0, py = 0; const N = 7; for (let i = 0; i < N; i++) { const t = i / N, nx = Math.pow(t + 1 / N, 2) * 1.8, ny = (i + 1) * 1.15; const sx = nx - px, r0 = 0.3 - t * 0.12;
+        for (let k = 0; k < 6; k++) { const a0 = k / 6 * 6.28, a1 = (k + 1) / 6 * 6.28; const p0 = [px + Math.cos(a0) * r0, py, Math.sin(a0) * r0], p1 = [px + Math.cos(a1) * r0, py, Math.sin(a1) * r0], q0 = [nx + Math.cos(a0) * (r0 - 0.02), ny, Math.sin(a0) * (r0 - 0.02)], q1 = [nx + Math.cos(a1) * (r0 - 0.02), ny, Math.sin(a1) * (r0 - 0.02)]; b.quad(p0, q0, q1, p1, C(k & 1 ? 0x8a7454 : 0x7a6646)); }
+        px = nx; py = ny; }
+      for (let k = 0; k < 8; k++) { const a = k / 8 * 6.28 + 0.2, ca = Math.cos(a), sa = Math.sin(a), L = 3.6, col = C(k & 1 ? 0x4f8f2c : 0x3f7d24);
+        const p0 = [px, py, 0], m1 = [px + ca * L * 0.5 - sa * 0.6, py + 0.6, sa * L * 0.5 + ca * 0.6], m2 = [px + ca * L * 0.5 + sa * 0.6, py + 0.6, sa * L * 0.5 - ca * 0.6], tip = [px + ca * L, py - 1.1, sa * L];
+        b.tri(p0, m1, m2, col); b.tri(m1, tip, m2, col.clone().multiplyScalar(0.9)); b.tri(p0, m2, m1, col); b.tri(m1, m2, tip, col); }
+      blob(b, px, py - 0.3, 0, 0.45, C(0x6b5a2a)); }),
+    geoFromBatch(b => { for (let i = 0; i < 11; i++) { const a = i * 2.4, r = 0.25 + (i % 4) * 0.22, x = Math.cos(a) * r, z = Math.sin(a) * r, h = 3 + (i * 37 % 10) / 10 * 2.6, lean = ((i * 13) % 7 - 3) * 0.06; // тростник
+      const col = C(i & 1 ? 0xa3a55a : 0x8d9a4a); for (let k = 0; k < 4; k++) { const a0 = k / 4 * 6.28, a1 = (k + 1) / 4 * 6.28; b.quad([x + Math.cos(a0) * 0.05, 0, z + Math.sin(a0) * 0.05], [x + lean * h + Math.cos(a0) * 0.03, h, z + Math.sin(a0) * 0.03], [x + lean * h + Math.cos(a1) * 0.03, h, z + Math.sin(a1) * 0.03], [x + Math.cos(a1) * 0.05, 0, z + Math.sin(a1) * 0.05], col); }
+      const ly = h * 0.6; b.tri([x, ly, z], [x + 0.9, ly + 0.5, z + 0.2], [x + 0.1, ly + 0.15, z], C(0x7d9a3f)); b.tri([x, ly + 0.4, z], [x - 0.8, ly + 0.9, z - 0.3], [x - 0.1, ly + 0.55, z], C(0x7d9a3f)); } }),
   ];
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
   const CH = 150, nc = Math.ceil(S / CH); const buckets = new Map();
@@ -601,21 +699,23 @@ steps.push(['Деревья', () => {
     if (roadDist(u, v) < RHW * 2.2) continue; const rd = riverDist(u, v); if (rd.d < rd.hw * 1.7) continue;
     if (ellDist(u, v, Ruins) < 0.4) continue;
     if (Math.hypot(u * S - HILL.x, v * S - HILL.z) < 52) continue; // на горке с бункером без деревьев
-    const fd = ellDist(u, v, Forest), forest = ss(1.15, 0.8, fd) * (0.55 + 0.45 * fbm(u * 25, v * 25, 3, 99));
-    const grove = ss(0.6, 0.7, fbm(u * 16, v * 16, 4, 55)), snowLine = 0.2;
-    const mountain = ss(0.09, 0.12, h) * (1 - ss(snowLine - 0.03, snowLine, h)) * boxMask(u, v, Snow, 0.8);
-    let pTree = h > snowLine ? 0 : forest * 0.6 + grove * 0.25 + mountain * 0.2 + 0.006;
+    if (Math.max(Math.abs(u - ENCL.cx), Math.abs(v - ENCL.cy)) < 0.026) continue; // внутри ограды и у стен пусто
+    const isl = inland(u, v), vd = Math.hypot(u - VOLC.cx, (v - VOLC.cy) * 1.15) / VOLC.R, canes = canesW(u, v);
+    const jungle = (0.55 + 0.45 * fbm(u * 25, v * 25, 3, 99)) * ss(0.02, 0.12, isl) * ss(0.55, 0.85, vd) * (1 - canes), coast = ss(0.2, 0.04, isl);
+    const fd = ellDist(u, v, Forest), dense = ss(1.15, 0.7, fd);
+    let pTree = jungle * (0.32 + dense * 0.3) + coast * 0.14 + ss(1, 0.6, vd) * 0.02;
     const roll = rnd(); let kind = -1, scale = 1;
-    if (roll < pTree) { kind = mountain > 0.5 || (forest > 0.3 && rnd() < 0.45) ? 0 : 1; if (forest > 0.35 && rnd() < 0.12) kind = 4; scale = forest > 0.3 ? 0.9 + rnd() * 0.9 : 0.75 + rnd() * 0.6; }
-    else if (roll < pTree + 0.05 + forest * 0.06 && h < snowLine) { kind = 2; scale = 0.7 + rnd() * 0.8; }
-    else if (roll < pTree + 0.06 + forest * 0.06 + 0.008 + ss(0.4, 0.8, s) * 0.05 + ss(0.12, 0.2, h) * 0.03) { kind = 3; scale = 0.5 + rnd() * rnd() * 2.5; }
+    if (canes > 0.3 && roll < canes * 0.55) { kind = 6; scale = 0.8 + rnd() * 0.6; }
+    else if (roll < pTree) { const palm = coast * 0.8 + (rnd() < 0.18 ? 0.5 : 0); kind = rnd() < palm ? 5 : rnd() < 0.55 ? 4 : 1; scale = kind === 5 ? 0.8 + rnd() * 0.5 : 0.75 + rnd() * 0.75; }
+    else if (roll < pTree + 0.07 + jungle * 0.12) { kind = 2; scale = 0.8 + rnd() * 1.1; }
+    else if (roll < pTree + 0.08 + jungle * 0.12 + 0.01 + ss(0.4, 0.8, s) * 0.05 + ss(1, 0.4, vd) * 0.06) { kind = 3; scale = 0.5 + rnd() * rnd() * 2.5; }
     if (kind < 0) continue;
     const x = u * S, z = v * S, y = h * MAXH - (kind === 3 ? 0.35 : 0.25) - Math.min(1.2, s * 0.9);
     const key = kind * 10000 + Math.floor(x / CH) * 100 + Math.floor(z / CH);
     if (!buckets.has(key)) buckets.set(key, []);
     pos.set(x, y, z); e.set(0, rnd() * 6.28, 0); q.setFromEuler(e); sc.set(scale, scale, scale);
     buckets.get(key).push(m4.compose(pos, q, sc).clone());
-    if (kind !== 2) { if (kind === 3) colCirc(x, z, 1.0 * scale, y - 1, y + 0.9 * scale); else colCirc(x, z, 0.4 * scale, y, y + 7 * scale); }
+    if (kind !== 2 && kind !== 6) { if (kind === 3) colCirc(x, z, 1.0 * scale, y - 1, y + 0.9 * scale); else colCirc(x, z, (kind === 4 ? 0.5 : 0.4) * scale, y, y + 7 * scale); }
   }
   let count = 0;
   for (const [key, list] of buckets) {
@@ -1131,19 +1231,18 @@ function buildMapBase() { // чёткая карта 1024×1024: текстур�
   const X = u => u * N, Y = v => (1 - v) * N;
   const line = (pts, w, col) => { g.beginPath(); pts.forEach(([u, v], i) => i ? g.lineTo(X(u), Y(v)) : g.moveTo(X(u), Y(v))); g.lineWidth = w; g.strokeStyle = col; g.lineCap = g.lineJoin = 'round'; g.stroke(); };
   // озеро и реки
-  g.fillStyle = '#4fb6da'; g.beginPath(); g.ellipse(X(LakeR.cx), Y(LakeR.cy), LakeR.hx * N * 1.03, LakeR.hy * N * 1.03, 0, 0, Math.PI * 2); g.fill();
   for (const r of Rivers) { line(r, 9, '#2f86b8'); line(r, 6, '#58bde0'); }
   for (const r of Roads) { line(r, 5, '#7a5a34'); line(r, 3, '#e3c78f'); }
   // холм с забором
   // деревни и замок
   for (const [vi, [u, v]] of Villages.entries()) { const r = yardSize(vi) / 2 / S; g.strokeStyle = '#7a5a34'; g.lineWidth = 2; g.strokeRect(X(u - r), Y(v - r), X(u + r) - X(u - r), Y(v + r) - Y(v - r)); g.fillStyle = '#c0533c'; g.fillRect(X(u) - 4, Y(v) - 4, 8, 8); }
-  g.strokeStyle = '#5b5248'; g.lineWidth = 4; g.beginPath(); for (let i = 0; i <= 6; i++) { const a = i * Math.PI / 3; const px = X(Castle[0] + Math.cos(a) * 0.0217), py = Y(Castle[1] + Math.sin(a) * 0.0217); i ? g.lineTo(px, py) : g.moveTo(px, py); } g.stroke();
+  { const r = ENCL.half / S; g.strokeStyle = '#e6ddcf'; g.lineWidth = 4; g.strokeRect(X(ENCL.cx - r), Y(ENCL.cy + r), 2 * r * N, 2 * r * N); }
   // подписи
   const label = (t, u, v, sz) => { g.font = `800 ${sz}px system-ui,sans-serif`; g.textAlign = 'center'; g.lineWidth = 5; g.strokeStyle = '#0009'; g.strokeText(t, X(u), Y(v)); g.fillStyle = '#fff'; g.fillText(t, X(u), Y(v)); };
-  label('Хрустальное озеро', LakeR.cx, LakeR.cy, 20); label('Цитадель', Plateau.cx, Plateau.cy + 0.05, 22); label('Гнилое болото', Swamp.cx, Swamp.cy - 0.05, 22);
-  label('Снежные горы', Snow.cx + 0.1, Snow.cy + 0.08, 28); label('Зачарованный лес', Forest.cx, Forest.cy, 26);
-  label('Древние руины', Ruins.cx, Ruins.cy + 0.07, 26); label('Старый замок', Castle[0], Castle[1] + 0.035, 20);
-  VillageNames.forEach((n, i) => label(n, Villages[i][0], Villages[i][1] - 0.025, 18));
+  label("The Enclosure", ENCL.cx, ENCL.cy + 0.035, 18); label("Wade's Cottage", City.cx + 0.02, City.cy - 0.03, 18); label('The Bay', 0.50, 0.27, 20);
+  label('Fumaroles', VOLC.cx, VOLC.cy + 0.10, 24); label('Ravine of the Huts', 0.73, 0.70, 18); label('The Canes', CANES.cx, CANES.cy, 20);
+  label('The Jungle', Forest.cx - 0.04, Forest.cy - 0.02, 24); label('The Headland', HEAD.cx, HEAD.cy - 0.04, 18); label("Edward's Camp", CAMPG.cx, CAMPG.cy + 0.03, 16);
+  label('Wild Shore', WILD.cx + 0.03, WILD.cy - 0.04, 16); label('Hot Stream', 0.80, 0.47, 16);
   mapBase = c;
 }
 function drawMap() {
@@ -1634,7 +1733,7 @@ function button(x, y, z, rotY, proto) { // кнопка на стене (мод�
     // вход в избу на хуторе
     const [hx, hz] = hutFront(4.4 * HUT_K + 1.0);
     act(hx, hz, groundY(hx, hz), 'Войти в дом', () => !P.indoors, () => goHome(false), 2.6);
-    buildHome(); showInside(null); ind.ready = true; setTimeout(function bp() { if (!CAMPS[0] || CAMPS[0].x === undefined) return setTimeout(bp, 800); buildPages(); }, 500);
+    buildHome(); showInside(null); ind.ready = true; /* страницы Матвея отключены */
   } catch (e) { console.warn('изба/туннель не загрузились', e); }
 })();
 function openExit(msg) { if (ist.exit || !ind.exitIn || !ind.boothDoor) return; ist.exit = true; openSwing(ind.exitIn.leaves, true); openSwing(ind.boothDoor.leaves, true); removeCol(ind.exitIn.col); if (msg) toast(msg); }
@@ -1937,7 +2036,7 @@ function hurt(dmg, from) {
   if (typeof sfx === 'function') sfx('hurt');
   if (STORY.flags.armor) dmg = Math.round(dmg * 0.85); P.lastHurt = mobT; if (typeof hitDir === 'function') hitDir(); P.hp = Math.max(0, P.hp - dmg); if (dmg >= 25) toast(`-${dmg} ХП: ${from}`); if (typeof hurtFlash === 'function') hurtFlash(dmg);
   if (P.hp <= 0) setTimeout(() => { // смерть: снова у калитки хутора
-    const dp = hero.position; let rp = [spawn[0], spawn[1]], rn = 'к хутору', bd = Math.hypot(dp.x - spawn[0], dp.z - spawn[1]);
+    const dp = hero.position; let rp = [spawn[0], spawn[1]], rn = 'к дому деда', bd = Math.hypot(dp.x - spawn[0], dp.z - spawn[1]);
     if (!P.indoors) for (const c of CAMPS) if (QUEST.cleared[c.id]) { const d = Math.hypot(dp.x - c.x, dp.z - c.z); if (d < bd) { bd = d; rp = [c.x + 5, c.z + 4]; rn = 'к костру: ' + c.name; } } // возрождение у ближайшего зачищенного костра
     if (dp.x > 4000) { [rp[0], rp[1]] = pkRespawn(); rn = 'к костру на перевале'; P.cold = 100; }
     if (carry) dropCarry(); P.pour = null; P.busyT = 0; if (P.weapon && !P.inv.includes(P.weapon)) P.weapon = null; if (P.indoors) { setInside(null); showInside(null); }
@@ -2157,21 +2256,21 @@ function updateIndoor(dt) {
 
 // ================= монстры, логова и сюжет «Объект-7» =================
 const MOBT = {
-  skel:  { name: 'Пустой',          model: 'skel', h: 2.3, hp: 80,  dmg: 8,  spd: 4.9, range: 2.0, cd: 1.3, aggro: 20, r: 0.55, lvl: 1, sword: true, res: { gun: 0.6, arrow: 0.8, melee: 1.3 } },
-  archer: { name: 'Пустой-стрелок',  model: 'skel', h: 2.3, hp: 70,  dmg: 12, spd: 4.6, range: 24, cd: 2.6, aggro: 32, r: 0.55, lvl: 2, bow: true, tint: [0.62, 0.78, 1.0], res: { gun: 0.6, arrow: 0.8, melee: 1.3 } },
-  skel2: { name: 'Рыцарь Печати',   model: 'skel', h: 2.8, hp: 260, dmg: 20, spd: 5.2, range: 2.3, cd: 1.1, aggro: 24, r: 0.65, lvl: 4, sword: true, tint: [0.95, 0.38, 0.32], res: { gun: 0.6, arrow: 0.8, melee: 1.3 } },
-  toad:  { name: 'Жаба-страж',       model: 'toad', h: 2.2, hp: 200, dmg: 15, spd: 5.5, range: 2.1, cd: 1.6, aggro: 26, r: 0.7,  lvl: 3, leap: 25, spit: true },
-  boss:  { name: 'Страж-Матвей', model: 'boss', h: 4.4, hp: 2000, dmg: 45, spd: 4.2, range: 3.6, cd: 2.0, aggro: 34, r: 1.5, lvl: 8, boss: true, leap: 40, an: { idle: 'Idle', run: 'Run', attack: ['Attack.Powerfull', 'Attack.Light'], death: 'Death' } },
-  ghost: { name: 'Призрак искателя', model: 'skel', h: 2.4, hp: 90, dmg: 14, spd: 6.0, range: 2.1, cd: 1.2, aggro: 45, r: 0.55, lvl: 3, sword: true, tint: [0.55, 0.9, 1.0], res: { gun: 0.8, arrow: 0.8, melee: 1.2 } },
-  ape:   { name: 'Ледяной громила', model: 'ape',  h: 3.4, hp: 600, dmg: 30, spd: 4.6, range: 2.9, cd: 2.4, aggro: 26, r: 1.1,  lvl: 5 },
+  skel:  { name: 'Swine-Man',        model: 'skel', h: 2.3, hp: 80,  dmg: 8,  spd: 4.9, range: 2.0, cd: 1.3, aggro: 20, r: 0.55, lvl: 1, sword: true, res: { gun: 0.6, arrow: 0.8, melee: 1.3 } },
+  archer: { name: 'Satyr-Man',        model: 'skel', h: 2.3, hp: 70,  dmg: 12, spd: 4.6, range: 24, cd: 2.6, aggro: 32, r: 0.55, lvl: 2, bow: true, tint: [0.62, 0.78, 1.0], res: { gun: 0.6, arrow: 0.8, melee: 1.3 } },
+  skel2: { name: 'Wolf-Man',          model: 'skel', h: 2.8, hp: 260, dmg: 20, spd: 5.2, range: 2.3, cd: 1.1, aggro: 24, r: 0.65, lvl: 4, sword: true, tint: [0.95, 0.38, 0.32], res: { gun: 0.6, arrow: 0.8, melee: 1.3 } },
+  toad:  { name: 'Fox-Bear',          model: 'toad', h: 2.2, hp: 200, dmg: 15, spd: 5.5, range: 2.1, cd: 1.6, aggro: 26, r: 0.7,  lvl: 3, leap: 25, spit: true },
+  boss:  { name: 'The Puma', model: 'boss', h: 4.4, hp: 2000, dmg: 45, spd: 4.2, range: 3.6, cd: 2.0, aggro: 34, r: 1.5, lvl: 8, boss: true, leap: 40, an: { idle: 'Idle', run: 'Run', attack: ['Attack.Powerfull', 'Attack.Light'], death: 'Death' } },
+  ghost: { name: 'Reverted Beast', model: 'skel', h: 2.4, hp: 90, dmg: 14, spd: 6.0, range: 2.1, cd: 1.2, aggro: 45, r: 0.55, lvl: 3, sword: true, tint: [0.55, 0.9, 1.0], res: { gun: 0.8, arrow: 0.8, melee: 1.2 } },
+  ape:   { name: 'Bull-Man', model: 'ape',  h: 3.4, hp: 600, dmg: 30, spd: 4.6, range: 2.9, cd: 2.4, aggro: 26, r: 1.1,  lvl: 5 },
 };
 const CAMPS = [
-  { id: 'ruins',  name: 'Логово в руинах',      u: 0.80, v: 0.32, off: [0.0, 0.015], type: 'skel',  archers: 2, n: 8, lvl: [1, 2], part: true },
-  { id: 'forest', name: 'Стоянка в лесу',       u: 0.22, v: 0.45, off: [0.015, 0],   type: 'skel',  archers: 2, n: 6, lvl: [1, 2] },
-  { id: 'lake',   name: 'Гнездо у озера',       u: 0.53, v: 0.43, off: [0, 0],      type: 'toad',  n: 7, lvl: [3, 3], part: true, shore: true, sa: 2.6 },
-  { id: 'castle', name: 'Застава у замка',      u: 0.27, v: 0.75, off: [0.02, -0.012], type: 'skel2', archers: 2, n: 6, lvl: [4, 4], part: true },
-  { id: 'citadel', name: 'Тёмная цитадель', u: 0.47, v: 0.865, off: [0, 0], type: 'boss', n: 1, lvl: [8, 8], fort: true },
-  { id: 'snow',   name: 'Берлога в снегах',     u: 0.68, v: 0.76, off: [0, 0], type: 'ape',  n: 5, lvl: [5, 6], part: true },
+  { id: 'ruins',  name: 'Swine-Men in the Canes', u: 0.37, v: 0.50, off: [0, 0], type: 'skel',  archers: 2, n: 7, lvl: [1, 2] },
+  { id: 'forest', name: 'Jungle den',            u: 0.22, v: 0.58, off: [0, 0], type: 'skel',  archers: 2, n: 6, lvl: [1, 2] },
+  { id: 'lake',   name: 'Fox-Bears of the Wild Shore', u: 0.26, v: 0.43, off: [0, 0], type: 'toad', n: 6, lvl: [3, 3] },
+  { id: 'castle', name: 'Wolf pack on the Headland', u: 0.775, v: 0.39, off: [0, 0], type: 'skel2', archers: 2, n: 6, lvl: [4, 4] },
+  { id: 'citadel', name: "The Puma's lair", u: PUMA.cx, v: PUMA.cy - 0.012, off: [0, 0], type: 'boss', n: 1, lvl: [8, 8] },
+  { id: 'snow',   name: 'Bull-Men at the Fumaroles', u: 0.585, v: 0.745, off: [0, 0], type: 'ape', n: 5, lvl: [5, 6] },
 ];
 const mobRoot = new THREE.Group(); scene.add(mobRoot);
 const mobs = [], mobProto = {};
@@ -2184,7 +2283,7 @@ const QTEXT = [
 ];
 function updateQuestUI() {
   const el = $('quest'); if (!el) return;
-  const t = QUEST.step === 7 ? pkQuestText() : (QUEST.step === 6 ? (STORY.pk && STORY.pk.done ? 'Глава 1 пройдена. Остров твой, глава 2 — скоро' : STORY.flags.evac ? 'Новый вылет: борт «Грань-4» ждёт на площадке «H» у хутора' : 'Иди на площадку «H» у хутора: за тобой летит вертолёт') : QUEST.step === 5 && !STORY.flags.crypt ? 'Спустись в крипту под старым замком — там держится печать Стража' : (QUEST.step === 3 ? shrineQuestText() : QUEST.step === 4 && pagesN() < 6 ? `Собери страницы дневника Матвея: ${pagesN()}/6 (в них код от бункера)` : QTEXT[QUEST.step]));
+  const t = moText();
   if (!el.dataset.mini) { el.dataset.mini = '1'; el.style.pointerEvents = 'auto'; el.querySelector('.ql').textContent = 'ЗАДАНИЕ ▾'; if (localStorage.getItem('island_qmini') === '1') el.classList.add('mini');
     el.addEventListener('click', () => { const on = el.classList.toggle('mini'); el.querySelector('.ql').textContent = on ? 'ЗАДАНИЕ ▸' : 'ЗАДАНИЕ ▾'; try { localStorage.setItem('island_qmini', on ? '1' : '0'); } catch (e) {} });
     if (el.classList.contains('mini')) el.querySelector('.ql').textContent = 'ЗАДАНИЕ ▸';
@@ -2275,13 +2374,14 @@ const ROAMS = [];
 function buildRoams() {
   let seed = 12345; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const sx = spawn[0], sz = spawn[1];
-  for (let tries = 0; ROAMS.length < 150 && tries < 12000; tries++) {
+  for (let tries = 0; ROAMS.length < 60 && tries < 12000; tries++) {
     const u = 0.06 + rnd() * 0.88, v = 0.06 + rnd() * 0.88, x = u * S, z = v * S;
     if (!landAt(x, z) || Math.hypot(x - sx, z - sz) < 70) continue;
-    if (ROAMS.some(r => Math.hypot(r.x - x, r.z - z) < 46) || CAMPS.some(c => c.x !== undefined && Math.hypot(c.x - x, c.z - z) < 50)) continue;
+    if (ROAMS.some(r => Math.hypot(r.x - x, r.z - z) < 40) || CAMPS.some(c => c.x !== undefined && Math.hypot(c.x - x, c.z - z) < 45)) continue;
     const reg = regionAt(u, v), far = Math.hypot(x - sx, z - sz), r = rnd();
-    let type = /Снеж/.test(reg) ? (r < 0.7 ? 'ape' : 'skel2') : /озеро|болот/i.test(reg) ? 'toad' : /лес/i.test(reg) ? (r < 0.6 ? 'skel' : 'toad') : /руин/i.test(reg) ? 'skel' : /замок/i.test(reg) ? 'skel2' : r < 0.5 ? 'skel' : r < 0.88 ? 'toad' : far > 350 ? 'skel2' : 'skel';
-    const base = { skel: 1, toad: 2, skel2: 3, ape: 4 }[type], lv = Math.max(base, Math.min(7, 1 + Math.floor(far / 260)));
+    if (/Ravine|Enclosure|Cottage|Bay/.test(reg)) continue; // у дома, ограды и в селении зверолюдей не бродят
+    let type = /Fumaroles|Volcano/.test(reg) ? (r < 0.6 ? 'ape' : 'skel2') : /Wild|Canes/.test(reg) ? (r < 0.5 ? 'toad' : 'skel') : /Jungle/.test(reg) ? (r < 0.6 ? 'skel' : 'toad') : /Headland|East/.test(reg) ? (r < 0.5 ? 'skel2' : 'skel') : r < 0.5 ? 'skel' : r < 0.88 ? 'toad' : far > 350 ? 'skel2' : 'skel';
+    const base = { skel: 1, toad: 2, skel2: 3, ape: 4 }[type], lv = Math.max(base, Math.min(7, 1 + Math.floor(far / 150)));
     const n = type === 'ape' ? 1 + (rnd() < 0.4 ? 1 : 0) : 1 + Math.floor(rnd() * 4);
     const c = { id: 'roam' + ROAMS.length, name: reg, x, z, type, n, lvl: [lv, Math.min(8, lv + (rnd() < 0.4 ? 1 : 0))], roam: true, mobs: [] };
     if ((type === 'skel' || type === 'skel2') && n >= 2 && rnd() < 0.55) c.mix = Array.from({ length: n }, (_, i) => i === 0 ? 'archer' : type);
@@ -2380,7 +2480,7 @@ function killMob(m) {
   if (Math.random() < 0.35) P.hp = Math.min(P.hpMax, P.hp + 10);
   if (c.mobs.every(x => x.dead)) { // логово зачищено
     c.respawnT = c.noRespawn ? 0 : c.roam ? 90 : 180;
-    if (c.part && !QUEST.cleared[c.id]) { QUEST.cleared[c.id] = true; const tr = trialDone(c.id); c.partObj.visible = tr; setTimeout(() => toast(tr ? `${c.name} зачищено! Забери реликвию у костра` : `${c.name} зачищено. Реликвия под печатью: пройди «${TRIAL[c.id].n}» (${trialN(c.id)}/3)`), 1600); setTimeout(() => { if (typeof sayOnce === 'function') sayOnce('ft1', 'eho', 'Это логово теперь твоё. У костра можно отдохнуть, а на большой карте он отмечен оранжевым треугольником: тапни по нему — и костюм перенесёт тебя сюда с хутора или от другого костра.'); }, 9000); }
+    if (c.part && !QUEST.cleared[c.id]) { QUEST.cleared[c.id] = true; const tr = trialDone(c.id); c.partObj.visible = tr; setTimeout(() => toast(tr ? `${c.name} зачищено! Забери реликвию у костра` : `${c.name} зачищено. Реликвия под печатью: пройди «${TRIAL[c.id].n}» (${trialN(c.id)}/3)`), 1600); setTimeout(() => { if (typeof sayOnce === 'function') sayOnce('ft1', 'eho', 'Это логово теперь твоё. У костра можно отдохнуть, а на большой карте он отмечен оранжевым треугольником: тапни по нему — и костюм перенесёт тебя сюда от дома деда или от другого костра.'); }, 9000); }
   }
 }
 function mobRot(m, b, axis, ang) { // повернуть кость вокруг оси в осях монстра
@@ -2866,7 +2966,7 @@ let saveT = 0, loaded = false;
 function saveGame() {
   if (!loaded || !running) return; const p = hero.position;
   if (!P.indoors && P.hp > 0 && P.grounded) P.lastOut = [p.x, p.y, p.z, heroYaw];
-  const d = { v: 1, map: 2, pos: P.lastOut || null, hp: Math.round(P.hp), hpMax: P.hpMax, fuel: P.fuel, inv: P.inv, pack: P.pack, wi: P.weapon ? P.inv.indexOf(P.weapon) : -1,
+  const d = { v: 1, map: 3, pos: P.lastOut || null, hp: Math.round(P.hp), hpMax: P.hpMax, fuel: P.fuel, inv: P.inv, pack: P.pack, wi: P.weapon ? P.inv.indexOf(P.weapon) : -1,
     quest: QUEST, story: STORY, day: DAY.t, chests: chests.map(c => c.open ? 1 : 0), kills: P.kills || 0, treasures: P.treasures };
   try { localStorage.setItem('island_save', JSON.stringify(d)); } catch (e) {}
 }
@@ -2874,11 +2974,11 @@ function loadGame() {
   if (loaded) return; loaded = true; let d = null; try { d = JSON.parse(localStorage.getItem('island_save') || 'null'); } catch (e) {}
   if (!d || d.v !== 1) return;
   try {
-    if (d.pos && isFinite(d.pos[0]) && (d.map === 2 || d.pos[0] > 4000)) { hero.position.set(d.pos[0], groundY(d.pos[0], d.pos[2]) + 0.1, d.pos[2]); heroYaw = d.pos[3] || 0; P.vel.set(0, 0, 0); }
+    if (d.pos && isFinite(d.pos[0]) && d.map === 3) { hero.position.set(d.pos[0], groundY(d.pos[0], d.pos[2]) + 0.1, d.pos[2]); heroYaw = d.pos[3] || 0; P.vel.set(0, 0, 0); }
     if (d.hpMax) P.hpMax = d.hpMax; P.hp = Math.max(1, Math.min(P.hpMax, d.hp || P.hpMax)); if (isFinite(d.fuel)) P.fuel = d.fuel;
     if (Array.isArray(d.inv)) { P.inv.length = 0; P.inv.push(...d.inv); } if (d.pack) wearPack(d.pack); if (d.wi >= 0 && P.inv[d.wi]) { P.weapon = P.inv[d.wi]; P.weaponOut = true; }
-    if (d.quest) Object.assign(QUEST, d.quest); if (d.story) { Object.assign(STORY, d.story); if (d.day) DAY.t = d.day; } else { QUEST.step = 0; if (QUEST.taken) for (const k in QUEST.taken) STORY.relics[k] = 1; } updateQuestUI();
-    if (Array.isArray(d.chests)) d.chests.forEach((o, i) => { if (o && chests[i]) chests[i].open = true; }); P.treasures = d.treasures || 0; P.kills = d.kills || 0;
+    if (d.story && d.story.v === 3 && d.map === 3) { Object.assign(QUEST, d.quest || {}); Object.assign(STORY, d.story); if (d.day) DAY.t = d.day; } else if (true) { /* старый сюжет: начинаем «Остров доктора Моро» заново, вещи и уровень остаются */ } else { QUEST.step = 0; if (QUEST.taken) for (const k in QUEST.taken) STORY.relics[k] = 1; } updateQuestUI();
+    if (Array.isArray(d.chests) && d.map === 3) d.chests.forEach((o, i) => { if (o && chests[i]) chests[i].open = true; }); P.treasures = d.treasures || 0; P.kills = d.kills || 0;
     const restoreParts = () => { if (!CAMPS[0].partObj) return setTimeout(restoreParts, 1000); for (const c of CAMPS) if (c.partObj) c.partObj.visible = !!(QUEST.cleared && QUEST.cleared[c.id]) && trialDone(c.id) && !(QUEST.taken && QUEST.taken[c.id]); };
     restoreParts(); setTimeout(() => toast('Игра загружена: продолжаешь с того же места'), 600);
   } catch (e) { console.warn('сохранение не прочиталось', e); }
@@ -3093,7 +3193,7 @@ addEventListener('pointerdown', e => { const b = e.target.closest && e.target.cl
 
 // ================= СЮЖЕТ «ИСКАТЕЛЬ» =================
 // Седьмой искатель прилетает на аномальный остров за реликвиями. Дом погибшего шестого (Матвея Корна) — теперь его.
-const STORY = { v: 2, relics: {}, pages: {}, seen: {}, ending: '', flags: {}, tokens: {} };
+const STORY = { v: 3, mo: { st: 0 }, relics: {}, pages: {}, seen: {}, ending: '', flags: {}, tokens: {} };
 QTEXT.length = 0; QTEXT.push(
   'Спустись на остров',
   'Войди в дом Матвея на Хуторе',
@@ -3127,6 +3227,7 @@ function speak(who, text, onend) {
     else if (who === 'boss') { if (VOX.m) u.voice = VOX.m; u.pitch = 0.1; u.rate = 0.72; }
     else if (who === 'pilot') { if (VOX.m) u.voice = VOX.m; else if (VOX.f) u.voice = VOX.f; u.pitch = VOX.m ? 0.8 : 0.6; u.rate = 1.05; }
     else if (who === 'corp') { if (VOX.m) u.voice = VOX.m; else if (VOX.f) u.voice = VOX.f; u.pitch = 1.3; u.rate = 1.12; }
+    else if (who !== 'eho') { if (VOX.m) u.voice = VOX.m; else if (VOX.f) u.voice = VOX.f; u.pitch = ({ moreau: 0.8, davies: 0.7, sayer: 0.45, ape: 0.6, arthur: 1.0, mont: 1.05 })[who] || 1; u.rate = who === 'sayer' ? 0.8 : 1.0; }
     u.volume = Math.min(1, 0.4 + SFX.vol); u.onend = fin; u.onerror = fin; speechSynthesis.speak(u);
     setTimeout(fin, est * 2.2 + 2500); } catch (e) { setTimeout(fin, est); }
   return est;
@@ -3302,6 +3403,7 @@ function relicTaken(id) { const R = RELICS[id]; STORY.relics[id] = 1; if (SND.re
   say('matvey', lines[id]); if (relicN() >= 4 && QUEST.step < 4) setTimeout(() => cutAllRelics(), 4500); else if (relicN() === 1) say('eho', 'Реликвия встроена в костюм. Чувствую себя... моложе.'); saveGame(); }
 // ---------- задание: цель на экране ----------
 function questTarget() {
+  if (STORY.mo) return moTarget();
   const s = QUEST.step; if (CUT.on) return null;
   if (s === 1) { if (P.indoors) return null; const [x, z] = hutFront(4.4 * HUT_K + 1.0); return [x, z, 'Дом Матвея']; }
   if (s === 2) { if (P.indoors === 'home') { const h = homeHatch(0); return [h[0], h[2], 'Люк в подвал', h[1]]; } if (P.indoors) return null; const [x, z] = hutFront(4.4 * HUT_K + 1.0); return [x, z, 'Дом Матвея']; }
@@ -3373,23 +3475,187 @@ function updateStory(dt) {
   cutUpdate(dt); updateDay(dt); updateGhosts(dt); updateWaypoint();
   if (!running) return; storyT += dt;
   const s = QUEST.step;
-  if (s === 0 && !CUT.on && !STORY.flags.introStarted) { STORY.flags.introStarted = 1; cutIntro(); }
-  if (s === 1 && P.indoors === 'home' && !CUT.on) cutHome();
-  if (s === 2 && P.inv.some(e => GUN[e.k])) { QUEST.step = 3; updateQuestUI(); say('eho', 'Оружие Матвея. Он ухаживал за ним лучше, чем за собой. Логова отмечены на карте черепами.'); saveGame(); }
-  if (s >= 3 && s < 4 && relicN() >= 4 && !CUT.on && !STORY.flags.allRel) { STORY.flags.allRel = 1; cutAllRelics(); }
-  if (s === 5 && !CUT.on && !STORY.flags.bossIntro && STORY.flags.crypt) { const c = CAMPS.find(q => q.id === 'citadel'), m = c && c.mobs[0]; if (m && !m.dead && Math.hypot(m.x - hero.position.x, m.z - hero.position.z) < 48) { STORY.flags.bossIntro = 1; cutBossIntro(m); } }
-  if (storyT % 1 < dt) campLines();
+  updateMoreau(dt);
   // перки реликвий
   if (STORY.relics.snow && !P.jetting && P.fuel < 100) P.fuel = Math.min(100, P.fuel + dt * 0.25);
   // подсказки
-  if (P.hp > 0 && P.hp < P.hpMax * 0.3) sayOnce('lowhp', 'eho', 'Пульс зашкаливает. Отойди, здоровье само вернётся вне боя.');
-  if ((P.kills || 0) >= 1) sayOnce('kill1', 'eho', 'Первый. Рассыпался, но кости ещё тёплые. Мне это не нравится.');
-  if (P.fuel <= 0.5 && !P.inf) sayOnce('nofuel', 'eho', 'Джетпак пуст. Синие кристаллы в мире его заправят.');
-  if (isNight() && s >= 1 && !P.indoors) sayOnce('night1', 'eho', 'Солнце ушло. Ночью остров голоднее. Держись дорог.');
+  if (P.hp > 0 && P.hp < P.hpMax * 0.3 && moSt() >= 3) sayOnce('lowhp', 'eho', 'Пульс зашкаливает. Отойди, здоровье само вернётся вне боя.');
+  if (P.fuel <= 0.5 && !P.inf && moSt() >= 3) sayOnce('nofuel', 'eho', 'Джетпак пуст. Синие кристаллы в мире его заправят.');
   for (const po of pageObjs) if (po.o.visible) { po.o.userData.leaf.rotation.y += dt * 1.2; po.o.children[1].material.opacity = 0.12 + Math.sin(storyT * 3) * 0.06; if (STORY.pages[po.pg.id]) po.o.visible = false; }
 }
 // титул и сюжет на стартовом экране
-{ if ('ontouchstart' in window && $('keys')) $('keys').style.display = 'none'; const sh = document.querySelector('#settings h3'); if (sh && sh.firstChild && sh.firstChild.nodeType === 3) sh.firstChild.textContent = 'Настройки '; const tg = document.querySelector('#start .tag'); if (tg) tg.textContent = 'ИСКАТЕЛЬ №7'; const sp = document.querySelector('#start .story'); if (sp) sp.textContent = 'Корпорация «Грань» отправила тебя на остров, которого нет на картах, — за четырьмя реликвиями. Твой предшественник Матвей нашёл их все и пропал. Его дом на хуторе теперь твой. По ночам здесь встают мёртвые.'; }
+{ if ('ontouchstart' in window && $('keys')) $('keys').style.display = 'none'; const sh = document.querySelector('#settings h3'); if (sh && sh.firstChild && sh.firstChild.nodeType === 3) sh.firstChild.textContent = 'Настройки '; const tg = document.querySelector('#start .tag'); if (tg) tg.textContent = 'THE ISLAND OF DOCTOR MOREAU'; const sp = document.querySelector('#start .story'); if (sp) sp.textContent = 'По роману Герберта Уэллса. Корабль Lady Vain утонул. Arthur Wade после восьми дней в шлюпке попадает на Noble\'s Isle — остров доктора Moreau, где когда-то жил его дед. За оградой кто-то кричит по ночам, а в джунглях живут существа, которые поют Закон.'; }
+
+// ================= СЮЖЕТ «ОСТРОВ ДОКТОРА МОРО» (по Уэллсу): пролог и главы 1–4 =================
+Object.assign(WHO, { mont: { n: 'Montgomery', c: '#9fd3ff' }, moreau: { n: 'Dr. Moreau', c: '#f2f2f2' }, davies: { n: 'Captain Davies', c: '#ff9a7a' }, mling: { n: "M'ling", c: '#c9a3ff' }, sayer: { n: 'Sayer of the Law', c: '#d7c38a' }, arthur: { n: 'Arthur Wade', c: '#ffffff' }, ape: { n: 'Ape-Man', c: '#c8a070' } });
+Object.assign(MOBT, {
+  leo:   Object.assign({}, MOBT.skel2, { name: 'Leopard-Man', hp: 230, dmg: 13, spd: 6.4, aggro: 60, lvl: 3, tint: [1.0, 0.78, 0.32] }),
+  hound: Object.assign({}, MOBT.toad, { name: 'Staghound', hp: 90, dmg: 7, spd: 7.2, aggro: 70, lvl: 2, spit: false, tint: [0.62, 0.45, 0.3] }),
+  beast: Object.assign({}, MOBT.skel, { name: 'Beast Folk', aggro: 50, tint: [0.75, 0.6, 0.45] }),
+});
+const moSt = () => (STORY.mo && STORY.mo.st) || 0;
+const MO = { npc: {}, spawned: [], ship: null, built: false, inCanes: 0 };
+const MOTEXT = ['Пролог', 'Иди за Montgomery к ограде Moreau', "Войди в Wade's Cottage, дом деда", 'Выйди из дома', 'Крики не дают уснуть. Уйди в лес, к ручью', 'Иди по следу в джунгли', 'Тебя выслеживают! Беги к огням ограды',
+  'Крик стал человеческим. Проберись в лабораторию за оградой', 'Беги! Спрячься в тростнике (The Canes)', 'Найди тайник деда в тростнике', 'Ape-Man зовёт в Ravine of the Huts', 'Прорвись из ущелья к морю, на мыс',
+  'Глава 5 «Moreau объясняет» — в следующей версии. Найди лагерь деда в джунглях', 'Остров открыт: охоться, ищи сундуки и кристаллы. Глава 5 — скоро'];
+function moText() { return MOTEXT[moSt()] || MOTEXT[MOTEXT.length - 1]; }
+// точки мира
+const moGate = () => [ENCL.cx * S, ENCL.cy * S - ENCL.half - 5];
+const moStream = () => { const [u, v] = pointAt(RiverP[0], 0.22); return [u * S + 9, v * S]; };
+const moRabbit = () => { if (!MO.rab) { const [u, v] = findLand([0.335, 0.635]); MO.rab = [u * S, v * S]; } return MO.rab; };
+const moCanes = () => { if (!MO.cn) { const [u, v] = findLand([CANES.cx, CANES.cy + 0.01]); MO.cn = [u * S, v * S]; } return MO.cn; };
+const moCache = () => { if (!MO.cache) { const [u, v] = findLand([CANES.cx - 0.045, CANES.cy + 0.03]); MO.cache = [u * S, v * S]; } return MO.cache; };
+const moRavine = () => [yards[1].x, yards[1].z];
+const moShore = () => { if (!MO.sh) { const [u, v] = coastPoint(HEAD.cx - 0.02, HEAD.cy, 0.002, 0.0007); MO.sh = [u * S, v * S]; } return MO.sh; };
+const gp = (p, dy = 0) => [p[0], groundY(p[0], p[1]) + dy, p[1]];
+function moSet(st) { STORY.mo.st = st; updateQuestUI(); saveGame(); }
+function setPhase(ph) { const L = DAY.len, cur = (DAY.t % L) / L; DAY.t = Math.floor(DAY.t / L) * L + ph * L + (ph < cur ? L : 0); }
+// люди и звери-«статисты»: клоны моделей (позже заменим моделями пользователя)
+function mkHuman(tint, em) { if (!heroModel) return null; const c = THREE.SkeletonUtils.clone(heroModel); c.position.set(0, heroModel.position.y, 0);
+  c.traverse(o => { if (o.isMesh) { o.material = [].concat(o.material).map(mm => { const n = mm.clone(); if (n.color) n.color.multiply(new THREE.Color(...tint)); if (n.emissive) n.emissive.setRGB(...(em || [0.05, 0.05, 0.05])); return n; }); if (o.material.length === 1) o.material = o.material[0]; o.frustumCulled = false; } });
+  const g = new THREE.Group(); g.add(c); scene.add(g); return g; }
+function mkBeast(model, h, tint) { const pr = mobProto[model]; if (!pr) return null; const inner = THREE.SkeletonUtils.clone(pr.sc), k = h / (pr.bh * 1.1); inner.scale.multiplyScalar(k); inner.position.set(-pr.cx * k, -pr.by * k, -pr.cz * k);
+  inner.traverse(o => { if (o.isMesh) { o.material = [].concat(o.material).map(mm => { const n = mm.clone(); if (tint && n.color) n.color.setRGB(...tint); return n; }); if (o.material.length === 1) o.material = o.material[0]; o.frustumCulled = false; } });
+  const g = new THREE.Group(); g.add(inner); scene.add(g); return g; }
+function npcAt(id, p, yaw) { const n = MO.npc[id]; if (!n) return; if (!p) { n.visible = false; return; } n.visible = true; n.position.set(p[0], groundY(p[0], p[1]), p[1]); n.rotation.y = yaw || 0; }
+function moBuild() { if (MO.built || !heroModel || !mobProto.skel || !mobProto.ape || !yards[4]) return; MO.built = true;
+  MO.npc.mont = mkHuman([0.55, 0.75, 1.0]); MO.npc.moreau = mkHuman([1.25, 1.25, 1.25], [0.25, 0.25, 0.25]);
+  MO.npc.drink = mkBeast('ape', 2.0, [0.55, 0.45, 0.35]); MO.npc.ape = mkBeast('ape', 2.2, [0.6, 0.5, 0.4]); MO.npc.sayer = mkBeast('ape', 2.6, [0.75, 0.72, 0.68]);
+  for (const k in MO.npc) if (MO.npc[k]) MO.npc[k].visible = false;
+  // шхуна Ipecacuanha (заглушка): корпус, две мачты, паруса
+  { const g = new THREE.Group(), hull = new THREE.MeshLambertMaterial({ color: 0x3b2a1e }), deck = new THREE.MeshLambertMaterial({ color: 0x9a7a52 }), sail = new THREE.MeshLambertMaterial({ color: 0xe9e0c8, side: THREE.DoubleSide });
+    const h = new THREE.Mesh(new THREE.BoxGeometry(5, 2.4, 22), hull); h.position.y = 0.6; g.add(h); const bow = new THREE.Mesh(new THREE.ConeGeometry(2.5, 6, 4), hull); bow.rotation.x = Math.PI / 2; bow.rotation.y = Math.PI / 4; bow.scale.set(1, 1, 0.5); bow.position.set(0, 0.6, 13.5); g.add(bow);
+    const d = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.2, 21), deck); d.position.y = 1.85; g.add(d);
+    for (const z of [-4, 5]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 16, 6), hull); m.position.set(0, 9.5, z); g.add(m); const s = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 1), sail); s.scale.set(1, 1, 1); const sp = new THREE.Mesh(new THREE.BoxGeometry(0.05, 10, 6.5), sail); sp.position.set(0, 9.5, z - 3.3); g.add(sp); }
+    g.position.set(0.49 * S, SEA * MAXH - 0.3, 0.16 * S); g.rotation.y = 0.2; g.visible = false; scene.add(g); MO.ship = g; }
+  // операционный стол у двери лаборатории
+  { const [lx, lz] = ENCL.lab, x = lx, z = lz - 3.2, y = groundY(x, z), g = new THREE.Group(); g.position.set(x, y, z);
+    const tb = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.1, 2.2), new THREE.MeshLambertMaterial({ color: 0x8a8a84 })); tb.position.y = 0.9; g.add(tb);
+    for (const [a, b] of [[-0.42, -1], [0.42, -1], [-0.42, 1], [0.42, 1]]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.9, 0.08), tb.material); l.position.set(a, 0.45, b); g.add(l); }
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 1.8, 8), new THREE.MeshLambertMaterial({ color: 0xf2ece0 })); body.rotation.x = Math.PI / 2; body.position.y = 1.22; g.add(body);
+    const blood = new THREE.Mesh(new THREE.CircleGeometry(0.5, 12), new THREE.MeshBasicMaterial({ color: 0x6a0e0e })); blood.rotation.x = -Math.PI / 2; blood.position.set(0.3, 0.03, 0.4); g.add(blood);
+    scene.add(g); colBox(x, z, 0.55, 1.15, 0, y, y + 1.3); MO.table = [x, y, z]; }
+  // растерзанный кролик
+  { const [x, z] = moRabbit(), y = groundY(x, z), g = new THREE.Group(); g.position.set(x, y, z);
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.25, 8, 6), new THREE.MeshLambertMaterial({ color: 0x8a7a66 })); b.scale.set(1.4, 0.6, 1); b.position.y = 0.12; g.add(b);
+    const bl = new THREE.Mesh(new THREE.CircleGeometry(0.7, 12), new THREE.MeshBasicMaterial({ color: 0x5a0a0a })); bl.rotation.x = -Math.PI / 2; bl.position.y = 0.03; g.add(bl); scene.add(g); MO.rabbit = g;
+    act(x, z, y, 'Осмотреть', () => !P.indoors && !CUT.on && moSt() === 5, () => moRabbitSeen(), 3); }
+  // тайник деда в тростнике
+  { const [x, z] = moCache(), y = groundY(x, z), g = new THREE.Group(); g.position.set(x, y, z);
+    const bx = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.6, 0.8), new THREE.MeshLambertMaterial({ color: 0x4a5a3a })); bx.position.y = 0.3; g.add(bx); const lt = new THREE.PointLight(0x6ff3ff, 1.2, 6); lt.position.y = 1; g.add(lt); scene.add(g); MO.cacheO = g;
+    act(x, z, y, 'Открыть тайник деда', () => !P.indoors && !CUT.on && moSt() === 9, () => moCacheOpen(), 2.6); }
+  moStage();
+}
+// расставить статистов под текущий шаг (после загрузки тоже)
+function moStage() { const st = moSt(), g = moGate();
+  npcAt('mont', st >= 1 && st <= 2 ? [g[0] + 2.5, g[1] - 1] : st === 6 || st === 7 ? [g[0] - 3, g[1] - 2] : null, Math.PI);
+  npcAt('moreau', st === 8 ? [g[0], g[1] + 1] : null, Math.PI);
+  npcAt('drink', null); npcAt('sayer', st >= 10 && st <= 11 ? [yards[2].x + 4, yards[2].z] : null, 2.8); npcAt('ape', st === 10 ? (() => { const [x, z] = moCache(); return [x + 3, z + 2]; })() : null, 0);
+  if (MO.ship) MO.ship.visible = st === 0; if (MO.rabbit) MO.rabbit.visible = st <= 5; if (MO.cacheO) MO.cacheO.visible = st <= 9;
+  setEnclosureOpen(st >= 7 && st <= 8); }
+function moSpawn(type, n, near, name) { const c = { id: 'mo' + mobT + Math.random(), name: name || MOBT[type].name, x: near[0], z: near[1], type, n, lvl: [MOBT[type].lvl, MOBT[type].lvl], roam: true, noRespawn: true, mobs: [] };
+  for (let k = 0; k < n; k++) { const m = mkMob(c, k); if (!m) continue; m.x = near[0] + (k - n / 2) * 2.5; m.z = near[1] + k; m.home = [m.x, m.z]; m.g.position.set(m.x, groundY(m.x, m.z), m.z); m.state = 'chase'; m.aggroT = 60; mobs.push(m); c.mobs.push(m); MO.spawned.push(m); }
+  ROAMS.push(c); return c.mobs; }
+function moDespawn() { for (const m of MO.spawned) if (!m.dead) { m.dead = true; m.deadT = 99; m.g.visible = false; if (m.bar) m.bar.sp.visible = false; } MO.spawned.length = 0; }
+function behind(d) { const p = hero.position; return [p.x + Math.sin(heroYaw) * -d, p.z + Math.cos(heroYaw) * -d]; }
+// ---------- кат-сцены ----------
+function moIntro() { STORY.flags.introDone = 1; setPhase(0.3); const sh = MO.ship.position, pe = ISLE.pierEnd, py = ISLE.pierY, isl = [S * 0.5, 0, S * 0.5];
+  const shp = [sh.x, sh.y + 3, sh.z], pier = [pe[0], py, pe[1]];
+  cutPlay([
+    { from: [isl[0] + 60, 160, isl[2] - 820], to: [isl[0] + 20, 110, isl[2] - 620], look: [isl[0], 40, isl[2] + 60], dur: 7, title: 'THE ISLAND OF DOCTOR MOREAU<small>ПРОЛОГ · ШЛЮПКА</small>', fn: () => { MO.ship.visible = true; } },
+    { from: offP(shp, -40, 14, -30), to: offP(shp, -24, 8, -18), look: shp, dur: 8, who: 'arthur', line: 'Lady Vain утонула. Восемь дней в шлюпке без воды. Двое моряков дрались за жребий и ушли за борт. Меня подобрала шхуна Ipecacuanha.' },
+    { from: offP(shp, 12, 6, 16), to: offP(shp, 8, 5, 10), look: offP(shp, 0, 1, 0), dur: 6, who: 'mont', line: 'Я Montgomery. Выхаживал вас трое суток. На борту пума, собаки и кролики для доктора. Не обращайте внимания на запах.' },
+    { from: offP(shp, 8, 5, 10), to: offP(shp, -6, 7, 12), look: offP(shp, 0, 2, -4), dur: 6, who: 'davies', line: 'Это мой корабль! Хватит! Мне этот тип на борту не нужен. Пусть катится к своему доктору или в море, мне всё равно!' },
+    { from: offP(pier, -14, 6, -16), to: offP(pier, -8, 4, -10), look: offP(pier, 4, 1, 0), dur: 7, who: 'moreau', line: 'Я не жду гостей, Montgomery. Мы не держим гостиницу. Хотя... Wade, вы сказали? Знакомая фамилия.', fn: () => { npcAt('moreau', [pe[0] + 12, pe[1] + 1], -Math.PI / 2); npcAt('mont', [pe[0] + 4, pe[1] - 1], -Math.PI / 2); } },
+    { from: offP(pier, -8, 4, -10), to: offP(pier, -4, 3, -6), look: offP(pier, 6, 1.4, 0), dur: 7, who: 'mont', line: 'Ваш дед, Edward Wade, жил на этом острове. Его дом у ограды пустует. Идёмте, покажу. И не задавайте лишних вопросов.' },
+  ], () => { placeHero(pe[0] + 1, py + 0.1, pe[1], -Math.PI / 2); npcAt('moreau', null); moSet(1); moStage(); if (MO.ship) MO.ship.visible = false;
+    setTimeout(() => toast('Джойстик слева — идти, правая половина экрана — камера'), 1500); });
+}
+function moAtGate() { const g = gp(moGate(), 1.6);
+  cutPlay([
+    { from: offP(g, -6, 3, -8), to: offP(g, -3, 2.4, -6), look: offP(g, 0, 1.5, 8), dur: 6, who: 'mont', line: 'Это ограда доктора. Внутрь не ходите. Дверь лаборатории всегда заперта, и так будет лучше для всех.', title: 'ГЛАВА 1<small>ЗАПЕРТАЯ ДВЕРЬ</small>' },
+    { from: offP(g, 6, 3, -6), to: offP(g, 4, 2.6, -8), look: offP(g, 0, 1.4, 0), dur: 7, who: 'mont', line: "Слуги у нас... своеобразные. Не пяльтесь на них. Дом вашего деда — Wade's Cottage, вон там, у тропы на восток. Ключ под камнем." },
+  ], () => moSet(2));
+}
+function moHome() { const t = homeTable();
+  cutPlay([
+    { from: offP(t, 2.6, 1.6, 2.4), to: offP(t, 1.4, 1.2, 1.2), look: offP(t, 0, 0.8, 0), dur: 5, who: 'arthur', line: 'Дом деда. Пыль, инструменты, чертежи генераторов. А в углу сундук с моими инициалами.' },
+    { from: offP(t, 0.9, 1.6, -1.2), to: offP(t, 0.4, 1.3, -0.6), look: offP(t, -1.5, 0.6, 0), dur: 6, who: 'arthur', line: 'Костюм. Броня, джетпак на спине... Дед, что ты тут строил?' },
+    { from: offP(t, 0.4, 1.3, -0.6), to: offP(t, 0.2, 1.5, -0.2), look: offP(t, -1.5, 1.2, 0), dur: 6, who: 'eho', line: 'Нейроконтакт установлен. Я ECHO, система костюма. Владелец... Arthur Wade. Наконец-то.', title: '<small>ECHO ONLINE</small>' },
+    { from: offP(t, 0.2, 1.5, -0.2), look: offP(t, -1.5, 1.2, 0), dur: 6, who: 'eho', line: 'Совет: не верь доктору. И не выходи ночью без света. Сундук у двери — там патроны и аптечки.', fn: () => setPhase(0.7) },
+  ], () => moSet(3));
+}
+function moDrink() { const [sx, sz] = moStream(), d = MO.npc.drink; if (d) { d.visible = true; d.position.set(sx - 3, groundY(sx - 3, sz), sz); d.rotation.y = Math.PI / 2; d.scale.set(1, 0.75, 1); } const b = gp([sx - 3, sz], 1);
+  cutPlay([
+    { from: offP(b, 10, 3, 6), to: offP(b, 7, 2.2, 4), look: offP(b, 0, -0.3, 0), dur: 6, who: 'arthur', line: 'Там, у воды... Человек? Он пьёт, лакая воду языком. Как зверь.', title: 'ГЛАВА 2<small>НЕЧТО В ЛЕСУ</small>' },
+    { from: offP(b, 7, 2.2, 4), to: offP(b, 5, 2, 2), look: offP(b, 0, 0.6, 0), dur: 4, who: 'eho', line: 'Он тебя заметил. Не двигайся.', fn: () => { if (d) d.scale.set(1, 1, 1); snd('growl1', 0.8); } },
+  ], () => { if (d) d.visible = false; moSet(5); say('eho', 'Ушёл в чащу. На земле следы и кровь. Пойдём посмотрим, осторожно.'); });
+}
+function moRabbitSeen() { snd('page', 0.4); moSet(6); say('eho', 'Кролик, разорван. Кто-то здесь охотится — и это не собака. Сзади! Что-то идёт за нами!');
+  setTimeout(() => { const [x, z] = behind(22); moSpawn('leo', 1, [x, z]); snd('roar_s', 0.9); }, 2500); setPhase(0.8); }
+function moGateSafe() { moDespawn(); const g = gp(moGate(), 1.6);
+  cutPlay([
+    { from: offP(g, 6, 3, -8), to: offP(g, 3, 2.4, -6), look: offP(g, -3, 1.4, -2), dur: 7, who: 'mont', line: 'Вы ходили ночью в лес?! Тут водятся... всякие. Leopard, говорите? Здесь нет леопардов. Идите спать, Wade.' },
+    { from: offP(g, 3, 2.4, -6), to: offP(g, 2, 6, -12), look: offP(g, 0, 3, 12), dur: 7, who: 'eho', line: 'Слышишь? Пума замолчала. А теперь за оградой кричит человек. Montgomery оставил ворота открытыми.', title: 'ГЛАВА 3<small>КРИК ЧЕЛОВЕКА</small>', fn: () => { snd('grunt3', 0.9); setPhase(0.82); } },
+  ], () => { moSet(7); moStage(); });
+}
+function moLab() { const t = MO.table;
+  cutPlay([
+    { from: offP(t, 3, 2.2, -3), to: offP(t, 1.8, 1.8, -1.8), look: offP(t, 0, 1.1, 0), dur: 6, who: 'arthur', line: 'На столе... тело в бинтах. Кровь. Оно ещё дышит.' },
+    { from: offP(t, 1.8, 1.8, -1.8), to: offP(t, -2, 2.2, -5), look: offP(t, 0, 1.6, -9), dur: 6, who: 'moreau', line: 'Wade! Кто вас сюда пустил?! Montgomery! Montgomery, собак!', fn: () => npcAt('moreau', [t[0], t[2] - 8], 0) },
+    { from: offP(t, -2, 2.2, -5), look: offP(t, 0, 1.6, -9), dur: 5, who: 'eho', line: 'Вывод простой: он превращает людей в зверей. И ты следующий. Беги, Arthur! В тростник!' },
+  ], () => { moSet(8); moStage(); const g = moGate(); moSpawn('hound', 3, [g[0], g[1] - 4]); snd('growl2', 1); });
+}
+function moSayer() { const s = MO.npc.sayer.position, sp = [s.x, s.y + 2, s.z];
+  cutPlay([
+    { from: offP(sp, 6, 2, 6), to: offP(sp, 4, 1.4, 4), look: sp, dur: 6, who: 'ape', line: 'Ты новый. Ты человек, как мы. Иди. Иди в хижину. Учи Закон.', title: 'ГЛАВА 4<small>ГЛАШАТАИ ЗАКОНА</small>' },
+    { from: offP(sp, 4, 1.4, 4), to: offP(sp, 2.5, 0.5, 2.5), look: sp, dur: 6, who: 'sayer', line: 'Not to go on all-Fours; that is the Law. Are we not Men?' },
+    { from: offP(sp, 2.5, 0.5, 2.5), to: offP(sp, -2.5, 0.6, 3), look: sp, dur: 6, who: 'sayer', line: 'Not to suck up Drink; that is the Law. Not to eat Flesh or Fish; that is the Law. Are we not Men?' },
+    { from: offP(sp, -2.5, 0.6, 3), to: offP(sp, -4, 1.4, 5), look: sp, dur: 6, who: 'sayer', line: 'His is the House of Pain. His is the Hand that makes. His is the Hand that wounds. His is the Hand that heals.' },
+    { from: offP(sp, -4, 4, 12), look: offP(sp, 0, -1, -12), dur: 5, who: 'eho', line: 'Лай! Moreau с собакой у входа в ущелье. Зверолюди хватают тебя — прорывайся вниз, к морю!', fn: () => snd('growl2', 1) },
+  ], () => { moSet(11); moStage(); const [x, z] = moRavine(); moSpawn('beast', 3, [x + 6, z + 10]); moSpawn('hound', 1, [x + 10, z - 20]); });
+}
+function moParley() { moDespawn(); const p = heroP(1), sea = offP(p, 18, 0, -6);
+  cutPlay([
+    { from: offP(p, -6, 3, -6), to: offP(p, -3, 2, -4), look: sea, dur: 6, who: 'arthur', line: 'Дальше только море и рифы. Лучше утонуть, чем лечь на его стол.' },
+    { from: offP(p, 6, 4, 6), look: offP(p, -10, 1, 4), dur: 7, who: 'moreau', line: 'Wade! Не глупите! Они не люди. They are not men. They are animals — humanised animals. Это просто зверьё, обученное говорить!', fn: () => npcAt('moreau', [p[0] - 14, p[2] + 4], Math.PI / 2) },
+    { from: offP(p, 6, 4, 6), look: offP(p, -10, 1, 4), dur: 1, wait: true, fn: () => moChoice() },
+  ], () => { if (!STORY.flags.parley) moParleyDone('a'); });
+}
+function moChoice() { const c = $('cutChoice'); c.style.display = 'flex'; $('cutSub').innerHTML = '';
+  c.innerHTML = '<button id="chA">Поверить и выйти на берег<small>Moreau обещает всё объяснить.</small></button><button id="chB">Плыть к рифам<small>ECHO вытащит, но доверия к тебе меньше.</small></button>';
+  $('chA').onclick = e => { e.stopPropagation(); c.style.display = 'none'; moParleyDone('a'); }; $('chB').onclick = e => { e.stopPropagation(); c.style.display = 'none'; moParleyDone('b'); }; }
+function moParleyDone(k) { STORY.flags.parley = k; cutPlay([
+    { from: heroP(4), to: heroP(9), look: heroP(0), dur: 6, who: k === 'a' ? 'moreau' : 'eho', line: k === 'a' ? 'Разумно. Отдайте ружьё Montgomery. Завтра я покажу вам лабораторию и всё объясню. Вы гость, Wade.' : 'Рифы режут как ножи. Тяну тебя к берегу, двигатели на максимум... Moreau ждёт. Похоже, придётся слушать.' },
+    { from: heroP(9), look: heroP(0), dur: 5, title: 'ГЛАВА 5 — СКОРО<small>MOREAU ОБЪЯСНЯЕТ</small>' },
+  ], () => { npcAt('moreau', null); moSet(12); moStage(); setPhase(0.25); }); }
+function moCacheOpen() { snd('latch', 0.8); snd('glass2', 0.6); for (let i = 0; i < 3; i++) invGive('crystal'); P.fuel = Math.min(100, (P.fuel || 0) + 15); STORY.flags.dash = 1;
+  toast('Тайник деда: кристаллы сыворотки. Рывок — коротко нажми «Бег»'); say('eho', 'Сыворотка в кристаллах. Твой дед прятал её от Moreau. Смотри: из-за хижин машет Ape-Man. Он зовёт нас.'); moSet(10); moStage(); }
+// ---------- цели и проверки ----------
+function moTarget() { const st = moSt(); if (CUT.on) return null;
+  if (st === 2 && P.indoors === 'home') return null; if (P.indoors) return null; const g = moGate();
+  if (st === 1) return [g[0], g[1], 'Ограда Moreau']; if (st === 2) { const [x, z] = hutFront(4.4 * HUT_K + 1.0); return [x, z, "Wade's Cottage"]; }
+  if (st === 4) { const [x, z] = moStream(); return [x, z, 'Ручей']; } if (st === 5) { const [x, z] = moRabbit(); return [x, z, 'Следы']; }
+  if (st === 6) return [g[0], g[1], 'Огни ограды']; if (st === 7 && MO.table) return [MO.table[0], MO.table[2], 'Лаборатория'];
+  if (st === 8) { const [x, z] = moCanes(); return [x, z, 'The Canes']; } if (st === 9) { const [x, z] = moCache(); return [x, z, 'Тайник деда']; }
+  if (st === 10) { const [x, z] = moRavine(); return [x, z, 'Ravine of the Huts']; } if (st === 11) { const [x, z] = moShore(); return [x, z, 'Берег у мыса']; }
+  if (st === 12) return [CAMPG.x, CAMPG.z, "Edward's Camp"]; return null; }
+function updateMoreau(dt) { moBuild(); if (!MO.built || !running || CUT.on) return; const st = moSt(), p = hero.position, dist = q => Math.hypot(q[0] - p.x, q[1] - p.z);
+  if (st === 0) { moIntro(); return; }
+  if (st === 1 && !P.indoors && dist(moGate()) < 9) moAtGate();
+  else if (st === 2 && P.indoors === 'home') moHome();
+  else if (st === 3 && !P.indoors) { moSet(4); say('eho', 'Слышишь? Из-за ограды кричит пума. Без перерыва. Так кричат, когда... режут.'); snd('roar_s', 0.6); }
+  else if (st === 4 && !P.indoors && dist(moStream()) < 16) moDrink();
+  else if (st === 6 && !P.indoors && dist(moGate()) < 14) moGateSafe();
+  else if (st === 7 && !P.indoors && dist([MO.table[0], MO.table[2]]) < 4.5) moLab();
+  else if (st === 8) { if (regionAt(p.x / S, p.z / S) === CANES.name) { MO.inCanes += dt; if (MO.inCanes > 0.2) sayOnce('canes1', 'eho', 'В тростнике собаки теряют след. Не шевелись... считаю: десять секунд.'); } else MO.inCanes = Math.max(0, MO.inCanes - dt * 0.5);
+    const live = MO.spawned.filter(m => !m.dead).length; if (MO.inCanes > 10 || (!live && MO.spawned.length)) { moDespawn(); moSet(9); say('eho', 'Собаки ушли. Тут, в тростнике, отметка деда на моей карте. Тайник!'); } }
+  else if (st === 10 && !P.indoors && dist(moRavine()) < 22) moSayer();
+  else if (st === 11 && !P.indoors && dist(moShore()) < 14) moParley();
+  else if (st === 12 && !P.indoors && CAMPG.x !== undefined && dist([CAMPG.x, CAMPG.z]) < 9) { moSet(13); say('eho', 'Лагерь деда. Палатка разорвана, костёр давно остыл. Дневник Edward найдём в главе 5.'); }
+  // пума кричит ночью, пока ворота закрыты
+  if (st >= 3 && st <= 7 && isNight() && !P.indoors && Math.random() < dt / 14) { const g = moGate(); snd('roar_s', 0.35, 0.8 + Math.random() * 0.2, g[0], g[1] + 20); }
+}
 
 // ================= ДОМ МАТВЕЯ (комната внутри избы, люк в подвал) =================
 const HOME = { x: -860, z: -960, w: 9, d: 7, h: 3.3 };
@@ -3478,7 +3744,7 @@ function buildHome() {
   { // сундук Матвея с патронами в углу у двери: первый раз — меч, дальше пополняется раз в 3 минуты
     const cx = X - W / 2 + 0.75, cz = Z - D / 2 + 0.75, cw = L(0x4a3018), iron = L(0x2a2a2a);
     box(1.0, 0.55, 0.65, cw, cx, Y + 0.28, cz, 0, false, true); box(1.04, 0.08, 0.69, iron, cx, Y + 0.5, cz); box(0.08, 0.57, 0.7, iron, cx - 0.3, Y + 0.28, cz); box(0.08, 0.57, 0.7, iron, cx + 0.3, Y + 0.28, cz);
-    act(cx + 0.2, cz + 0.85, Y, 'Открыть сундук Матвея', () => P.indoors === 'home' && !CUT.on && QUEST.step >= 1, ammoChest, 1.5);
+    act(cx + 0.2, cz + 0.85, Y, 'Открыть сундук деда', () => P.indoors === 'home' && !CUT.on && moSt() >= 3, ammoChest, 1.5);
   }
 }
 
@@ -3536,7 +3802,7 @@ function updateHomeDecor(dt) { if (!HDEC.top) return; const n = isNight(), t0 = 
   if (HDEC.lamp) { HDEC.lamp.l.intensity = n ? 1.4 + Math.sin(performance.now() / 160) * 0.06 : 0; HDEC.lamp.m.color.setHex(n ? 0xffd28a : 0x6a5a40); } }
 function deathFx() { let d = $('deathFx'); if (!d) { d = document.createElement('div'); d.id = 'deathFx'; d.style.cssText = 'position:fixed;inset:0;z-index:38;display:flex;align-items:center;justify-content:center;flex-direction:column;background:radial-gradient(circle,rgba(60,0,0,.55),rgba(0,0,0,.92));color:#ff5a5a;font:800 clamp(30px,7vw,64px) system-ui;letter-spacing:.25em;opacity:0;transition:opacity 1.2s;pointer-events:none;text-shadow:0 0 24px rgba(255,0,0,.6)'; d.innerHTML = 'ТЫ ПОГИБ<small style="font-size:.25em;color:#cfd;letter-spacing:.3em;margin-top:12px">КОСТЮМ ПЕРЕЗАПУСКАЕТСЯ…</small>'; document.body.appendChild(d); }
   d.style.transition = 'none'; d.style.opacity = 1; void d.offsetWidth; d.style.transition = 'opacity 2.4s'; setTimeout(() => d.style.opacity = 0, 900);
-  say('eho', rpick('Костюм вернул тебя домой. Не в первый раз, кстати.', 'Перезагрузка завершена. Матвей умирал реже. Шучу. Нет.', 'Ты снова у хутора. Мобы запомнили твоё лицо.')); }
+  say('eho', rpick('Костюм вернул тебя домой. Не в первый раз, кстати.', 'Перезагрузка завершена. Матвей умирал реже. Шучу. Нет.', 'Ты снова у дома деда. Звери запомнили твой запах.')); }
 function actSound(l) { if (!SND.ready || !l) return; if (/Взять|Подобрать|Забрать/.test(l)) snd(rpick('leather', 'belt'), 0.6); else if (/Положить|Поставить|Бросить|Выложить/.test(l)) snd('drop', 0.6); else if (/Нажать|кнопк|Ввести код/.test(l)) snd('switch', 0.7); else if (/Открыть|Закрыть/.test(l)) { snd('latch', 0.6); snd('creak', 0.4); }
   else if (/Завести|Заглушить/.test(l)) snd('metalclick', 0.7); else if (/Закрепить|Отцепить/.test(l)) { snd('belt', 0.7); snd('metalclick', 0.4); } else if (/Надеть|Снять|Сесть|Слезть|Встать|Сойти/.test(l)) snd(rpick('cloth1', 'cloth2', 'cloth3'), 0.6); else if (/Спуститься|Подняться/.test(l)) { snd('creak', 0.6); snd('imp_wood', 0.4); } else if (/Заправ|Починить|ремнабор/i.test(l)) snd('metalclick', 0.5); else snd('click', 0.3); }
 // ---------- Лёха, призрак Искателя №4: болтает и даёт побочное задание (жетоны) ----------
@@ -3580,6 +3846,7 @@ function buildTokens() {
     const y = q[2] !== undefined ? q[2] : groundY(q[0], q[1]) + 1.2; g.position.set(q[0], y, q[1]); scene.add(g); NPC.tokens.push({ id, g, x: q[0], y, z: q[1] }); });
 }
 function updateNpc(dt) {
+  if (true) return; // призрак Лёха из старого сюжета на острове Моро не появляется
   if (!NPC.m && mobProto.skel && yards[4] && yards[4].hutObj && CAMPS[0] && CAMPS[0].x !== undefined) { buildNpc(); buildTokens(); }
   if (NPC.mixer && NPC.m && Math.hypot(NPC.x - hero.position.x, NPC.z - hero.position.z) < 80) NPC.mixer.update(dt);
   STORY.tokens = STORY.tokens || {}; const p = hero.position;
@@ -3657,7 +3924,7 @@ function rainNoise() { const c = SFX.ctx; if (!c || WX.noise) return; const len 
 function updateWeather(dt) {
   if (CUT.on && WX.tgt > 0 && WX.r < 0.05) WX.tgt = 0; // кат-сцены без дождя
   if (PV.on) { WX.tgt = 0; WX.r = 0; }
-  WX.t -= dt; if (WX.t <= 0) { if (WX.tgt > 0) { WX.tgt = 0; WX.t = 240 + Math.random() * 300; } else if (Math.random() < 0.45 && !CUT.on && QUEST.step >= 3) { WX.tgt = Math.random() < 0.35 ? 1 : 0.6; WX.t = 120 + Math.random() * 150; } else WX.t = 180 + Math.random() * 200; }
+  WX.t -= dt; if (WX.t <= 0) { if (WX.tgt > 0) { WX.tgt = 0; WX.t = 240 + Math.random() * 300; } else if (Math.random() < 0.45 && !CUT.on && moSt() >= 9) { WX.tgt = Math.random() < 0.35 ? 1 : 0.6; WX.t = 120 + Math.random() * 150; } else WX.t = 180 + Math.random() * 200; }
   WX.r += Math.max(-dt / 12, Math.min(dt / 12, WX.tgt - WX.r));
   const r = WX.r, out = !P.indoors; WX.mesh.visible = r > 0.02 && out && FXQ > 0;
   if (WX.mesh.visible) { const c = camera.position, pa = WX.mesh.geometry.attributes.position, a = pa.array, fall = dt * 26;
@@ -3711,13 +3978,16 @@ function updateFx(dt) { const a = PFX.pts.geometry.attributes.position.array; le
   if (any) PFX.pts.geometry.attributes.position.needsUpdate = true; }
 // ================= БЕСТИАРИЙ =================
 const BEAST = [
-  ['skel', '💀', 'Пустые — те, кого остров «забрал» раньше: рабочие базы, туристы, искатели. Ходят стаями у руин и в лесу.', 'Кости плохо держат удар меча (×1,3), а пули проходят насквозь (×0,6). Бей мечом.'],
-  ['archer', '🏹', 'Пустой-стрелок. Помнит, как держать лук, — и больше ничего.', 'Стоит позади стаи. Сближайся зигзагом или снимай его первым издалека.'],
-  ['skel2', '🛡', 'Рыцари Печати охраняют заставу у старого замка. Кто-то научил их парировать.', 'Парируют серию меча — бей с паузами или стреляй. Красный замах можно пережить уклоном (короткий «Бег»).'],
-  ['toad', '🐸', 'Жабы-стражи озера. Прыгают на десятки метров и плюются ядом.', 'Под обстрелом плюют веером из трёх — уходи вбок, а не назад. Прыжок виден заранее: уклон в момент приземления.'],
-  ['ape', '❄', 'Ледяные громилы. Матвей называл их «шкафами». Самые живучие звери острова.', 'Рычит перед рывком — это твой сигнал уйти в сторону. После промаха шатается: самое время бить.'],
-  ['ghost', '👻', 'Призраки искателей. Приходят только ночью, в кровавую луну — толпой.', 'Быстрые, но хрупкие. С них падает смола-янтарь для топлива.'],
-  ['boss', '👑', 'Страж цитадели. Когда-то — Матвей Корн, Искатель №6.', 'Бросает валуны, прыгает с ударом, зовёт рыцарей на половине и четверти здоровья. Бей, когда он приземляется.']];
+  ['skel', '🐗', 'Swine-Men — свинолюди из тростника. Когда-то пели Закон вместе со всеми.', 'Ходят толпой. Бей мечом: пули их почти не берут.'],
+  ['archer', '🏹', 'Satyr-Man — помесь козла и обезьяны. Бросает копья из-за спин.', 'Стоит позади стаи. Сближайся зигзагом.'],
+  ['skel2', '🐺', 'Wolf-Men с мыса. Быстрые и умеют уклоняться.', 'Парируют серию меча — бей с паузой.'],
+  ['toad', '🦊', 'Fox-Bear — ведьма-лисомедведь с дикого берега. Прыгает и плюётся.', 'Под обстрелом плюёт веером из трёх.'],
+  ['ape', '🐂', 'Bull-Men у Fumaroles. Тот, кого Moreau не смог удержать.', 'Рычит перед рывком — уклоняйся вбок и бей в спину.'],
+  ['leo', '🐆', 'Leopard-Man. Первым нарушил Закон: пил, лакая, и ел мясо.', 'Охотится ночью. Беги к огням ограды.'],
+  ['hound', '🐕', 'Staghound — охотничьи собаки Moreau.', 'Теряют след в тростнике и в ручье.'],
+  ['ghost', '👁', 'Одичавшие. Кто забыл Закон.', 'Быстрые, но хрупкие.'],
+  ['boss', '🐾', 'The Puma. Над ней Moreau работал дольше всех.', 'Раны затягиваются. Без меха T-2.0 не победить.'],
+];
 function openBestiary() { const dp = $('diaryP'), K = STORY.kills || {};
   let h = '<h3>БЕСТИАРИЙ <button id="diaX">✕</button></h3>';
   for (const [tk, ic, lore, tip] of BEAST) { const T = MOBT[tk], n = K[tk] || 0;
@@ -3892,6 +4162,7 @@ function cryptPhys(p, ox, oz) { const R = cryptRects(), m = 0.45, inR = (r, x, z
   if (R.some(r => inR(r, p.x, oz))) { p.z = oz; return; } if (R.some(r => inR(r, ox, p.z))) { p.x = ox; return; }
   p.x = Math.max(CRYPT.x + r0[0] + m, Math.min(CRYPT.x + r0[1] - m, p.x)); p.z = Math.max(CRYPT.z + r0[2] + m, Math.min(CRYPT.z + r0[3] - m, p.z)); }
 function updateCrypt(dt) {
+  if (true) return; // крипта под замком: замка больше нет
   if (!CRYPT.ent && mobs.length > 20) buildCryptEntrance(); if (!CRYPT.built) return;
   for (const m of CRYPT.camp.mobs) if (!m.dead) { const r = CR.R3, mm = m.T.r + 0.3; m.x = Math.max(CRYPT.x + r[0] + mm, Math.min(CRYPT.x + r[1] - mm, m.x)); m.z = Math.max(CRYPT.z + r[2] + mm, Math.min(CRYPT.z + r[3] - mm, m.z)); m.g.position.x = m.x; m.g.position.z = m.z; }
   if (QUEST.step === 5 && !STORY.flags.crypt && !CUT.on && typeof sayOnce === 'function') sayOnce('cryptHint', 'eho', 'Стоп. Цитадель под печатью — Страж неуязвим, пока она цела. В дневнике Матвея: «печать держит сердце под старым замком». Ищи вход в крипту у замка, я отметила его.');
@@ -4002,8 +4273,8 @@ function updateBase(dt) { if (!BASE.g || !BASE.g.visible) return; const t = perf
 const RAFT = { g: null, x: 0, z: 0, yaw: 0, vx: 0, vz: 0, on: false, a1: null, a2: null, paddleT: 0, home: null };
 const wetAt = (x, z) => waterLevel(x, z) > groundY(x, z) + 0.45;
 function buildRaft() {
-  const cx = LakeR.cx * S, cz = LakeR.cy * S; let spot = null;
-  const a0 = Math.atan2(City.cy * S - cz, City.cx * S - cx) + 0.3; for (let k = 0; k < 6.28 && !spot; k += 0.12) for (let r = 100, a = a0 + k; r < 240; r += 2) { const x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r; if (!wetAt(x, z)) { const bx = cx + Math.cos(a) * (r - 4), bz = cz + Math.sin(a) * (r - 4); if (wetAt(bx, bz) && landAt(x + Math.cos(a) * 2, z + Math.sin(a) * 2)) spot = [bx, bz, x + Math.cos(a) * 2, z + Math.sin(a) * 2, a]; break; } }
+  if (WILD.x === undefined) return; const cx = WILD.x - 112, cz = WILD.z + 6; let spot = null; // плот у дикого берега (как у Прендика в книге)
+  const a0 = -0.05; for (let k = 0; k < 6.28 && !spot; k += 0.12) for (let r = 100, a = a0 + k; r < 240; r += 2) { const x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r; if (!wetAt(x, z)) { const bx = cx + Math.cos(a) * (r - 4), bz = cz + Math.sin(a) * (r - 4); if (wetAt(bx, bz) && landAt(x + Math.cos(a) * 2, z + Math.sin(a) * 2)) spot = [bx, bz, x + Math.cos(a) * 2, z + Math.sin(a) * 2, a]; break; } }
   if (!spot) return; const [x, z, lx, lz, a] = spot; RAFT.x = x; RAFT.z = z; RAFT.yaw = a; RAFT.home = [x, z];
   const g = new THREE.Group(), wood = new THREE.MeshLambertMaterial({ color: 0x7a5434 }), dark = new THREE.MeshLambertMaterial({ color: 0x4a321e }), rope = new THREE.MeshLambertMaterial({ color: 0xc8b48a });
   for (let i = 0; i < 7; i++) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 3.6, 8), i % 2 ? wood : dark); l.rotation.x = Math.PI / 2; l.position.set(-1.2 + i * 0.4, 0, (i % 3) * 0.08); g.add(l); }
@@ -4429,6 +4700,7 @@ function shrineUse(sh) { const alive = sh.guards ? sh.guards.mobs.filter(m => !m
   if (n === 3) { const c = CAMPS.find(q => q.id === sh.id); if (c && c.partObj) { if (QUEST.cleared[sh.id] && !(QUEST.taken && QUEST.taken[sh.id])) { c.partObj.visible = true; toast(`Печать снята: ${RELICS[sh.id].name} ждёт у костра логова`); } else toast(`Печать снята. Зачисти «${c.name}», и реликвия появится у костра`); } }
   updateQuestUI(); saveGame(); }
 function updateShrines(dt) {
+  if (true) return; // святилища старого сюжета отключены
   if (!SHRINES.length) { if (typeof CAMPS !== 'undefined' && CAMPS[0] && CAMPS[0].x !== undefined && mobProto.skel) buildShrines(); return; }
   if (P.indoors) return; const p = hero.position, t = performance.now() / 1000;
   for (const sh of SHRINES) { const done = STORY.trials[sh.id][sh.i], open = QUEST.step >= 3 && !STORY.relics[sh.id]; if (sh.open !== open) { sh.open = open; shrineLook(sh); }
@@ -4523,7 +4795,7 @@ function updateHome(dt) { if (P.indoors !== 'home' || !ind.home) return; if (QUE
   const n = typeof isNight === 'function' && isNight(); HOME.winM.color.setHex(n ? 0x152040 : 0x9fd3ff); }
 
 function updateExtra(dt) {
-  updateHitDir(dt); updateSnd(dt); updateStory(dt); updateHome(dt); updateHomeDecor(dt); updateNpc(dt); updateCraft(dt); updateWeather(dt); updateFx(dt); updateFlies(dt); updateAch(dt); updateBirds(dt); updateCrypt(dt); updateHeli(dt); updateBase(dt); updateRaft(dt); updateTrade(); updatePeaks(dt); updateShrines(dt); updateGates(dt);
+  updateHitDir(dt); updateIsle(dt); updateSnd(dt); updateStory(dt); updateHome(dt); updateHomeDecor(dt); updateNpc(dt); updateCraft(dt); updateWeather(dt); updateFx(dt); updateFlies(dt); updateAch(dt); updateBirds(dt); updateCrypt(dt); updateHeli(dt); updateBase(dt); updateRaft(dt); updateTrade(); updatePeaks(dt); updateShrines(dt); updateGates(dt);
   updateSfx(dt);
   saveT += dt; if (saveT > 12) { saveT = 0; saveGame(); }
   P.bloom = Math.max(0, (P.bloom || 0) - dt * 0.09); updatePops(dt);

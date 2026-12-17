@@ -206,10 +206,10 @@ body.riding #bJump{right:24px;bottom:112px;width:62px;height:62px}
 (function(){const T=['Прыжок в воздухе раскрывает планер','Джетпак работает, пока кнопка зажата. Кристаллы — его топливо','Под хутором есть изба с кнопкой — за ней туннель и гараж','Чем выше уровень монстра, тем больнее он бьёт','Жабы-воины прыгают на тебя издалека — держи дистанцию','C4 можно прикрепить к байку и взорвать на расстоянии','Вне боя здоровье само восстанавливается','Напиши / в чате — откроется меню команд'];let i=0;const el=document.getElementById('tip');const f=()=>{el.style.opacity=0;setTimeout(()=>{el.textContent='💡 '+T[i++%T.length];el.style.opacity=1},400)};f();setInterval(f,4000);
 const g=document.getElementById('spdTicks');let h='';for(let k=0;k<=30;k++){const a=(135+270*k/30)*Math.PI/180,r1=k%5?63:61,r2=67,x1=80+Math.cos(a)*r1,y1=78+Math.sin(a)*r1,x2=80+Math.cos(a)*r2,y2=78+Math.sin(a)*r2;h+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${k%5?'rgba(255,255,255,.35)':'#fff'}" stroke-width="${k%5?1:2}"/>`;if(k%5==0){const x=80+Math.cos(a)*48,y=78+Math.sin(a)*48+3;h+=`<text x="${x}" y="${y}" text-anchor="middle" style="font:700 8px system-ui;fill:#9aa7c2">${k*3}</text>`}}g.innerHTML=h})();
 </script>
-<script>window.APP_V="1797450939";fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"").then(t=>{t=t.trim();if(t&&t!==window.APP_V&&!sessionStorage.getItem("upd"+t)){sessionStorage.setItem("upd"+t,1);location.replace(location.pathname+"?v="+t);}}).catch(()=>{});</script>
+<script>window.APP_V="1797471824";fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"").then(t=>{t=t.trim();if(t&&t!==window.APP_V&&!sessionStorage.getItem("upd"+t)){sessionStorage.setItem("upd"+t,1);location.replace(location.pathname+"?v="+t);}}).catch(()=>{});</script>
 <script src="three.min.js"></script>
 <script src="GLTFLoader.js"></script>
 <script src="SkeletonUtils.js"></script>
-<script src="game.js?v=1797450939"></script>
+<script src="game.js?v=1797471824"></script>
 <script>if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});</script></body>
 </html>
