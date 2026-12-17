@@ -219,12 +219,18 @@ textarea:focus{border-color:#ff4b2b}
 .dots{display:flex;gap:5px;padding:6px 2px}.dots i{width:8px;height:8px;border-radius:50%;background:#ff4b2b;animation:bo 1s infinite}
 .dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
 @keyframes bo{0%,80%,100%{opacity:.3}40%{opacity:1}}
+.hd{cursor:move;touch-action:none;user-select:none;-webkit-user-select:none}
+.t.th[aria-pressed=true]{background:#ffd24a;color:#3a1a00}
+.rs{position:absolute;right:0;bottom:0;width:30px;height:30px;cursor:nwse-resize;touch-action:none;z-index:2;background:linear-gradient(135deg,transparent 50%,rgba(255,75,43,.85) 50%,rgba(255,75,43,.85) 58%,transparent 58%,transparent 70%,rgba(255,75,43,.85) 70%,rgba(255,75,43,.85) 78%,transparent 78%)}
+.fab{touch-action:none}
+.src{align-self:flex-start;font-size:12px;display:flex;flex-direction:column;gap:2px;padding:0 4px}
+.src a{color:#ffb3a1;overflow-wrap:anywhere}
 @media (prefers-reduced-motion:reduce){.dots i{animation:none}}`;
   const HTML = `
 <button class="fab" id="fab" type="button" aria-label="Открыть BUHLO" title="BUHLO (F2)">${FACE}</button>
 <section class="pan" id="pan" hidden role="dialog" aria-label="BUHLO">
   <div class="hd">${FACE}<b>BUHLO</b><small id="st">меняю игру на лету</small>
-    <button class="t" id="tc" type="button" aria-pressed="true">Чат</button><button class="t" id="tm" type="button" aria-pressed="false">Моды</button>
+    <button class="t th" id="th" type="button" aria-pressed="false" title="Думать дольше и глубже">🧠</button><button class="t" id="tc" type="button" aria-pressed="true">Чат</button><button class="t" id="tm" type="button" aria-pressed="false">Моды</button>
     <button class="x" id="x" type="button" aria-label="Закрыть">×</button></div>
   <div class="log" id="log" aria-live="polite"></div>
   <div class="mods" id="mods" hidden></div>
@@ -233,6 +239,7 @@ textarea:focus{border-color:#ff4b2b}
     <button class="b" id="mic" type="button" aria-label="Сказать голосом" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
     <button class="b go" id="go" type="submit" aria-label="Отправить"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
   </form>
+  <div class="rs" id="rs" aria-label="Изменить размер"></div>
 </section>`;
   const SEND_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
   const STOP_ICON = '<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor"/></svg>';
@@ -251,8 +258,10 @@ textarea:focus{border-color:#ff4b2b}
     const u = { host, r, $, fab: $('fab'), pan: $('pan'), log: $('log'), mods: $('mods'), q: $('q'), go: $('go'), st: $('st'), mic: $('mic') };
     const p = cfg.place || { left: '12px', top: '42%' };
     for (const k of ['left', 'right', 'top', 'bottom']) if (p[k] != null) u.fab.style[k] = p[k];
-    u.pan.style[p.right != null ? 'right' : 'left'] = '8px';
-    u.fab.addEventListener('click', open);
+    u.fab.addEventListener('click', e => { if (u.fabMoved) { u.fabMoved = false; e.preventDefault(); return; } open(); });
+    layout(u, p);
+    const th = $('th'); th.setAttribute('aria-pressed', String(!!u.L.think));
+    th.addEventListener('click', () => { u.L.think = !u.L.think; th.setAttribute('aria-pressed', String(u.L.think)); saveL(u); act(u.L.think ? 'Режим «думать» включён: отвечаю дольше, но умнее' : 'Режим «думать» выключен'); });
     $('x').addEventListener('click', close);
     $('tc').addEventListener('click', () => tab('chat'));
     $('tm').addEventListener('click', () => tab('mods'));
@@ -263,6 +272,40 @@ textarea:focus{border-color:#ff4b2b}
     });
     u.q.addEventListener('input', grow);
     return u;
+  }
+  /* ---------- окно: перетаскивание, размер, позиция кнопки (запоминаются) ---------- */
+  const LKEY = () => 'buhlo-ui:' + cfg.id;
+  function saveL(u) { try { localStorage.setItem(LKEY(), JSON.stringify(u.L)); } catch (e) {} }
+  const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
+  function placePan(u) {
+    const L = u.L, vw = innerWidth, vh = innerHeight;
+    const w = clampN(L.w || Math.min(400, vw - 16), Math.min(320, vw - 8), vw - 8), h = clampN(L.h || vh - 16, 200, vh - 8);
+    const x = clampN(L.x != null ? L.x : (u.side === 'right' ? vw - w - 8 : 8), 4 - w + 80, vw - 80), y = clampN(L.y != null ? L.y : 8, 0, vh - 44);
+    const hh = Math.max(160, Math.min(h, vh - y - 4)), ww = Math.min(w, vw - Math.max(0, x) - 4);
+    Object.assign(u.pan.style, { left: x + 'px', top: y + 'px', width: Math.max(Math.min(320, vw - 8), ww) + 'px', height: hh + 'px', right: 'auto', bottom: 'auto' });
+  }
+  function placeFab(u) { if (u.L.fx == null) return; Object.assign(u.fab.style, { left: clampN(u.L.fx, 0, innerWidth - 56) + 'px', top: clampN(u.L.fy, 28, innerHeight - 28) + 'px', right: 'auto', bottom: 'auto' }); }
+  function drag(elm, onMove, onEnd) {
+    elm.addEventListener('pointerdown', e => {
+      if (e.button > 0) return; const sx = e.clientX, sy = e.clientY; let moved = false;
+      try { elm.setPointerCapture(e.pointerId); } catch (er) {}
+      const mv = ev => { const dx = ev.clientX - sx, dy = ev.clientY - sy; if (!moved && Math.hypot(dx, dy) < 6) return; if (!moved) { moved = true; onMove(0, 0, true); } ev.preventDefault(); onMove(dx, dy, false); };
+      const up = () => { elm.removeEventListener('pointermove', mv); elm.removeEventListener('pointerup', up); elm.removeEventListener('pointercancel', up); onEnd(moved); };
+      elm.addEventListener('pointermove', mv); elm.addEventListener('pointerup', up); elm.addEventListener('pointercancel', up);
+    });
+  }
+  function layout(u, p) {
+    try { u.L = JSON.parse(localStorage.getItem(LKEY())) || {}; } catch (e) { u.L = {}; }
+    u.side = p.right != null ? 'right' : 'left'; placePan(u); placeFab(u);
+    addEventListener('resize', () => { placePan(u); placeFab(u); });
+    const hd = u.r.querySelector('.hd'); let b0;
+    // шапка двигает окно (кнопки в шапке нажимаются как обычно)
+    hd.addEventListener('pointerdown', e => { if (e.target.closest('button')) e.stopImmediatePropagation(); }, true);
+    drag(hd, (dx, dy, st) => { if (st) { const r = u.pan.getBoundingClientRect(); b0 = [r.left, r.top]; } else { u.L.x = b0[0] + dx; u.L.y = b0[1] + dy; placePan(u); } }, m => { if (m) saveL(u); });
+    // уголок меняет размер
+    drag(u.$('rs'), (dx, dy, st) => { if (st) { const r = u.pan.getBoundingClientRect(); b0 = [r.width, r.height, r.left, r.top]; u.L.x = b0[2]; u.L.y = b0[3]; } else { u.L.w = b0[0] + dx; u.L.h = b0[1] + dy; placePan(u); } }, m => { if (m) saveL(u); });
+    // кнопку BUHLO можно утащить в любое место
+    drag(u.fab, (dx, dy, st) => { if (st) { const r = u.fab.getBoundingClientRect(); b0 = [r.left, r.top + r.height / 2]; } else { u.L.fx = b0[0] + dx; u.L.fy = b0[1] + dy; placeFab(u); } }, m => { if (m) { u.fabMoved = true; saveL(u); } });
   }
   function grow() { ui.q.style.height = 'auto'; ui.q.style.height = Math.min(ui.q.scrollHeight, 110) + 'px'; }
   function tab(w) {
@@ -287,7 +330,7 @@ textarea:focus{border-color:#ff4b2b}
   function add(role, text) { if (!ui) return null; const e = el('div', 'm ' + (role === 'user' ? 'u' : 'a'), text); ui.log.append(e); scroll(); return e; }
   function act(text, bad) { if (!ui) return; ui.log.append(el('div', 'act' + (bad ? ' bad' : ''), '▸ ' + text)); scroll(); }
   function welcome() {
-    add('a', sample === null && started ? 'Чтобы я мог думать, игре нужна возможность «sample» — попроси Claude объявить её (инструкция в начале моего файла).' :
+    add('a', !C() ? 'Я умею думать только в игре, открытой на claude.ai (по ссылке на артефакт). На отдельном сайте игры у меня нет связи с Claude.' : sample === null && started ? 'Не могу связаться с Claude: разрешение не дано или это приложение не даёт играм обращаться к Claude. Открой игру по ссылке claude.ai в браузере (Safari) и разреши доступ, когда спросят.' :
       'Йо! Я BUHLO. Скажи, что добавить или поменять в игре, — сделаю прямо сейчас.');
     const c = el('div', 'chips');
     IDEAS.forEach(t => { const b = el('button', '', t); b.type = 'button'; b.addEventListener('click', () => send(t)); c.append(b); });
@@ -325,7 +368,8 @@ textarea:focus{border-color:#ff4b2b}
       '- game — объект игры с живыми ссылками; THREE — если игра на three.js;\n' +
       '- BUHLO.on(событие, fn) — подписка на события игры, например BUHLO.on("update", (dt, time) => {...}) — код каждый кадр; возвращает функцию отписки;\n' +
       '- BUHLO.say(текст) — написать игроку; BUHLO.mem — общий объект для данных модов;\n' +
-      '- код выполняется как тело async-функции: можно await и return.\n\n' +
+      '- код выполняется как тело async-функции: можно await и return.\n' +
+      (canSearch ? '- инструмент web_search — поиск в интернете, когда нужны факты, которых ты не знаешь.\n' : '') + '\n' +
       'Как работать:\n' +
       '1. Не знаешь, как что-то устроено, — сначала inspect (например Object.keys(game) или game.player). Не выдумывай имена полей.\n' +
       '2. Делай через run. Постоянные вещи (новый враг, предмет, оружие, скин, транспорт, механика, здание) — keep: true: такой мод выполняется заново при каждом запуске игры. Разовые действия (выдать золото, вылечить, телепорт, заспавнить прямо сейчас) — keep: false.\n' +
@@ -337,8 +381,22 @@ textarea:focus{border-color:#ff4b2b}
       'Уже включённые моды:\n' + list + '\n\n' +
       'Характер: свой в доску, коротко, с юмором. Отвечай на языке игрока (по умолчанию русский).';
   }
+  let canSearch = false;
   function tools() {
-    return [
+    const t = [];
+    if (canSearch) t.push({
+      name: 'web_search',
+      description: 'Найти в интернете свежие факты (вики игр, характеристики, рецепты, справку по three.js и т.п.). Возвращает краткий ответ и ссылки.',
+      inputSchema: { type: 'object', properties: { query: { type: 'string', description: 'Что искать' } }, required: ['query'] },
+      execute: async inp => {
+        const q = String(inp && inp.query || '').slice(0, 300); act('Ищу в интернете: ' + q);
+        const r = await sample('Найди в интернете и ответь кратко (до 1200 символов), по делу: ' + q, { webSearch: true, modelTier: 'default', cache: false });
+        const src = (r && r.sources || []).filter(s => /^https?:\/\//.test(s.url)).slice(0, 5);
+        if (src.length && ui) { const box = el('div', 'src'); src.forEach(s => { const a = el('a', '', s.title || s.url); a.href = s.url; a.target = '_blank'; a.rel = 'noopener'; box.append(a); }); ui.log.append(box); scroll(); }
+        return String(r && r.text || '').slice(0, 2000) + (src.length ? '\nИсточники: ' + src.map(s => s.url).join(' ') : '');
+      }
+    });
+    return t.concat([
       {
         name: 'inspect',
         description: 'Посмотреть, что сейчас в игре: вычисляет JS-выражение (доступны game, BUHLO, THREE) и возвращает краткий JSON. Используй перед изменениями, чтобы узнать устройство объектов.',
@@ -369,7 +427,7 @@ textarea:focus{border-color:#ff4b2b}
           return 'Выполнено' + (keep ? ', сохранено как мод' : '') + (v !== undefined ? '. Результат: ' + show(v) : '');
         }
       }
-    ];
+    ]);
   }
   function errText(e) {
     const c = e && e.code;
@@ -380,7 +438,7 @@ textarea:focus{border-color:#ff4b2b}
     const text = String(given != null ? given : ui.q.value).trim(); if (!text) return;
     if (given == null) { ui.q.value = ''; grow(); }
     add('user', text);
-    if (!sample) { add('a', sample === null && started ? 'Мне нужна возможность «sample», чтобы думать. Попроси Claude в чате с игрой объявить её.' : 'Секунду, подключаюсь…'); return; }
+    if (!sample) { add('a', !C() ? 'Тут я думать не могу: открой игру по ссылке на claude.ai.' : sample === null && started ? 'Нет связи с Claude: открой игру по ссылке claude.ai в браузере и разреши доступ, когда спросят.' : 'Секунду, подключаюсь…'); return; }
     hist.push({ role: 'user', content: text });
     const wait = el('div', 'dots'); wait.append(el('i'), el('i'), el('i')); ui.log.append(wait); scroll();
     let bubble = null;
@@ -390,7 +448,7 @@ textarea:focus{border-color:#ff4b2b}
     let out = '';
     try {
       const r = await sample(msgs, {
-        cache: false, signal: ac.signal, modelTier: cfg.modelTier || 'complex', tools: tools(),
+        cache: false, signal: ac.signal, modelTier: cfg.modelTier || 'complex', tools: tools(), ...(ui.L && ui.L.think ? { model: cfg.thinkModel || 'claude-opus-5-5', effort: 'high' } : {}),
         onText: ({ text: t }) => { if (!t) return; out = t; if (!bubble) { wait.remove(); bubble = add('a', ''); } bubble.textContent = t; scroll(); }
       });
       out = (r && r.text) || out;
@@ -416,7 +474,7 @@ textarea:focus{border-color:#ff4b2b}
         if (e.key === 'F2' || e.code === 'F2') { e.preventDefault(); ui.pan.hidden ? open() : close(); }
         else if (e.key === 'Escape' && !ui.pan.hidden) close();
       });
-      use('sample').then(s => { sample = s; started = true; });
+      use('sample').then(async s => { sample = s; started = true; try { canSearch = !!(s && s.limits && (await s.limits()).webSearch); } catch (e) {} });
       use('dictation').then(d => {
         if (!d) return; dict = d; let base = ''; ui.mic.hidden = false;
         const join = (a, b) => a.trim() && b.trim() ? a.replace(/\s+$/, '') + ' ' + b.trim() : (a + b).trim();
