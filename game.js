@@ -1493,14 +1493,14 @@ function update(dt) {
 let last = 0, running = false;
 function loop(t) {
   const dt = Math.min(0.05, (t - last) / 1000 || 0.016); last = t;
-  if (running) { try { update(dt); } catch (e) { if (!loop.err) { loop.err = 1; console.error('ошибка в кадре', e); } } } // одна ошибка не должна останавливать игру
+  if (running) { try { update(dt); if (window.BUHLO) BUHLO.emit('update', dt, t / 1000); } catch (e) { if (!loop.err) { loop.err = 1; console.error('ошибка в кадре', e); } } } // одна ошибка не должна останавливать игру
   renderer.render(scene, camera);
   requestAnimationFrame(loop);
 }
 let si = 0;
 function runSteps() {
   if (si >= steps.length) {
-    worldReady = true;
+    worldReady = true; buhloInit();
     hero.position.set(spawn[0], groundY(...spawn) + 0.5, spawn[1]);
     camYaw = Math.PI; // смотреть на север, на цитадель
     $('ptext').textContent = 'Мир готов'; $('pbar').style.width = '100%';
@@ -2043,6 +2043,7 @@ function explodeItem(it) {
   if (it.kind === 'bike') { it.hp = 0; it.eng = 0; wreck(it, true); if (riding() === it) dropCarry(); if (it.cargo && !it.fixed) cargoFall(it); explodeAt(x, y, z, 300 + it.fuel * 6, inside); it.fuel = 0; return; }
 }
 function hurt(dmg, from) {
+  if (window.BUHLO) BUHLO.emit('hurt', dmg, from);
   if (P.god) { P.hp = P.hpMax; return; }
   if (P.iframe > 0) { toast('Уклонился!'); return; }
   if (typeof sfx === 'function') sfx('hurt');
@@ -2053,7 +2054,7 @@ function hurt(dmg, from) {
     if (dp.x > 4000) { [rp[0], rp[1]] = pkRespawn(); rn = 'к костру на перевале'; P.cold = 100; }
     if (typeof moCheckpoint === 'function' && !P.indoors) { const c = moCheckpoint(); if (c) { rp = [c[0], c[1]]; rn = 'к последней точке'; } }
     if (carry) dropCarry(); P.pour = null; P.busyT = 0; if (P.weapon && !P.inv.includes(P.weapon)) P.weapon = null; if (P.indoors) { setInside(null); showInside(null); }
-    hero.position.set(rp[0], groundY(rp[0], rp[1]) + 0.5, rp[1]); P.vel.set(0, 0, 0); P.hp = P.hpMax; P.iframe = 3; toast('Костюм вернул тебя ' + rn); if (typeof deathFx === 'function') deathFx();
+    hero.position.set(rp[0], groundY(rp[0], rp[1]) + 0.5, rp[1]); P.vel.set(0, 0, 0); P.hp = P.hpMax; P.iframe = 3; if (window.BUHLO) BUHLO.emit('respawn'); toast('Костюм вернул тебя ' + rn); if (typeof deathFx === 'function') deathFx();
     for (const m of mobs) if (!m.dead && (m.state === 'chase' || m.state === 'charge') && Math.hypot(m.x - rp[0], m.z - rp[1]) < 60) m.state = 'home';
   }, 400);
 }
@@ -2407,7 +2408,7 @@ function loadLvl() { try { const d = JSON.parse(localStorage.getItem('island_lvl
 function saveLvl() { try { localStorage.setItem('island_lvl', JSON.stringify({ lvl: P.lvl, xp: P.xp })); } catch (e) {} }
 function gainXP(n) {
   P.xp += n; let up = false; while (P.xp >= xpNeed(P.lvl)) { P.xp -= xpNeed(P.lvl); P.lvl++; P.hpMax += 10; P.hp = P.hpMax; up = true; }
-  if (up) { sfx('lvl'); toast(`⭐ Уровень ${P.lvl}! +10 к ХП, урон сильнее`); const el = $('lvlT'); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
+  if (up) { if (window.BUHLO) BUHLO.emit('levelup', P.lvl); sfx('lvl'); toast(`⭐ Уровень ${P.lvl}! +10 к ХП, урон сильнее`); const el = $('lvlT'); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
   saveLvl(); updateXP();
 }
 function updateXP() { const el = $('lvlT'); if (!el) return; el.textContent = `УР. ${P.lvl}`; $('xpFill').style.width = (100 * P.xp / xpNeed(P.lvl)) + '%'; $('xpT').textContent = `${P.xp}/${xpNeed(P.lvl)} опыта`; }
@@ -2477,6 +2478,7 @@ function ammoDropKind() { const w = P.weapon && P.weapon.k, has = k => P.inv.som
   if (w === 'bow' || (!w && has('bow'))) return Math.random() < 0.7 ? 'arrows' : 'magak'; if (w === 'pistol') return Math.random() < 0.7 ? 'magp' : 'magak';
   if (w === 'ak' || has('ak')) return Math.random() < 0.75 ? 'magak' : 'magp'; return Math.random() < 0.5 ? 'magp' : 'magak'; }
 function killMob(m) {
+  if (window.BUHLO && !m.dead) BUHLO.emit('kill', m);
   if (m.elite) { STORY.flags.eliteKill = 1; addCoins(40); gainXP(60 * m.lvl); if (typeof sayOnce === 'function') sayOnce('elite1', 'eho', 'Вожак лёг. Без него логово рассыпается. Забирай реликвию.'); }
   if (m.T.boss && QUEST.step === 5) setTimeout(() => cutFinale(m), 2600);
   sfx('die', m.x, m.z, m); (STORY.kills || (STORY.kills = {}))[m.tk] = (STORY.kills[m.tk] || 0) + 1; if (STORY.kills[m.tk] === 1 && typeof toast === 'function') setTimeout(() => toast('💀 Новая запись в бестиарии (☰ Меню)'), 1200);
@@ -5007,4 +5009,32 @@ function updateExtra(dt) {
 applyCam(); initSettings(); if (isStandalone()) { const f = $('sFull'); if (f) f.style.display = 'none'; }
 runSteps();
 window.__game = { P, hero, steps };
+// ================= BUHLO: умный чат-ИИ, который меняет игру на лету (файл BUHLO-ingame.js пользователя) =================
+function buhloInit() {
+  if (!window.BUHLO || buhloInit.done) return; buhloInit.done = true;
+  const B = { paused: false };
+  BUHLO.init({
+    id: 'nobles-isle', name: "Noble's Isle",
+    game: { THREE, scene, camera, renderer, hero, P, mobs, MOBT, CAMPS, STORY, SHOP, GUN, NAMES, DAY, ISLE,
+      groundY, placeHero, toast, say, speak, gainXP, addCoins, spawnItem, mkItem, moSpawn, killMob, hurt, runCmd, CMDS, setPhase, isNight, saveGame,
+      get S() { return S; }, get running() { return running; }, get heroYaw() { return heroYaw; }, set heroYaw(v) { heroYaw = v; },
+      ev: code => eval(code) }, // ev видит ВСЕ внутренние переменные игры
+    about: `Noble's Isle — 3D-игра на three.js r128 по роману Уэллса «Остров доктора Моро». Герой Arthur Wade, остров Noble's Isle, зверолюди доктора Moreau.
+ВАЖНО: код игры (game.js) обёрнут в блок, его внутренние const/let снаружи НЕ видны. Самое нужное лежит в game (game.hero, game.P, game.mobs…). До ЛЮБОЙ другой внутренней переменной или функции добирайся через game.ev('выражение') — это eval внутри игры, видит всё (например game.ev('MO.npc'), game.ev('camYaw = 0'), game.ev('typeof update')). Функции игры можно оборачивать так: game.ev('const _u = updateMobs; updateMobs = function(dt){ _u(dt); /*своё*/ }') — работает только для function-объявлений.
+Координаты: метры, Y вверх. Остров S=1200 м по X и Z (0..1200). Север = +Z. Высота земли: groundY(x,z). Уровень моря SEA*MAXH ≈ 9,6 м. Ограда Моро около (708, 434), дом героя Wade's Cottage около (762, 342), причал около (650, 382).
+Герой: hero — THREE.Group (hero.position), P — состояние: P.hp/P.hpMax, P.vel, P.fuel (джетпак, 0..100 %), P.lvl/P.xp, P.god (бессмертие), P.inf (бесконечный джетпак), P.infAmmo, P.weapon {k:'pistol'|'ak'|'sword'|'bow', ammo}, P.inv (инвентарь, массив {k, n}). game.heroYaw — поворот героя (можно менять), camYaw камеры — через game.ev. placeHero(x,y,z,yaw) — телепорт.
+Валюта — монеты 🪙: SHOP.coins, addCoins(n) («золото» = монеты). Опыт: gainXP(n).
+Мобы: массив mobs, у моба m: m.x, m.z (позиция), m.g (Group модели), m.hp, m.hpMax, m.lvl, m.T (тип из MOBT: name, hp, dmg, spd, range, aggro, lvl…), m.state ('idle','chase','flee'…), m.dead. Типы MOBT: skel, archer, skel2, toad, boss, ghost, ape, leo, hound, beast, small, warden (имя зверочеловека в MOBT[type].name; список — Object.keys(game.MOBT)). Создать врагов рядом: moSpawn(type, count, [x, z], true) — сразу гонятся за героем. killMob(m) — убить. Сделать врагов сильнее: менять MOBT[type].hp/dmg/spd (действует на новых) и m.hpMax/m.hp у живых.
+Предметы: spawnItem(kind) кладёт предмет перед героем; kind: heal, crystal, pistol, ak, magp, magak, c4, repair, backpack, case, barrel, truck, bike, canister, sword, bow, arrows. mkItem(kind,x,y,z,rot) — в любой точке.
+Команды чата игры: runCmd('/god'), '/cheat', '/ammo', '/heal' и др. (CMDS).
+Время суток: setPhase(0..1) (0.3 полдень, 0.85 ночь), isNight(). Сообщение на экране: toast(текст). Реплика персонажа с озвучкой: say('eho', текст).
+Сюжет: STORY.mo.st (номер шага 0–22), лучше не трогать без просьбы.
+События BUHLO: 'update'(dt, time) каждый кадр игры; 'kill'(m) перед смертью моба; 'hurt'(dmg, from) когда героя бьют (до вычета ХП); 'levelup'(lvl); 'respawn'() после гибели героя.
+Новые 3D-объекты добавляй в scene (scene.add). Материалы — MeshStandardMaterial. Масштаб: герой 2,3 м ростом.`,
+    pause: () => { if (running) { running = false; B.paused = true; for (const k in keys) keys[k] = false; for (const k in btns) if (typeof btns[k] === 'boolean') btns[k] = false; } },
+    resume: () => { if (B.paused) { B.paused = false; running = true; } },
+    place: { left: 'max(10px, env(safe-area-inset-left))', top: '58%' }
+  });
+}
+
 }
