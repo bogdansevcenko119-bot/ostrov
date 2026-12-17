@@ -1366,7 +1366,7 @@ function update(dt) {
   const water = P.indoors ? -1e9 : waterLevel(p.x, p.z);
   P.swimming = water - p.y > 1.05;
   const slope = P.indoors ? 0 : slopeAt(p.x / S, p.z / S);
-  let speed = P.swimming ? 3.2 : P.gliding ? 10 : run ? 9 : 5.2;
+  let speed = P.swimming ? 3.2 : P.gliding ? 10 : run && !P.carryBox ? 9 : P.carryBox ? 4.2 : 5.2;
   if (P.grounded && slope > 1.0) speed *= 0.55; // крутой склон: карабкаемся
   const tx = wx * wl * speed, tz = wz * wl * speed, acc = (P.grounded || P.swimming ? 14 : P.gliding ? 5 : 3.5) * speed * dt;
   const dvx = tx - P.vel.x, dvz = tz - P.vel.z, dl = Math.hypot(dvx, dvz);
@@ -1392,7 +1392,7 @@ function update(dt) {
   }
   const vehHold = carry && (carry.kind === 'truck' || carry.kind === 'bike');
   if (jet && vehHold && !P.swimming && !P.indoors) { if (!P.jetWarn) { P.jetWarn = true; toast(carry.kind === 'bike' ? 'На байке джетпак не работает' : 'С тележкой джетпак не работает'); } } else if (!jet) P.jetWarn = false;
-  if (jet && !vehHold && !SK.riding && P.fuel > 0 && !P.swimming && !P.indoors) { P.jetting = true; P.gliding = false; P.fuel = P.inf ? 100 : Math.max(0, P.fuel - JET_BURN * (STORY.flags.jetBoost ? 0.8 : 1) * (STORY.flags.mk2 ? 0.85 : 1) * dt); P.vel.y = Math.min(Math.max(P.vel.y, 1) + (STORY.flags.jetBoost ? 39 : 30) * dt, STORY.flags.jetBoost ? 12 : 10); P.grounded = false; }
+  if (jet && !(typeof MO !== "undefined" && MO.built && !STORY.mo.suit && moSt() < 9) && !vehHold && !SK.riding && P.fuel > 0 && !P.swimming && !P.indoors) { P.jetting = true; P.gliding = false; P.fuel = P.inf ? 100 : Math.max(0, P.fuel - JET_BURN * (STORY.flags.jetBoost ? 0.8 : 1) * (STORY.flags.mk2 ? 0.85 : 1) * dt); P.vel.y = Math.min(Math.max(P.vel.y, 1) + (STORY.flags.jetBoost ? 39 : 30) * dt, STORY.flags.jetBoost ? 12 : 10); P.grounded = false; }
 
   // уклон: короткое нажатие «Бег» — рывок в сторону движения, на мгновение неуязвим
   { const rh = btns.run || keys.ShiftLeft || keys.ShiftRight; if (rh && !P.runPrev) P.runDown = performance.now(); if (!rh && P.runPrev && performance.now() - (P.runDown || 0) < 230 && !SK.riding && !riding() && !carry && P.grounded && !P.swimming && mobT - (P.dashEnd || -9) > 0.7) {
@@ -2039,6 +2039,7 @@ function hurt(dmg, from) {
     const dp = hero.position; let rp = [spawn[0], spawn[1]], rn = 'к дому деда', bd = Math.hypot(dp.x - spawn[0], dp.z - spawn[1]);
     if (!P.indoors) for (const c of CAMPS) if (QUEST.cleared[c.id]) { const d = Math.hypot(dp.x - c.x, dp.z - c.z); if (d < bd) { bd = d; rp = [c.x + 5, c.z + 4]; rn = 'к костру: ' + c.name; } } // возрождение у ближайшего зачищенного костра
     if (dp.x > 4000) { [rp[0], rp[1]] = pkRespawn(); rn = 'к костру на перевале'; P.cold = 100; }
+    if (typeof moCheckpoint === 'function' && !P.indoors) { const c = moCheckpoint(); if (c) { rp = [c[0], c[1]]; rn = 'к последней точке'; } }
     if (carry) dropCarry(); P.pour = null; P.busyT = 0; if (P.weapon && !P.inv.includes(P.weapon)) P.weapon = null; if (P.indoors) { setInside(null); showInside(null); }
     hero.position.set(rp[0], groundY(rp[0], rp[1]) + 0.5, rp[1]); P.vel.set(0, 0, 0); P.hp = P.hpMax; P.iframe = 3; toast('Костюм вернул тебя ' + rn); if (typeof deathFx === 'function') deathFx();
     for (const m of mobs) if (!m.dead && (m.state === 'chase' || m.state === 'charge') && Math.hypot(m.x - rp[0], m.z - rp[1]) < 60) m.state = 'home';
@@ -2525,7 +2526,7 @@ function updateMobs(dt) {
     if (m.state === 'leap') { m.leapT += dt; const k = Math.min(1, m.leapT / 0.7); m.x += m.lv[0] * dt; m.z += m.lv[1] * dt; m.g.position.y = mY(m) + Math.sin(Math.PI * k) * 2.2;
       if (k >= 1) { m.state = 'chase'; if (T.boss) { P.shake = 0.5; sfx('boom', m.x, m.z); } if (alive && Math.hypot(p.x - m.x, p.z - m.z) < (T.boss ? 5.5 : 2.6) && Math.abs(p.y - m.g.position.y) < 2.5) { hurt(T.leap + (m.lvl - T.lvl) * 5, T.name); mobReward(m, 2); } } }
     else {
-      const seeHero = alive && (!P.indoors || m.crypt) && Math.abs(p.y - mY(m)) < (T.boss ? 30 : 16);
+      const seeHero = alive && (!P.indoors || m.crypt) && Math.abs(p.y - mY(m)) < (T.boss ? 30 : 16) && !(typeof heroHidden === 'function' && !T.boss && heroHidden(m, d));
       // заметил героя: короткая пауза с разворотом, потом зовёт своих и бежит
       if ((m.state === 'idle' || m.state === 'home') && seeHero && d < 70 && hd < 75 && (d < T.aggro * (1 - 0.3 * (typeof WX !== 'undefined' ? WX.r : 0)) || m.aggroT > 0)) { m.state = 'alert'; m.alertT = 0.55; alertNear(m); if (SND.ready && mobT - (SND.lastAlert || -9) > 1.5) { SND.lastAlert = mobT; mobVoice(m, 'alert'); } }
       if (m.state === 'alert') { face = [dx, dz]; m.alertT -= dt; if (m.alertT <= 0) m.state = 'chase'; }
@@ -3443,10 +3444,10 @@ function updateDay(dt) {
   let L; if (ph < 0.05) L = 0.35 + ph / 0.05 * 0.65; else if (ph < 0.64) L = 1; else if (ph < 0.76) L = 1 - (ph - 0.64) / 0.12 * 0.8; else if (ph < 0.95) L = 0.2; else L = 0.2 + (ph - 0.95) / 0.05 * 0.15;
   if (STORY.ending === 'keeper') L = Math.max(L, 0.38);
   const dusk = Math.max(0, 1 - Math.abs(ph - 0.69) / 0.06) + Math.max(0, 1 - Math.abs(ph - 0.995) / 0.03) * 0.6;
-  sun.intensity = 0.95 * L; sun.color.setRGB(1, 0.94 - dusk * 0.3, 0.84 - dusk * 0.45); if (hemiL) hemiL.intensity = 0.32 + 0.43 * L;
+  sun.intensity = 0.95 * L; sun.color.setRGB(1, 0.94 - dusk * 0.3, 0.84 - dusk * 0.45); if (hemiL) hemiL.intensity = 0.16 + 0.59 * L;
   const night = 1 - Math.min(1, (L - 0.2) / 0.8);
   if (!P.indoors) { _tmpC.copy(_cDay).lerp(_cDusk, Math.min(1, dusk) * 0.7).lerp(_cNight, night); scene.fog.color.copy(_tmpC); if (scene.background && scene.background.isColor) scene.background.copy(_tmpC);
-    skyMesh.material.color.setRGB(1, 1, 1).lerp(_skyN, night * 0.92); if (dusk > 0) skyMesh.material.color.lerp(_cDusk, dusk * 0.35); scene.fog.far = 520 - night * 260; }
+    skyMesh.material.color.setRGB(1, 1, 1).lerp(_skyN, night * 0.92); if (dusk > 0) skyMesh.material.color.lerp(_cDusk, dusk * 0.35); scene.fog.far = 420 - night * 345; scene.fog.near = 30 - night * 24; } else scene.fog.near = 120;
   stars.visible = !P.indoors; stars.position.copy(camera.position); stars.material.opacity = Math.max(0, night - 0.3) * 1.3; stars.userData.moon.material.opacity = Math.max(0, night - 0.2);
   if (window.cloudsMesh) { const cm = window.cloudsMesh.material; cm.emissive.setHex(0x9aa6b4).multiplyScalar(Math.max(0.06, L * L)); cm.color.setScalar(Math.max(0.25, L)); }
   const bm = bloodMoon(); stars.userData.moon.material.color.setHex(bm ? 0xff3a2a : 0xdfe8ff); stars.userData.moon.scale.setScalar(bm ? 1.6 : 1);
@@ -3486,139 +3487,258 @@ function updateStory(dt) {
 // титул и сюжет на стартовом экране
 { if ('ontouchstart' in window && $('keys')) $('keys').style.display = 'none'; const sh = document.querySelector('#settings h3'); if (sh && sh.firstChild && sh.firstChild.nodeType === 3) sh.firstChild.textContent = 'Настройки '; const tg = document.querySelector('#start .tag'); if (tg) tg.textContent = 'ARE WE NOT MEN?'; /* текст сюжета задан в index.html */; }
 
-// ================= СЮЖЕТ «ОСТРОВ ДОКТОРА МОРО» (по Уэллсу): пролог и главы 1–4 =================
-Object.assign(WHO, { mont: { n: 'Montgomery', c: '#9fd3ff' }, moreau: { n: 'Dr. Moreau', c: '#f2f2f2' }, davies: { n: 'Captain Davies', c: '#ff9a7a' }, mling: { n: "M'ling", c: '#c9a3ff' }, sayer: { n: 'Sayer of the Law', c: '#d7c38a' }, arthur: { n: 'Arthur Wade', c: '#ffffff' }, ape: { n: 'Ape-Man', c: '#c8a070' } });
+// ================= СЮЖЕТ «NOBLE'S ISLE» (по «Острову доктора Моро» Уэллса): пролог и главы 1–4 =================
+Object.assign(WHO, { mont: { n: 'Montgomery', c: '#9fd3ff' }, moreau: { n: 'Dr. Moreau', c: '#f2f2f2' }, davies: { n: 'Captain Davies', c: '#ff9a7a' }, mling: { n: "M'ling", c: '#c9a3ff' }, sayer: { n: 'Sayer of the Law', c: '#d7c38a' }, arthur: { n: 'Arthur Wade', c: '#ffffff' }, ape: { n: 'Ape-Man', c: '#c8a070' }, dog: { n: 'Dog-Man', c: '#e0b080' }, swine: { n: 'Swine-Woman', c: '#f0a0a0' }, sailor: { n: 'Helmar', c: '#bcd' }, edw: { n: 'Edward Wade', c: '#ffd166' } });
 Object.assign(MOBT, {
   leo:   Object.assign({}, MOBT.skel2, { name: 'Leopard-Man', hp: 230, dmg: 13, spd: 6.4, aggro: 60, lvl: 3, tint: [1.0, 0.78, 0.32] }),
-  hound: Object.assign({}, MOBT.toad, { name: 'Staghound', hp: 90, dmg: 7, spd: 7.2, aggro: 70, lvl: 2, spit: false, tint: [0.62, 0.45, 0.3] }),
-  beast: Object.assign({}, MOBT.skel, { name: 'Beast Folk', aggro: 50, tint: [0.75, 0.6, 0.45] }),
+  hound: Object.assign({}, MOBT.toad, { name: 'Staghound', hp: 90, dmg: 7, spd: 7.2, aggro: 55, lvl: 2, spit: false, tint: [0.62, 0.45, 0.3] }),
+  beast: Object.assign({}, MOBT.skel, { name: 'Beast Folk', aggro: 40, tint: [0.75, 0.6, 0.45] }),
+  small: Object.assign({}, MOBT.toad, { name: 'Small Monstrosity', hp: 45, dmg: 5, spd: 6.5, h: 1.2, aggro: 22, lvl: 1, spit: false, tint: [0.5, 0.42, 0.5] }),
 });
 const moSt = () => (STORY.mo && STORY.mo.st) || 0;
-const MO = { npc: {}, spawned: [], ship: null, built: false, inCanes: 0 };
-const MOTEXT = ['Пролог', 'Иди за Montgomery к ограде Moreau', "Войди в Wade's Cottage, дом деда", 'Выйди из дома', 'Крики не дают уснуть. Уйди в лес, к ручью', 'Иди по следу в джунгли', 'Тебя выслеживают! Беги к огням ограды',
-  'Крик стал человеческим. Проберись в лабораторию за оградой', 'Беги! Спрячься в тростнике (The Canes)', 'Найди тайник деда в тростнике', 'Ape-Man зовёт в Ravine of the Huts', 'Прорвись из ущелья к морю, на мыс',
-  'Глава 5 «Moreau объясняет» — в следующей версии. Найди лагерь деда в джунглях', 'Остров открыт: охоться, ищи сундуки и кристаллы. Глава 5 — скоро'];
-function moText() { return MOTEXT[moSt()] || MOTEXT[MOTEXT.length - 1]; }
-// точки мира
+const MO = { npc: {}, spawned: [], ship: null, built: false, hideT: 0, t: 0, eye: 0 };
+// записки деда (Edward Wade): находятся по ходу глав, читаются в «Дневнике»
+const NOTES = [
+  { id: 'n1', t: 'Записка на столе', x: 'Art, если ты это читаешь, значит, Montgomery сдержал слово. Не верь Moreau, но и не зли его. Костюм в сундуке — мой последний генератор. Он думает. Говори с ним. — E.W.' },
+  { id: 'n2', t: 'Шлюпка', x: 'Мы пили росу с паруса. На шестой день Helmar сказал, что жребий справедлив. Я не стал смотреть. (обрывок вахтенного журнала Lady Vain)' },
+  { id: 'n3', t: 'Тайник в тростнике', x: 'Сыворотка Moreau оседает кристаллами у Fumaroles. Я научился её очищать: в костюме она даёт рывок. Moreau не знает. Пусть так и будет. — E.W.' },
+  { id: 'n4', t: 'Хижина в ущелье', x: 'Ape-Man зовёт меня «Пятипалым». Говорит, у Master пять пальцев, как у меня, — значит, я тоже Master. Я не стал спорить. Это может спасти мне жизнь. — E.W.' },
+  { id: 'n5', t: 'Лагерь', x: 'Они начали ходить на четвереньках, когда Moreau уехал на материк на две недели. Закон держится только на страхе. Если Moreau умрёт — остров одичает за месяц. — E.W.' },
+];
+function noteFound(id) { const n = NOTES.find(q => q.id === id); if (!n || (STORY.notes || {})[id]) return; (STORY.notes || (STORY.notes = {}))[id] = 1; if (SND.ready) { snd('page', 0.8); snd('book', 0.4); }
+  toast(`📜 Записка деда: «${n.t}» (${Object.keys(STORY.notes).length}/${NOTES.length}) — в меню «Дневник»`); say(n.x.includes('E.W.') ? 'edw' : 'arthur', n.x); saveGame(); }
+function openDiary() { const dp = $('diaryP'); let h = '<h3>ДНЕВНИК EDWARD WADE <button id="diaX">✕</button></h3>';
+  for (const n of NOTES) h += (STORY.notes || {})[n.id] ? `<div class="pg" data-id="${n.id}"><b>${n.t} ▶</b>${n.x}</div>` : '<div class="pg no"><b>???</b>Записка не найдена</div>';
+  dp.innerHTML = h; dp.classList.add('on'); $('diaX').onclick = () => dp.classList.remove('on');
+  dp.querySelectorAll('.pg[data-id]').forEach(el => el.onclick = () => { const n = NOTES.find(q => q.id === el.dataset.id); voxStop(); RADIO.q.length = 0; say('edw', n.x); }); };
+// ---------- точки мира ----------
 const moGate = () => [ENCL.cx * S, ENCL.cy * S - ENCL.half - 5];
 const moStream = () => { const [u, v] = pointAt(RiverP[0], 0.22); return [u * S + 9, v * S]; };
-const moRabbit = () => { if (!MO.rab) { const [u, v] = findLand([0.335, 0.635]); MO.rab = [u * S, v * S]; } return MO.rab; };
-const moCanes = () => { if (!MO.cn) { const [u, v] = findLand([CANES.cx, CANES.cy + 0.01]); MO.cn = [u * S, v * S]; } return MO.cn; };
-const moCache = () => { if (!MO.cache) { const [u, v] = findLand([CANES.cx - 0.045, CANES.cy + 0.03]); MO.cache = [u * S, v * S]; } return MO.cache; };
+const memo = (k, f) => MO[k] || (MO[k] = f());
+const moRabbit = () => memo('rab', () => { const [u, v] = findLand([0.335, 0.635]); return [u * S, v * S]; });
+const moTrail = i => memo('tr' + i, () => { const a = moStream(), b = moRabbit(), t = (i + 1) / 4; const [u, v] = findLand([(a[0] + (b[0] - a[0]) * t) / S + 0.006 * Math.sin(i * 2), (a[1] + (b[1] - a[1]) * t) / S]); return [u * S, v * S]; });
+const moCanes = () => memo('cn', () => { const [u, v] = findLand([CANES.cx, CANES.cy + 0.01]); return [u * S, v * S]; });
+const moCache = () => memo('cache', () => { const [u, v] = findLand([CANES.cx - 0.045, CANES.cy + 0.03]); return [u * S, v * S]; });
 const moRavine = () => [yards[1].x, yards[1].z];
-const moShore = () => { if (!MO.sh) { const [u, v] = coastPoint(HEAD.cx - 0.02, HEAD.cy, 0.002, 0.0007); MO.sh = [u * S, v * S]; } return MO.sh; };
+const moShore = () => memo('sh', () => { const [u, v] = coastPoint(HEAD.cx - 0.02, HEAD.cy, 0.002, 0.0007); return [u * S, v * S]; });
+const moSea = () => memo('sea', () => [0.47 * S, 0.075 * S]);
+const moStones = () => memo('stones', () => { const [x, z] = hutFront(4.4 * HUT_K + 6), y = yards[4], c = Math.cos(y.rot), s = Math.sin(y.rot); return [-7, 1, 8].map((k, i) => [x + c * k + s * (i - 1) * 2, z - s * k + c * (i - 1) * 2]); });
 const gp = (p, dy = 0) => [p[0], groundY(p[0], p[1]) + dy, p[1]];
-function moSet(st) { STORY.mo.st = st; updateQuestUI(); saveGame(); }
+function moSet(st) { STORY.mo.st = st; STORY.mo.cp = null; updateQuestUI(); saveGame(); }
 function setPhase(ph) { const L = DAY.len, cur = (DAY.t % L) / L; DAY.t = Math.floor(DAY.t / L) * L + ph * L + (ph < cur ? L : 0); }
-// люди и звери-«статисты»: клоны моделей (позже заменим моделями пользователя)
+function moCheckpoint() { const st = moSt(); if (st >= 14 && st <= 15) return moGate(); if (st >= 12 && st <= 13) return moStream(); if (st >= 19 && st <= 20) return moRavine(); return null; }
+// ---------- статисты (клоны моделей; заменим моделями пользователя) ----------
 function mkHuman(tint, em) { if (!heroModel) return null; const c = THREE.SkeletonUtils.clone(heroModel); c.position.set(0, heroModel.position.y, 0);
   c.traverse(o => { if (o.isMesh) { o.material = [].concat(o.material).map(mm => { const n = mm.clone(); if (n.color) n.color.multiply(new THREE.Color(...tint)); if (n.emissive) n.emissive.setRGB(...(em || [0.05, 0.05, 0.05])); return n; }); if (o.material.length === 1) o.material = o.material[0]; o.frustumCulled = false; } });
   const g = new THREE.Group(); g.add(c); scene.add(g); return g; }
 function mkBeast(model, h, tint) { const pr = mobProto[model]; if (!pr) return null; const inner = THREE.SkeletonUtils.clone(pr.sc), k = h / (pr.bh * 1.1); inner.scale.multiplyScalar(k); inner.position.set(-pr.cx * k, -pr.by * k, -pr.cz * k);
   inner.traverse(o => { if (o.isMesh) { o.material = [].concat(o.material).map(mm => { const n = mm.clone(); if (tint && n.color) n.color.setRGB(...tint); return n; }); if (o.material.length === 1) o.material = o.material[0]; o.frustumCulled = false; } });
   const g = new THREE.Group(); g.add(inner); scene.add(g); return g; }
-function npcAt(id, p, yaw) { const n = MO.npc[id]; if (!n) return; if (!p) { n.visible = false; return; } n.visible = true; n.position.set(p[0], groundY(p[0], p[1]), p[1]); n.rotation.y = yaw || 0; }
-function moBuild() { if (MO.built || !heroModel || !mobProto.skel || !mobProto.ape || !yards[4]) return; MO.built = true;
-  MO.npc.mont = mkHuman([0.55, 0.75, 1.0]); MO.npc.moreau = mkHuman([1.25, 1.25, 1.25], [0.25, 0.25, 0.25]);
-  MO.npc.drink = mkBeast('ape', 2.0, [0.55, 0.45, 0.35]); MO.npc.ape = mkBeast('ape', 2.2, [0.6, 0.5, 0.4]); MO.npc.sayer = mkBeast('ape', 2.6, [0.75, 0.72, 0.68]);
+function npcAt(id, p, yaw, y) { const n = MO.npc[id]; if (!n) return; if (!p) { n.visible = false; return; } n.visible = true; n.position.set(p[0], y !== undefined ? y : groundY(p[0], p[1]), p[1]); n.rotation.y = yaw || 0; }
+function npcAct(id, label, can, fn) { act(0, 0, 0, label, () => MO.npc[id] && MO.npc[id].visible && can(), fn, 3.2); const a = ind.acts[ind.acts.length - 1]; (MO.acts || (MO.acts = [])).push([a, id]); }
+// ---------- шхуна и шлюпка ----------
+const SHIP = { x: 0, z: 0, y: 0, rot: 0.25 };
+function buildShip() { const g = new THREE.Group(), hull = new THREE.MeshLambertMaterial({ color: 0x3b2a1e }), deck = new THREE.MeshLambertMaterial({ color: 0x9a7a52 }), sail = new THREE.MeshLambertMaterial({ color: 0xe9e0c8, side: THREE.DoubleSide }), rope = new THREE.MeshLambertMaterial({ color: 0x6b5a3a });
+  const L = 30, W = 7.5; SHIP.x = 0.50 * S; SHIP.z = 0.14 * S; SHIP.y = SEA * MAXH + 2.2;
+  const h = new THREE.Mesh(new THREE.BoxGeometry(W, 3.2, L), hull); h.position.y = -1.0; g.add(h); const bow = new THREE.Mesh(new THREE.ConeGeometry(W / 2, 7, 4), hull); bow.rotation.x = Math.PI / 2; bow.rotation.y = Math.PI / 4; bow.scale.set(1, 1, 0.55); bow.position.set(0, -0.8, L / 2 + 3); g.add(bow);
+  const d = new THREE.Mesh(new THREE.BoxGeometry(W - 0.4, 0.2, L - 0.4), deck); d.position.y = 0.55; g.add(d);
+  for (const sx of [-W / 2 + 0.1, W / 2 - 0.1]) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.0, L), hull); r.position.set(sx, 1.1, 0); g.add(r); }
+  for (const z of [-6, 6]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 20, 6), hull); m.position.set(0, 10.5, z); g.add(m); const sp = new THREE.Mesh(new THREE.BoxGeometry(0.06, 12, 7.5), sail); sp.position.set(0, 10.5, z - 3.8); g.add(sp); }
+  const cab = new THREE.Mesh(new THREE.BoxGeometry(5, 2.4, 5), deck); cab.position.set(0, 1.8, -10); g.add(cab);
+  const cage = new THREE.Group(); for (let i = 0; i < 9; i++) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2, 4), rope); b.position.set(-1.2 + (i % 3) * 1.2, 1.6, 2 + Math.floor(i / 3) * 1.1); cage.add(b); } const ctop = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.12, 3), rope); ctop.position.set(0, 2.6, 3.1); cage.add(ctop);
+  const puma = new THREE.Mesh(new THREE.SphereGeometry(0.6, 10, 8), new THREE.MeshLambertMaterial({ color: 0xb08850 })); puma.scale.set(1, 0.7, 1.8); puma.position.set(0, 1.1, 3.1); cage.add(puma); cage.position.x = 1.6; g.add(cage);
+  for (let i = 0; i < 4; i++) { const cr = new THREE.Mesh(new THREE.BoxGeometry(1, 0.8, 1), deck); cr.position.set(-2.4, 1.05, 6 + i * 1.3); g.add(cr); }
+  g.position.set(SHIP.x, SHIP.y, SHIP.z); g.rotation.y = SHIP.rot; g.visible = false; scene.add(g); MO.ship = g; SHIP.L = L; SHIP.W = W;
+  // палуба — опора для героя (как причал)
+  MO.deckCol = colBox(SHIP.x, SHIP.z, W / 2 - 0.4, L / 2 - 0.3, SHIP.rot, SHIP.y - 3, SHIP.y + 0.65); removeCol(MO.deckCol);
+  // шлюпка
+  const bg = new THREE.Group(), bm = new THREE.MeshLambertMaterial({ color: 0x7a5434 }); for (let i = -2; i <= 2; i++) { const p = new THREE.Mesh(new THREE.BoxGeometry(1.8 * Math.cos(i / 3), 0.6, 0.9), bm); p.position.set(0, 0, i * 0.85); bg.add(p); }
+  const sb = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.12, 0.4), bm); sb.position.set(0, 0.35, 0.6); bg.add(sb); bg.visible = false; scene.add(bg); MO.dinghy = bg; }
+const shipW = (lx, lz, ly = 0) => { const c = Math.cos(SHIP.rot), s = Math.sin(SHIP.rot); return [SHIP.x + lx * c + lz * s, SHIP.y + 0.65 + ly, SHIP.z - lx * s + lz * c]; };
+function deckOn(on) { if (!MO.deckCol) return; removeCol(MO.deckCol); if (on) MO.deckCol = colBox(SHIP.x, SHIP.z, SHIP.W / 2 - 0.4, SHIP.L / 2 - 0.3, SHIP.rot, SHIP.y - 3, SHIP.y + 0.65); }
+// ---------- постройка статистов и предметов ----------
+function moBuild() { if (MO.built || !heroModel || !mobProto.skel || !mobProto.ape || !yards[4] || CAMPG.x === undefined) return; MO.built = true;
+  MO.npc.mont = mkHuman([0.55, 0.75, 1.0]); MO.npc.moreau = mkHuman([1.25, 1.25, 1.25], [0.25, 0.25, 0.25]); MO.npc.davies = mkHuman([1.0, 0.55, 0.45]);
+  MO.npc.s1 = mkHuman([0.7, 0.7, 0.6]); MO.npc.s2 = mkHuman([0.6, 0.55, 0.5]);
+  MO.npc.mling = mkBeast('ape', 2.0, [0.18, 0.16, 0.2]); MO.npc.drink = mkBeast('ape', 2.0, [0.55, 0.45, 0.35]); MO.npc.ape = mkBeast('ape', 2.2, [0.6, 0.5, 0.4]);
+  MO.npc.sayer = mkBeast('ape', 2.6, [0.75, 0.72, 0.68]); MO.npc.dog = mkBeast('skel', 2.1, [0.75, 0.55, 0.35]); MO.npc.swine = mkBeast('skel', 2.0, [0.85, 0.6, 0.6]);
   for (const k in MO.npc) if (MO.npc[k]) MO.npc[k].visible = false;
-  // шхуна Ipecacuanha (заглушка): корпус, две мачты, паруса
-  { const g = new THREE.Group(), hull = new THREE.MeshLambertMaterial({ color: 0x3b2a1e }), deck = new THREE.MeshLambertMaterial({ color: 0x9a7a52 }), sail = new THREE.MeshLambertMaterial({ color: 0xe9e0c8, side: THREE.DoubleSide });
-    const h = new THREE.Mesh(new THREE.BoxGeometry(5, 2.4, 22), hull); h.position.y = 0.6; g.add(h); const bow = new THREE.Mesh(new THREE.ConeGeometry(2.5, 6, 4), hull); bow.rotation.x = Math.PI / 2; bow.rotation.y = Math.PI / 4; bow.scale.set(1, 1, 0.5); bow.position.set(0, 0.6, 13.5); g.add(bow);
-    const d = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.2, 21), deck); d.position.y = 1.85; g.add(d);
-    for (const z of [-4, 5]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 16, 6), hull); m.position.set(0, 9.5, z); g.add(m); const s = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 1), sail); s.scale.set(1, 1, 1); const sp = new THREE.Mesh(new THREE.BoxGeometry(0.05, 10, 6.5), sail); sp.position.set(0, 9.5, z - 3.3); g.add(sp); }
-    g.position.set(0.49 * S, SEA * MAXH - 0.3, 0.16 * S); g.rotation.y = 0.2; g.visible = false; scene.add(g); MO.ship = g; }
+  { const l = new THREE.PointLight(0xffb040, 1.4, 16); l.position.y = 2; if (MO.npc.mling) MO.npc.mling.add(l); MO.lantern = l; }
+  buildShip();
   // операционный стол у двери лаборатории
   { const [lx, lz] = ENCL.lab, x = lx, z = lz - 3.2, y = groundY(x, z), g = new THREE.Group(); g.position.set(x, y, z);
     const tb = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.1, 2.2), new THREE.MeshLambertMaterial({ color: 0x8a8a84 })); tb.position.y = 0.9; g.add(tb);
     for (const [a, b] of [[-0.42, -1], [0.42, -1], [-0.42, 1], [0.42, 1]]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.9, 0.08), tb.material); l.position.set(a, 0.45, b); g.add(l); }
     const body = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 1.8, 8), new THREE.MeshLambertMaterial({ color: 0xf2ece0 })); body.rotation.x = Math.PI / 2; body.position.y = 1.22; g.add(body);
     const blood = new THREE.Mesh(new THREE.CircleGeometry(0.5, 12), new THREE.MeshBasicMaterial({ color: 0x6a0e0e })); blood.rotation.x = -Math.PI / 2; blood.position.set(0.3, 0.03, 0.4); g.add(blood);
+    const lamp = new THREE.PointLight(0xffe0a0, 1.2, 9); lamp.position.set(0, 3, 0); g.add(lamp);
     scene.add(g); colBox(x, z, 0.55, 1.15, 0, y, y + 1.3); MO.table = [x, y, z]; }
-  // растерзанный кролик
+  // кролик и кровавый след
+  const bloodM = new THREE.MeshBasicMaterial({ color: 0x5a0a0a });
   { const [x, z] = moRabbit(), y = groundY(x, z), g = new THREE.Group(); g.position.set(x, y, z);
     const b = new THREE.Mesh(new THREE.SphereGeometry(0.25, 8, 6), new THREE.MeshLambertMaterial({ color: 0x8a7a66 })); b.scale.set(1.4, 0.6, 1); b.position.y = 0.12; g.add(b);
-    const bl = new THREE.Mesh(new THREE.CircleGeometry(0.7, 12), new THREE.MeshBasicMaterial({ color: 0x5a0a0a })); bl.rotation.x = -Math.PI / 2; bl.position.y = 0.03; g.add(bl); scene.add(g); MO.rabbit = g;
-    act(x, z, y, 'Осмотреть', () => !P.indoors && !CUT.on && moSt() === 5, () => moRabbitSeen(), 3); }
+    const bl = new THREE.Mesh(new THREE.CircleGeometry(0.7, 12), bloodM); bl.rotation.x = -Math.PI / 2; bl.position.y = 0.03; g.add(bl); scene.add(g); MO.rabbit = g;
+    act(x, z, y, 'Осмотреть', () => !P.indoors && !CUT.on && moSt() === 12 && MO.trail >= 3, () => moRabbitSeen(), 3); }
+  MO.trailM = []; for (let i = 0; i < 3; i++) { const [x, z] = moTrail(i), m = new THREE.Mesh(new THREE.CircleGeometry(0.45, 10), bloodM); m.rotation.x = -Math.PI / 2; m.position.set(x, groundY(x, z) + 0.05, z); scene.add(m); MO.trailM.push(m); }
   // тайник деда в тростнике
   { const [x, z] = moCache(), y = groundY(x, z), g = new THREE.Group(); g.position.set(x, y, z);
     const bx = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.6, 0.8), new THREE.MeshLambertMaterial({ color: 0x4a5a3a })); bx.position.y = 0.3; g.add(bx); const lt = new THREE.PointLight(0x6ff3ff, 1.2, 6); lt.position.y = 1; g.add(lt); scene.add(g); MO.cacheO = g;
-    act(x, z, y, 'Открыть тайник деда', () => !P.indoors && !CUT.on && moSt() === 9, () => moCacheOpen(), 2.6); }
+    act(x, z, y, 'Открыть тайник деда', () => !P.indoors && !CUT.on && moSt() === 16, () => moCacheOpen(), 2.6); }
+  // ящики на причале
+  MO.crates = []; { const [px, pz] = ISLE.pierEnd; for (let i = 0; i < 3; i++) { const x = px + 4 + i * 2.2, z = pz + 1, m = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.7, 0.9), new THREE.MeshLambertMaterial({ color: 0x8a6a42 })); m.position.set(x, ISLE.pierY + 0.35, z); scene.add(m); MO.crates.push(m);
+    act(x, z, ISLE.pierY, 'Взять ящик', () => !CUT.on && moSt() === 6 && m.visible && !MO.carry, () => { m.visible = false; MO.carry = 1; snd('imp_wood', 0.6); toast('Несёшь ящик. С грузом не побегаешь'); }, 2); } }
+  { const g = moGate(); act(g[0], g[1] + 2, groundY(g[0], g[1]), 'Поставить ящик', () => !CUT.on && moSt() === 6 && !!MO.carry, () => { MO.carry = 0; STORY.mo.crates = (STORY.mo.crates || 0) + 1; snd('imp_wood', 0.8); toast(`Ящиков у ворот: ${STORY.mo.crates}/3`); if (STORY.mo.crates >= 3) moAtGate(); else say('mling', ['Ещё. Ещё ящик. Master ждёт.', 'Последний. Тяжёлый. Пахнет... кровью.'][STORY.mo.crates - 1]); }, 3.5); }
+  MO.box = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.6, 0.8), new THREE.MeshLambertMaterial({ color: 0x8a6a42 })); MO.box.visible = false; scene.add(MO.box);
+  // камни у крыльца: под одним ключ
+  moStones().forEach(([x, z], i) => { const y = groundY(x, z); blob(B, 0, 0, 0, 0.1, DSTONE); const m = new THREE.Mesh(new THREE.DodecahedronGeometry(0.55, 0), new THREE.MeshLambertMaterial({ color: 0x8d877e })); m.scale.set(1.3, 0.6, 1); m.position.set(x, y + 0.15, z); scene.add(m);
+    act(x, z, y, 'Перевернуть камень', () => !CUT.on && moSt() === 7 && !(STORY.mo.stones || {})[i], () => { (STORY.mo.stones || (STORY.mo.stones = {}))[i] = 1; m.rotation.z = 1.3; snd('imp_soft', 0.6); if (i === 2) { toast('🔑 Ключ от дома деда!'); say('arthur', 'Ключ. Montgomery не соврал.'); moSet(8); } else toast(['Только мокрицы.', 'Пусто. Хотя... тут кто-то копал.'][i]); }, 2.2); });
+  // записки
+  { const t = homeTable(); act(t[0], t[2] + 0.3, IN_Y, 'Читать записку деда', () => P.indoors === 'home' && !CUT.on && moSt() === 9, () => { noteFound('n1'); moSet(10); setPhase(0.66); }, 1.6); }
+  { const h = yards[3]; act(h.x + 3, h.z, h.y, 'Обрывок бумаги', () => !P.indoors && !CUT.on && moSt() >= 18 && !(STORY.notes || {}).n4, () => noteFound('n4'), 2.4); }
+  act(CAMPG.x - 2, CAMPG.z, groundY(CAMPG.x, CAMPG.z), 'Записка в палатке', () => !P.indoors && !CUT.on && !(STORY.notes || {}).n5, () => noteFound('n5'), 3);
+  // разговоры
+  npcAct('mont', 'Поговорить с Montgomery', () => moSt() === 2, () => moTalkMont());
+  npcAct('mling', "Поговорить с M'ling", () => moSt() === 4, () => moTalkMling());
+  npcAct('davies', 'Заступиться за M\'ling', () => moSt() === 5, () => moDavies());
+  npcAct('dog', 'Поговорить с Dog-Man', () => moSt() === 18 && !STORY.mo.dog, () => { STORY.mo.dog = 1; say('dog', 'Ты пахнешь как Master. Но глаза у тебя... испуганные. Не бойся. Dog-Man не кусает. Закон.'); moTalkCheck(); });
+  npcAct('swine', 'Поговорить со Swine-Woman', () => moSt() === 18 && !STORY.mo.swine, () => { STORY.mo.swine = 1; say('swine', 'Ш-ш-ш. Не смотри на Leopard-Man, если встретишь. Он пил. Он ел. Он плохой. Скоро Дом Боли.'); moTalkCheck(); });
+  npcAct('sayer', 'Войти к Sayer of the Law', () => moSt() === 19, () => moSayer());
+  act(0, 0, 0, 'Посмотреть в клетку', () => moSt() === 3 && !CUT.on, () => { snd('roar_s', 0.9); say('arthur', 'Пума. Вся в бинтах. Кто будет перевязывать зверя, которого везут на... опыты?'); moSet(4); moStage(); }, 3); MO.cageA = ind.acts[ind.acts.length - 1];
   moStage();
 }
-// расставить статистов под текущий шаг (после загрузки тоже)
+function moTalkCheck() { if (STORY.mo.dog && STORY.mo.swine) { moSet(19); moStage(); say('ape', 'Теперь иди к Sayer. Он скажет Закон. Ты повторишь.'); } }
+// расставить статистов под текущий шаг
 function moStage() { const st = moSt(), g = moGate();
-  npcAt('mont', st >= 1 && st <= 2 ? [g[0] + 2.5, g[1] - 1] : st === 6 || st === 7 ? [g[0] - 3, g[1] - 2] : null, Math.PI);
-  npcAt('moreau', st === 8 ? [g[0], g[1] + 1] : null, Math.PI);
-  npcAt('drink', null); npcAt('sayer', st >= 10 && st <= 11 ? [yards[2].x + 4, yards[2].z] : null, 2.8); npcAt('ape', st === 10 ? (() => { const [x, z] = moCache(); return [x + 3, z + 2]; })() : null, 0);
-  if (MO.ship) MO.ship.visible = st === 0; if (MO.rabbit) MO.rabbit.visible = st <= 5; if (MO.cacheO) MO.cacheO.visible = st <= 9;
-  setEnclosureOpen(st >= 7 && st <= 8); }
-function moSpawn(type, n, near, name) { const c = { id: 'mo' + mobT + Math.random(), name: name || MOBT[type].name, x: near[0], z: near[1], type, n, lvl: [MOBT[type].lvl, MOBT[type].lvl], roam: true, noRespawn: true, mobs: [] };
-  for (let k = 0; k < n; k++) { const m = mkMob(c, k); if (!m) continue; m.x = near[0] + (k - n / 2) * 2.5; m.z = near[1] + k; m.home = [m.x, m.z]; m.g.position.set(m.x, groundY(m.x, m.z), m.z); m.state = 'chase'; m.aggroT = 60; mobs.push(m); c.mobs.push(m); MO.spawned.push(m); }
+  for (const k in MO.npc) npcAt(k, null);
+  const onShip = st >= 2 && st <= 5; if (MO.ship) MO.ship.visible = st <= 5; deckOn(onShip); if (MO.dinghy) MO.dinghy.visible = st <= 1;
+  if (onShip) { const sp = (k, lx, lz, yaw) => { const w = shipW(lx, lz); npcAt(k, [w[0], w[2]], SHIP.rot + yaw, w[1]); };
+    sp('mont', -1.5, -4, 0); sp('mling', 1.5, 9, Math.PI); if (st === 5) sp('davies', 0.5, 8, Math.PI); else sp('davies', 0, -10.8, 0);
+    const c = shipW(1.6, 3.1); MO.cageA.x = c[0]; MO.cageA.z = c[2]; MO.cageA.y = c[1]; }
+  if (st <= 1) { const [sx, sz] = moSea(); const y = SEA * MAXH + 0.15; MO.dinghy.position.set(sx, y, sz); npcAt('s1', [sx - 0.5, sz + 1.3], Math.PI, y + 0.2); npcAt('s2', [sx + 0.5, sz - 1.4], 0, y + 0.2); }
+  if (st === 6) { npcAt('mling', [ISLE.pierEnd[0] + 10, ISLE.pierEnd[1] - 2], Math.PI / 2, ISLE.pierY); npcAt('mont', [g[0] + 2.5, g[1] - 1], Math.PI); }
+  if (st >= 7 && st <= 8) npcAt('mont', [g[0] + 2.5, g[1] - 1], Math.PI);
+  if (st === 13 || st === 14) npcAt('mont', [g[0] - 3, g[1] - 2], Math.PI);
+  if (st === 14) npcAt('mling', [ENCL.cx * S, ENCL.cy * S], 0);
+  if (st === 17) { const [x, z] = moCache(); npcAt('ape', [x + 3, z + 2], 0); }
+  if (st >= 18 && st <= 19) { npcAt('sayer', [yards[2].x + 4, yards[2].z], 2.8); npcAt('ape', [yards[1].x + 4, yards[1].z + 2], 2.5); npcAt('dog', [yards[0].x + 4, yards[0].z], 2.2); npcAt('swine', [yards[3].x - 4, yards[3].z], 0.6); }
+  if (MO.rabbit) MO.rabbit.visible = st <= 12; if (MO.trailM) MO.trailM.forEach((m, i) => m.visible = st === 12 && (MO.trail || 0) <= i + 1);
+  if (MO.cacheO) MO.cacheO.visible = st <= 16; if (MO.crates) MO.crates.forEach((m, i) => m.visible = st < 6 || (st === 6 && i >= (STORY.mo.crates || 0) + (MO.carry ? 1 : 0)));
+  if (MO.lantern) MO.lantern.intensity = st === 14 ? 1.6 : 0;
+  setEnclosureOpen(st >= 14 && st <= 15); }
+function moSpawn(type, n, near, seek) { const c = { id: 'mo' + mobT + Math.random(), name: MOBT[type].name, x: near[0], z: near[1], type, n, lvl: [MOBT[type].lvl, MOBT[type].lvl], roam: true, noRespawn: true, mobs: [] };
+  for (let k = 0; k < n; k++) { const m = mkMob(c, k); if (!m) continue; m.x = near[0] + (k - n / 2) * 2.5; m.z = near[1] + k; m.home = [m.x, m.z]; m.g.position.set(m.x, groundY(m.x, m.z), m.z); m.state = 'chase'; m.aggroT = 60; m.seek = !!seek; mobs.push(m); c.mobs.push(m); MO.spawned.push(m); }
   ROAMS.push(c); return c.mobs; }
 function moDespawn() { for (const m of MO.spawned) if (!m.dead) { m.dead = true; m.deadT = 99; m.g.visible = false; if (m.bar) m.bar.sp.visible = false; } MO.spawned.length = 0; }
 function behind(d) { const p = hero.position; return [p.x + Math.sin(heroYaw) * -d, p.z + Math.cos(heroYaw) * -d]; }
+// ---------- скрытность: тростник, вода, темнота без фонаря ----------
+function heroHidden(m, d) { const p = hero.position, hs = Math.hypot(P.vel.x, P.vel.z), quiet = hs < 5.6 && !P.jetting;
+  if (P.swimming || waterLevel(p.x, p.z) > groundY(p.x, p.z) + 0.3) return m.T === MOBT.hound ? d > 3 : d > 9; // вода смывает запах
+  if (quiet && canesW(p.x / S, p.z / S) > 0.45) return d > 3.5;
+  if (quiet && ATM.night > 0.6 && !(STORY.mo && STORY.mo.lamp) && d > 11) return true;
+  return false; }
 // ---------- кат-сцены ----------
-function moIntro() { STORY.flags.introDone = 1; setPhase(0.3); const sh = MO.ship.position, pe = ISLE.pierEnd, py = ISLE.pierY, isl = [S * 0.5, 0, S * 0.5];
-  const shp = [sh.x, sh.y + 3, sh.z], pier = [pe[0], py, pe[1]];
+function moIntro() { STORY.flags.introDone = 1; setPhase(0.8); const [sx, sz] = moSea(), b = [sx, SEA * MAXH + 1, sz], isl = [S * 0.5, 0, S * 0.5];
+  moStage(); WX.tgt = 1; WX.t = 200;
   cutPlay([
-    { from: [isl[0] + 60, 160, isl[2] - 820], to: [isl[0] + 20, 110, isl[2] - 620], look: [isl[0], 40, isl[2] + 60], dur: 7, title: 'THE ISLAND OF DOCTOR MOREAU<small>ПРОЛОГ · ШЛЮПКА</small>', fn: () => { MO.ship.visible = true; } },
-    { from: offP(shp, -40, 14, -30), to: offP(shp, -24, 8, -18), look: shp, dur: 8, who: 'arthur', line: 'Lady Vain утонула. Восемь дней в шлюпке без воды. Двое моряков дрались за жребий и ушли за борт. Меня подобрала шхуна Ipecacuanha.' },
-    { from: offP(shp, 12, 6, 16), to: offP(shp, 8, 5, 10), look: offP(shp, 0, 1, 0), dur: 6, who: 'mont', line: 'Я Montgomery. Выхаживал вас трое суток. На борту пума, собаки и кролики для доктора. Не обращайте внимания на запах.' },
-    { from: offP(shp, 8, 5, 10), to: offP(shp, -6, 7, 12), look: offP(shp, 0, 2, -4), dur: 6, who: 'davies', line: 'Это мой корабль! Хватит! Мне этот тип на борту не нужен. Пусть катится к своему доктору или в море, мне всё равно!' },
-    { from: offP(pier, -14, 6, -16), to: offP(pier, -8, 4, -10), look: offP(pier, 4, 1, 0), dur: 7, who: 'moreau', line: 'Я не жду гостей, Montgomery. Мы не держим гостиницу. Хотя... Wade, вы сказали? Знакомая фамилия.', fn: () => { npcAt('moreau', [pe[0] + 12, pe[1] + 1], -Math.PI / 2); npcAt('mont', [pe[0] + 4, pe[1] - 1], -Math.PI / 2); } },
-    { from: offP(pier, -8, 4, -10), to: offP(pier, -4, 3, -6), look: offP(pier, 6, 1.4, 0), dur: 7, who: 'mont', line: 'Ваш дед, Edward Wade, жил на этом острове. Его дом у ограды пустует. Идёмте, покажу. И не задавайте лишних вопросов.' },
-  ], () => { placeHero(pe[0] + 1, py + 0.1, pe[1], -Math.PI / 2); npcAt('moreau', null); moSet(1); moStage(); if (MO.ship) MO.ship.visible = false;
-    setTimeout(() => toast('Джойстик слева — идти, правая половина экрана — камера'), 1500); });
+    { from: [isl[0] + 60, 160, isl[2] - 820], to: [isl[0] + 20, 110, isl[2] - 620], look: [isl[0], 40, isl[2] + 60], dur: 6, title: "NOBLE'S ISLE<small>ARE WE NOT MEN?</small>" },
+    { from: offP(b, -14, 6, -10), to: offP(b, -7, 3.5, -6), look: b, dur: 7, who: 'arthur', line: 'Lady Vain утонула. Нас трое в шлюпке. Восьмой день без воды. Я перестал считать волны.', title: '<small>ПРОЛОГ · ШЛЮПКА</small>' },
+  ], () => { placeHero(sx, SEA * MAXH + 0.6, sz, 0); moSet(1); MO.t = 0; });
 }
-function moAtGate() { const g = gp(moGate(), 1.6);
+function moSailors(stop) { const [sx, sz] = moSea(), b = [sx, SEA * MAXH + 1.2, sz];
   cutPlay([
-    { from: offP(g, -6, 3, -8), to: offP(g, -3, 2.4, -6), look: offP(g, 0, 1.5, 8), dur: 6, who: 'mont', line: 'Это ограда доктора. Внутрь не ходите. Дверь лаборатории всегда заперта, и так будет лучше для всех.', title: 'ГЛАВА 1<small>ЗАПЕРТАЯ ДВЕРЬ</small>' },
-    { from: offP(g, 6, 3, -6), to: offP(g, 4, 2.6, -8), look: offP(g, 0, 1.4, 0), dur: 7, who: 'mont', line: "Слуги у нас... своеобразные. Не пяльтесь на них. Дом вашего деда — Wade's Cottage, вон там, у тропы на восток. Ключ под камнем." },
-  ], () => moSet(2));
+    { from: offP(b, 5, 2.5, 5), to: offP(b, 3, 2, 3), look: b, dur: 6, who: 'sailor', line: stop ? 'Пусти, Wade! Жребий честный! Кто-то должен...' : 'Жребий честный, Wade. Отвернись.', fn: () => { snd('grunt3', 0.8); snd('swing1', 0.6); } },
+    { from: offP(b, 3, 2, 3), to: offP(b, -4, 3, 2), look: offP(b, 2, 0, 0), dur: 5, who: 'arthur', line: stop ? 'Я вцепился в него, но лодку качнуло. Они сцепились — и оба ушли за борт.' : 'Я закрыл глаза. Всплеск. Ещё один. Когда я открыл их, в шлюпке я был один.', fn: () => { snd('whoosh', 0.6); setTimeout(() => { npcAt('s1', null); npcAt('s2', null); sfx('splash'); }, 1500); } },
+    { from: offP(b, -4, 3, 2), to: offP(b, -4, 30, 2), look: b, dur: 6, fade: true, who: 'arthur', line: 'Потом был парус. Чьи-то руки. Солёная вода в горле. И запах... зверинца.' },
+  ], () => { STORY.flags.sailors = stop ? 'stop' : 'look'; noteFound('n2'); moSet(2); moStage(); setPhase(0.3); WX.tgt = 0; const w = shipW(-1.5, -1.5); placeHero(w[0], w[1] + 0.1, w[2], SHIP.rot + Math.PI); });
+}
+function moTalkMont() { const w = shipW(-1.5, -4, 1.6);
+  cutPlay([
+    { from: offP(w, 3, 0.4, 3), look: w, dur: 6, who: 'mont', line: 'Очнулись? Я Montgomery. Трое суток отпаивал вас бульоном. Шхуна Ipecacuanha, идём на остров. Без названия на картах.', title: '<small>ШХУНА IPECACUANHA</small>' },
+    { from: offP(w, -3, 0.6, 2), look: w, dur: 6, who: 'arthur', line: 'Wade. Arthur Wade. Чей это зверинец на палубе?' },
+    { from: offP(w, 3, 0.4, 3), look: w, dur: 6, who: 'mont', line: 'Груз для доктора. Пума, собаки, кролики. Не ходите к клетке... впрочем, ходите. Всё равно пойдёте. Wade, говорите? Хм.' },
+  ], () => { moSet(3); moStage(); });
+}
+function moTalkMling() { const n = MO.npc.mling.position, w = [n.x, n.y + 1.5, n.z];
+  cutPlay([
+    { from: offP(w, 2.5, 0.3, 2.5), look: w, dur: 5, who: 'arthur', line: 'Его лицо... Глаза светятся в темноте. Уши заострённые. Он кормит собак руками.' },
+    { from: offP(w, 1.6, 0.2, 1.6), look: w, dur: 5, who: 'mling', line: "M'ling. Слуга Montgomery. Ты... не бей. Капитан бьёт. Ты не бей." },
+  ], () => { moSet(5); moStage(); setTimeout(() => { snd('imp_punch', 0.9); snd('grunt2', 0.8); say('davies', 'Опять твоя рожа у меня на палубе?! Пшёл вон, урод!'); }, 600); });
+}
+function moDavies() { const n = MO.npc.davies.position, w = [n.x, n.y + 1.6, n.z];
+  cutPlay([
+    { from: offP(w, 3, 0.2, 2), look: w, dur: 5, who: 'arthur', line: 'Оставьте его, капитан! Он вам ничего не сделал.', fn: () => snd('imp_punch', 0.7) },
+    { from: offP(w, -2.5, 0.4, 3), look: w, dur: 6, who: 'davies', line: 'Это МОЙ корабль! Ты, Montgomery и ваш урод — все вон! Остров? Вот и плыви к нему!' },
+    { from: offP(w, -6, 4, 6), look: offP(w, 4, -2, 0), dur: 4, fade: true, fn: () => { snd('whoosh', 0.7); sfx('splash'); } },
+    { from: [ISLE.pierEnd[0] - 14, ISLE.pierY + 6, ISLE.pierEnd[1] - 16], to: [ISLE.pierEnd[0] - 8, ISLE.pierY + 4, ISLE.pierEnd[1] - 10], look: [ISLE.pierEnd[0] + 4, ISLE.pierY + 1, ISLE.pierEnd[1]], dur: 7, who: 'moreau', line: 'Я не жду гостей, Montgomery. Мы не гостиница. Хотя... Wade? Внук Edward? Что ж. Пусть остаётся. Пока.', title: '<small>NOBLE\'S ISLE</small>', fn: () => { MO.ship.visible = false; deckOn(false); npcAt('moreau', [ISLE.pierEnd[0] + 12, ISLE.pierEnd[1] + 1], -Math.PI / 2, ISLE.pierY); npcAt('mont', [ISLE.pierEnd[0] + 4, ISLE.pierEnd[1] - 1], -Math.PI / 2, ISLE.pierY); } },
+    { from: [ISLE.pierEnd[0] - 6, ISLE.pierY + 3, ISLE.pierEnd[1] - 6], look: [ISLE.pierEnd[0] + 6, ISLE.pierY + 1.4, ISLE.pierEnd[1]], dur: 6, who: 'mont', line: "M'ling, ящики. Wade, помогите ему — руки у вас есть. Отнесите груз к воротам ограды. И не задавайте вопросов.", must: true },
+  ], () => { const pe = ISLE.pierEnd; placeHero(pe[0] + 1, ISLE.pierY + 0.1, pe[1], -Math.PI / 2); moSet(6); moStage(); });
+}
+function moAtGate() { MO.carry = 0; const g = gp(moGate(), 1.6);
+  cutPlay([
+    { from: offP(g, -6, 3, -8), to: offP(g, -3, 2.4, -6), look: offP(g, 0, 1.5, 8), dur: 6, who: 'mont', line: 'Это ограда доктора. Внутрь не ходите. Дверь всегда заперта, и так будет лучше для всех.', title: 'ГЛАВА 1<small>ЗАПЕРТАЯ ДВЕРЬ</small>' },
+    { from: offP(g, 6, 3, -6), to: offP(g, 4, 2.6, -8), look: offP(g, 0, 1.4, 0), dur: 7, who: 'mont', line: "Ваш дед жил в Wade's Cottage, на восток по тропе. Ключ он прятал под камнем у крыльца. Под каким — не помню. Спокойной ночи, если получится." },
+  ], () => { moSet(7); moStage(); });
 }
 function moHome() { const t = homeTable();
   cutPlay([
-    { from: offP(t, 2.6, 1.6, 2.4), to: offP(t, 1.4, 1.2, 1.2), look: offP(t, 0, 0.8, 0), dur: 5, who: 'arthur', line: 'Дом деда. Пыль, инструменты, чертежи генераторов. А в углу сундук с моими инициалами.' },
-    { from: offP(t, 0.9, 1.6, -1.2), to: offP(t, 0.4, 1.3, -0.6), look: offP(t, -1.5, 0.6, 0), dur: 6, who: 'arthur', line: 'Костюм. Броня, джетпак на спине... Дед, что ты тут строил?' },
-    { from: offP(t, 0.4, 1.3, -0.6), to: offP(t, 0.2, 1.5, -0.2), look: offP(t, -1.5, 1.2, 0), dur: 6, who: 'eho', line: 'Нейроконтакт установлен. Я ECHO, система костюма. Владелец... Arthur Wade. Наконец-то.', title: '<small>ECHO ONLINE</small>' },
-    { from: offP(t, 0.2, 1.5, -0.2), look: offP(t, -1.5, 1.2, 0), dur: 6, who: 'eho', line: 'Совет: не верь доктору. И не выходи ночью без света. Сундук у двери — там патроны и аптечки.', fn: () => setPhase(0.7) },
-  ], () => moSet(3));
+    { from: offP(t, 2.6, 1.6, 2.4), to: offP(t, 1.4, 1.2, 1.2), look: offP(t, 0, 0.8, 0), dur: 5, who: 'arthur', line: 'Дом деда. Пыль, инструменты, чертежи генераторов. В углу сундук с моими инициалами.' },
+    { from: offP(t, 0.9, 1.6, -1.2), to: offP(t, 0.4, 1.3, -0.6), look: offP(t, -1.5, 0.6, 0), dur: 6, who: 'arthur', line: 'Костюм. Броня, ранец на спине... Дед, что ты тут строил?' },
+    { from: offP(t, 0.4, 1.3, -0.6), to: offP(t, 0.2, 1.5, -0.2), look: offP(t, -1.5, 1.2, 0), dur: 6, who: 'eho', line: 'Нейроконтакт установлен. Я ECHO, система костюма. Владелец: Arthur Wade. Наконец-то.', title: '<small>ECHO ONLINE</small>' },
+    { from: offP(t, 0.2, 1.5, -0.2), look: offP(t, -1.5, 1.2, 0), dur: 6, who: 'eho', line: 'Фонарь включается кнопкой с фонариком. Ночью без света тебя хуже видно. И ещё: на столе записка от Edward.' },
+  ], () => { STORY.mo.suit = 1; moSet(9); });
 }
 function moDrink() { const [sx, sz] = moStream(), d = MO.npc.drink; if (d) { d.visible = true; d.position.set(sx - 3, groundY(sx - 3, sz), sz); d.rotation.y = Math.PI / 2; d.scale.set(1, 0.75, 1); } const b = gp([sx - 3, sz], 1);
   cutPlay([
     { from: offP(b, 10, 3, 6), to: offP(b, 7, 2.2, 4), look: offP(b, 0, -0.3, 0), dur: 6, who: 'arthur', line: 'Там, у воды... Человек? Он пьёт, лакая воду языком. Как зверь.', title: 'ГЛАВА 2<small>НЕЧТО В ЛЕСУ</small>' },
     { from: offP(b, 7, 2.2, 4), to: offP(b, 5, 2, 2), look: offP(b, 0, 0.6, 0), dur: 4, who: 'eho', line: 'Он тебя заметил. Не двигайся.', fn: () => { if (d) d.scale.set(1, 1, 1); snd('growl1', 0.8); } },
-  ], () => { if (d) d.visible = false; moSet(5); say('eho', 'Ушёл в чащу. На земле следы и кровь. Пойдём посмотрим, осторожно.'); });
+  ], () => { if (d) d.visible = false; MO.trail = 0; moSet(12); moStage(); say('eho', 'Ушёл в чащу. На листьях кровь. Иди по каплям, они светятся в фонаре.'); });
 }
-function moRabbitSeen() { snd('page', 0.4); moSet(6); say('eho', 'Кролик, разорван. Кто-то здесь охотится — и это не собака. Сзади! Что-то идёт за нами!');
-  setTimeout(() => { const [x, z] = behind(22); moSpawn('leo', 1, [x, z]); snd('roar_s', 0.9); }, 2500); setPhase(0.8); }
+function moRabbitSeen() { snd('page', 0.4); moSet(13); say('eho', 'Кролик. Разорван и выпит. Кто-то здесь пьёт кровь... Сзади! Беги к огням ограды!');
+  STORY.mo.cp = null; setTimeout(() => { const [x, z] = behind(24); moSpawn('leo', 1, [x, z]); snd('roar_s', 0.9); }, 2200);
+  // засада мелких тварей на полпути
+  MO.amb = 0; setPhase(0.82); }
 function moGateSafe() { moDespawn(); const g = gp(moGate(), 1.6);
   cutPlay([
-    { from: offP(g, 6, 3, -8), to: offP(g, 3, 2.4, -6), look: offP(g, -3, 1.4, -2), dur: 7, who: 'mont', line: 'Вы ходили ночью в лес?! Тут водятся... всякие. Leopard, говорите? Здесь нет леопардов. Идите спать, Wade.' },
-    { from: offP(g, 3, 2.4, -6), to: offP(g, 2, 6, -12), look: offP(g, 0, 3, 12), dur: 7, who: 'eho', line: 'Слышишь? Пума замолчала. А теперь за оградой кричит человек. Montgomery оставил ворота открытыми.', title: 'ГЛАВА 3<small>КРИК ЧЕЛОВЕКА</small>', fn: () => { snd('grunt3', 0.9); setPhase(0.82); } },
-  ], () => { moSet(7); moStage(); });
+    { from: offP(g, 6, 3, -8), to: offP(g, 3, 2.4, -6), look: offP(g, -3, 1.4, -2), dur: 7, who: 'mont', line: 'Вы ходили ночью в лес?! Леопард, говорите? Здесь нет леопардов, Wade. Идите спать.' },
+    { from: offP(g, 3, 2.4, -6), to: offP(g, 2, 6, -12), look: offP(g, 0, 3, 12), dur: 7, who: 'eho', line: "Пума за оградой замолчала. Теперь кричит человек. Ворота открыты, но во дворе M'ling с фонарём. Не попадайся ему на глаза.", title: 'ГЛАВА 3<small>КРИК ЧЕЛОВЕКА</small>', fn: () => { snd('grunt3', 0.9); setPhase(0.84); } },
+  ], () => { moSet(14); moStage(); MO.pat = 0; MO.eye = 0; });
 }
-function moLab() { const t = MO.table;
+function moLab() { const t = MO.table; npcAt('mling', null);
   cutPlay([
-    { from: offP(t, 3, 2.2, -3), to: offP(t, 1.8, 1.8, -1.8), look: offP(t, 0, 1.1, 0), dur: 6, who: 'arthur', line: 'На столе... тело в бинтах. Кровь. Оно ещё дышит.' },
-    { from: offP(t, 1.8, 1.8, -1.8), to: offP(t, -2, 2.2, -5), look: offP(t, 0, 1.6, -9), dur: 6, who: 'moreau', line: 'Wade! Кто вас сюда пустил?! Montgomery! Montgomery, собак!', fn: () => npcAt('moreau', [t[0], t[2] - 8], 0) },
-    { from: offP(t, -2, 2.2, -5), look: offP(t, 0, 1.6, -9), dur: 5, who: 'eho', line: 'Вывод простой: он превращает людей в зверей. И ты следующий. Беги, Arthur! В тростник!' },
-  ], () => { moSet(8); moStage(); const g = moGate(); moSpawn('hound', 3, [g[0], g[1] - 4]); snd('growl2', 1); });
+    { from: offP(t, 3, 2.2, -3), to: offP(t, 1.8, 1.8, -1.8), look: offP(t, 0, 1.1, 0), dur: 6, who: 'arthur', line: 'На столе тело в бинтах. Кровь на полу. Оно ещё дышит. И... у него человеческие руки.' },
+    { from: offP(t, 1.8, 1.8, -1.8), to: offP(t, -2, 2.2, -5), look: offP(t, 0, 1.6, -9), dur: 6, who: 'moreau', line: 'Wade! Кто вас сюда пустил?! Montgomery! Собак!', fn: () => npcAt('moreau', [t[0], t[2] - 8], 0) },
+    { from: offP(t, -2, 2.2, -5), look: offP(t, 0, 1.6, -9), dur: 5, who: 'eho', line: 'Он превращает людей в зверей, и ты следующий. Беги! Собаки идут по запаху: тростник и вода собьют их со следа.' },
+  ], () => { moSet(15); moStage(); const g = moGate(); moSpawn('hound', 3, [g[0], g[1] - 4], true); snd('growl2', 1); MO.lost = 0; });
 }
-function moSayer() { const s = MO.npc.sayer.position, sp = [s.x, s.y + 2, s.z];
+function moCacheOpen() { snd('latch', 0.8); snd('glass2', 0.6); for (let i = 0; i < 3; i++) invGive('crystal'); P.fuel = Math.min(100, (P.fuel || 0) + 15); STORY.flags.dash = 1; noteFound('n3');
+  toast('Тайник деда: кристаллы сыворотки. Рывок — коротко нажми «Бег»'); setTimeout(() => say('eho', 'Смотри: за тростником кто-то машет. Обезьяноподобный. Он зовёт.'), 4000); moSet(17); moStage(); }
+function moApe() { const a = MO.npc.ape.position, w = [a.x, a.y + 1.5, a.z];
   cutPlay([
-    { from: offP(sp, 6, 2, 6), to: offP(sp, 4, 1.4, 4), look: sp, dur: 6, who: 'ape', line: 'Ты новый. Ты человек, как мы. Иди. Иди в хижину. Учи Закон.', title: 'ГЛАВА 4<small>ГЛАШАТАИ ЗАКОНА</small>' },
-    { from: offP(sp, 4, 1.4, 4), to: offP(sp, 2.5, 0.5, 2.5), look: sp, dur: 6, who: 'sayer', line: 'Not to go on all-Fours; that is the Law. Are we not Men?' },
-    { from: offP(sp, 2.5, 0.5, 2.5), to: offP(sp, -2.5, 0.6, 3), look: sp, dur: 6, who: 'sayer', line: 'Not to suck up Drink; that is the Law. Not to eat Flesh or Fish; that is the Law. Are we not Men?' },
-    { from: offP(sp, -2.5, 0.6, 3), to: offP(sp, -4, 1.4, 5), look: sp, dur: 6, who: 'sayer', line: 'His is the House of Pain. His is the Hand that makes. His is the Hand that wounds. His is the Hand that heals.' },
-    { from: offP(sp, -4, 4, 12), look: offP(sp, 0, -1, -12), dur: 5, who: 'eho', line: 'Лай! Moreau с собакой у входа в ущелье. Зверолюди хватают тебя — прорывайся вниз, к морю!', fn: () => snd('growl2', 1) },
-  ], () => { moSet(11); moStage(); const [x, z] = moRavine(); moSpawn('beast', 3, [x + 6, z + 10]); moSpawn('hound', 1, [x + 10, z - 20]); });
+    { from: offP(w, 3, 0.5, 3), look: w, dur: 6, who: 'ape', line: 'Ты новый. Пять пальцев, как у меня. Ты человек, как мы. Собаки ушли. Иди за мной. В хижины. Учить Закон.', title: 'ГЛАВА 4<small>ГЛАШАТАИ ЗАКОНА</small>' },
+  ], () => { moSet(18); moStage(); const [x, z] = moRavine(); placeHero(x + 12, groundY(x + 12, z - 14), z - 14, 0); say('ape', 'Это наши хижины. Поговори с Dog-Man и Swine-Woman. Они добрые. Потом Sayer.'); });
+}
+// Sayer: игрок сам отвечает рефреном Закона
+const LAW = [['Not to go on all-Fours; that is the Law.', 'Are we not Men?', 'Я не на четвереньках'], ['Not to suck up Drink; that is the Law.', 'Are we not Men?', 'Я пью как хочу'], ['Not to eat Fish or Flesh; that is the Law.', 'Are we not Men?', 'Я хочу есть'], ['Not to chase other Men; that is the Law.', 'Are we not Men?', 'Я не охочусь']];
+function moSayer() { STORY.mo.lawOk = 0; STORY.mo.lawI = 0; moLawLine(); }
+function moLawLine() { const i = STORY.mo.lawI, s = MO.npc.sayer.position, sp = [s.x, s.y + 2, s.z];
+  if (i >= LAW.length) return moLawEnd();
+  const [rule, good, bad] = LAW[i]; cutPlay([
+    { from: offP(sp, 4 - i, 1 + i * 0.2, 4), to: offP(sp, 2.5, 0.6, 2.5), look: sp, dur: 4, who: 'sayer', line: rule, title: i ? '' : '<small>SAYER OF THE LAW</small>' },
+    { from: offP(sp, 2.5, 0.6, 2.5), look: sp, dur: 1, wait: true, fn: () => { const c = $('cutChoice'); c.style.display = 'flex'; $('cutSub').innerHTML = '<b style="color:#d7c38a">Твой ответ</b>Все смотрят на тебя.';
+      const opts = Math.random() < 0.5 ? [good, bad] : [bad, good]; c.innerHTML = opts.map((o, k) => `<button id="law${k}">${o}</button>`).join('');
+      opts.forEach((o, k) => $('law' + k).onclick = e => { e.stopPropagation(); c.style.display = 'none'; const ok = o === good; if (ok) STORY.mo.lawOk++; snd(ok ? 'bell' : 'growl1', 0.6);
+        say(ok ? 'sayer' : 'ape', ok ? 'Are we not Men?' : 'Неправильно! Нарушил! Нарушил Закон!'); STORY.mo.lawI++; setTimeout(moLawLine, 1800); }); } },
+  ]); }
+function moLawEnd() { const s = MO.npc.sayer.position, sp = [s.x, s.y + 2, s.z], good = STORY.mo.lawOk >= 3; STORY.flags.law = STORY.mo.lawOk;
+  cutPlay([
+    { from: offP(sp, 3, 0.8, 3), look: sp, dur: 7, who: 'sayer', line: good ? 'His is the House of Pain. His is the Hand that makes. His is the Hand that wounds. His is the Hand that heals. Ты наш.' : 'Ты не знаешь Закон. Ты не наш. Master решит.' },
+    { from: offP(sp, -4, 4, 12), look: offP(sp, 0, -1, -12), dur: 5, who: 'eho', line: 'Лай! Moreau с собакой у входа в ущелье. Они хватают тебя — прорывайся вниз, к морю, на мыс!', fn: () => snd('growl2', 1) },
+  ], () => { moSet(20); moStage(); const [x, z] = moRavine(); moSpawn('beast', good ? 2 : 4, [x + 6, z + 10]); moSpawn('hound', 1, [x + 10, z - 20], true); });
 }
 function moParley() { moDespawn(); const p = heroP(1), sea = offP(p, 18, 0, -6);
   cutPlay([
     { from: offP(p, -6, 3, -6), to: offP(p, -3, 2, -4), look: sea, dur: 6, who: 'arthur', line: 'Дальше только море и рифы. Лучше утонуть, чем лечь на его стол.' },
-    { from: offP(p, 6, 4, 6), look: offP(p, -10, 1, 4), dur: 7, who: 'moreau', line: 'Wade! Не глупите! Они не люди. They are not men. They are animals — humanised animals. Это просто зверьё, обученное говорить!', fn: () => npcAt('moreau', [p[0] - 14, p[2] + 4], Math.PI / 2) },
+    { from: offP(p, 6, 4, 6), look: offP(p, -10, 1, 4), dur: 7, who: 'moreau', line: 'Wade! Не глупите! They are not men. They are animals — humanised animals. Это зверьё, которое я научил говорить!', fn: () => npcAt('moreau', [p[0] - 14, p[2] + 4], Math.PI / 2) },
     { from: offP(p, 6, 4, 6), look: offP(p, -10, 1, 4), dur: 1, wait: true, fn: () => moChoice() },
   ], () => { if (!STORY.flags.parley) moParleyDone('a'); });
 }
@@ -3626,37 +3746,95 @@ function moChoice() { const c = $('cutChoice'); c.style.display = 'flex'; $('cut
   c.innerHTML = '<button id="chA">Поверить и выйти на берег<small>Moreau обещает всё объяснить.</small></button><button id="chB">Плыть к рифам<small>ECHO вытащит, но доверия к тебе меньше.</small></button>';
   $('chA').onclick = e => { e.stopPropagation(); c.style.display = 'none'; moParleyDone('a'); }; $('chB').onclick = e => { e.stopPropagation(); c.style.display = 'none'; moParleyDone('b'); }; }
 function moParleyDone(k) { STORY.flags.parley = k; cutPlay([
-    { from: heroP(4), to: heroP(9), look: heroP(0), dur: 6, who: k === 'a' ? 'moreau' : 'eho', line: k === 'a' ? 'Разумно. Отдайте ружьё Montgomery. Завтра я покажу вам лабораторию и всё объясню. Вы гость, Wade.' : 'Рифы режут как ножи. Тяну тебя к берегу, двигатели на максимум... Moreau ждёт. Похоже, придётся слушать.' },
+    { from: heroP(4), to: heroP(9), look: heroP(0), dur: 6, who: k === 'a' ? 'moreau' : 'eho', line: k === 'a' ? 'Разумно. Отдайте оружие Montgomery. Завтра я покажу вам лабораторию и всё объясню. Вы гость, Wade.' : 'Рифы режут как ножи. Тяну тебя к берегу, двигатели на максимум... Moreau ждёт. Похоже, придётся слушать.' },
     { from: heroP(9), look: heroP(0), dur: 5, title: 'ГЛАВА 5 — СКОРО<small>MOREAU ОБЪЯСНЯЕТ</small>' },
-  ], () => { npcAt('moreau', null); moSet(12); moStage(); setPhase(0.25); }); }
-function moCacheOpen() { snd('latch', 0.8); snd('glass2', 0.6); for (let i = 0; i < 3; i++) invGive('crystal'); P.fuel = Math.min(100, (P.fuel || 0) + 15); STORY.flags.dash = 1;
-  toast('Тайник деда: кристаллы сыворотки. Рывок — коротко нажми «Бег»'); say('eho', 'Сыворотка в кристаллах. Твой дед прятал её от Moreau. Смотри: из-за хижин машет Ape-Man. Он зовёт нас.'); moSet(10); moStage(); }
-// ---------- цели и проверки ----------
-function moTarget() { const st = moSt(); if (CUT.on) return null;
-  if (st === 2 && P.indoors === 'home') return null; if (P.indoors) return null; const g = moGate();
-  if (st === 1) return [g[0], g[1], 'Ограда Moreau']; if (st === 2) { const [x, z] = hutFront(4.4 * HUT_K + 1.0); return [x, z, "Wade's Cottage"]; }
-  if (st === 4) { const [x, z] = moStream(); return [x, z, 'Ручей']; } if (st === 5) { const [x, z] = moRabbit(); return [x, z, 'Следы']; }
-  if (st === 6) return [g[0], g[1], 'Огни ограды']; if (st === 7 && MO.table) return [MO.table[0], MO.table[2], 'Лаборатория'];
-  if (st === 8) { const [x, z] = moCanes(); return [x, z, 'The Canes']; } if (st === 9) { const [x, z] = moCache(); return [x, z, 'Тайник деда']; }
-  if (st === 10) { const [x, z] = moRavine(); return [x, z, 'Ravine of the Huts']; } if (st === 11) { const [x, z] = moShore(); return [x, z, 'Берег у мыса']; }
-  if (st === 12) return [CAMPG.x, CAMPG.z, "Edward's Camp"]; return null; }
-function updateMoreau(dt) { moBuild(); if (!MO.built || !running || CUT.on) return; const st = moSt(), p = hero.position, dist = q => Math.hypot(q[0] - p.x, q[1] - p.z);
+  ], () => { npcAt('moreau', null); moSet(21); moStage(); setPhase(0.25); }); }
+// ---------- задания: текст, цель, проверки ----------
+const MOTEXT = ['Пролог', 'Шлюпка: держись. Жажда растёт', 'Шхуна: поговори с Montgomery', 'Осмотри груз на палубе: клетку', "M'ling кормит собак. Поговори с ним", "Captain Davies бьёт M'ling. Заступись", 'Перенеси 3 ящика с причала к воротам ограды',
+  'Найди ключ: он под одним из камней у крыльца', "Войди в Wade's Cottage", 'Прочитай записку деда на столе', 'Выйди из дома', 'Крики не дают уснуть. Иди в джунгли, к ручью', 'Иди по кровавому следу',
+  'Тебя выслеживают! Беги к огням ограды', "Проберись в лабораторию. Не попадись M'ling с фонарём", 'Собаки идут по запаху! Спрячься в тростнике или уйди по ручью', 'Найди тайник деда в тростнике', 'Иди к Ape-Man',
+  'Поговори с Dog-Man и Swine-Woman', 'Войди к Sayer of the Law', 'Прорвись из ущелья к морю, на мыс', 'Глава 5 — скоро. Найди лагерь деда в джунглях', 'Остров открыт. Глава 5 «Moreau объясняет» — скоро'];
+function moText() { const st = moSt(); let t = MOTEXT[st] || MOTEXT[MOTEXT.length - 1]; if (st === 1) t += ` · жажда ${Math.round(STORY.mo.thirst || 0)}%`; return t; }
+function moTarget() { const st = moSt(); if (CUT.on) return null; if (P.indoors) return null; const g = moGate();
+  const at = (p, n) => p ? [p[0], p[1], n] : null;
+  if (st === 2 || st === 4) { const n = MO.npc[st === 2 ? 'mont' : 'mling']; return n && n.visible ? [n.position.x, n.position.z, st === 2 ? 'Montgomery' : "M'ling", n.position.y] : null; }
+  if (st === 3) return [MO.cageA.x, MO.cageA.z, 'Клетка', MO.cageA.y]; if (st === 5) { const n = MO.npc.davies; return [n.position.x, n.position.z, 'Davies', n.position.y]; }
+  if (st === 6) { if (MO.carry) return [g[0], g[1] + 2, 'Ворота']; const c = MO.crates.find(m => m.visible); return c ? [c.position.x, c.position.z, 'Ящик', c.position.y] : null; }
+  if (st === 7) { const i = [0, 1, 2].find(k => !(STORY.mo.stones || {})[k]); const s = moStones()[i === undefined ? 2 : i]; return at(s, 'Камни у крыльца'); }
+  if (st === 8 || st === 9 || st === 10) { const [x, z] = hutFront(4.4 * HUT_K + 1.0); return [x, z, "Wade's Cottage"]; }
+  if (st === 11) return at(moStream(), 'Ручей'); if (st === 12) return (MO.trail || 0) < 3 ? at(moTrail(MO.trail || 0), 'Кровь') : at(moRabbit(), 'Следы');
+  if (st === 13) return at(g, 'Огни ограды'); if (st === 14 && MO.table) return [MO.table[0], MO.table[2], 'Лаборатория'];
+  if (st === 15) return at(moCanes(), 'The Canes'); if (st === 16) return at(moCache(), 'Тайник деда');
+  if (st === 17) { const n = MO.npc.ape; return [n.position.x, n.position.z, 'Ape-Man']; }
+  if (st === 18) { const k = !STORY.mo.dog ? 'dog' : 'swine', n = MO.npc[k]; return [n.position.x, n.position.z, k === 'dog' ? 'Dog-Man' : 'Swine-Woman']; }
+  if (st === 19) { const n = MO.npc.sayer; return [n.position.x, n.position.z, 'Sayer of the Law']; }
+  if (st === 20) return at(moShore(), 'Берег у мыса'); if (st === 21) return [CAMPG.x, CAMPG.z, "Edward's Camp"]; return null; }
+// кнопка фонаря
+function lampBtn() { if (MO.lampB) return; const b = document.createElement('div'); b.id = 'bLamp'; b.className = 'pill glass'; b.textContent = '🔦 Фонарь'; b.style.cssText = 'position:fixed;right:232px;top:56px;z-index:5;pointer-events:auto';
+  b.onclick = () => { STORY.mo.lamp = !STORY.mo.lamp; b.style.opacity = STORY.mo.lamp ? 1 : 0.55; toast(STORY.mo.lamp ? 'Фонарь включён: светло, но тебя видно издалека' : 'Фонарь выключен: в темноте тебя хуже видно'); };
+  document.body.appendChild(b); MO.lampB = b; addEventListener('keydown', e => { if (e.code === 'KeyL' && running) b.onclick(); }); }
+// метр «тебя видят» (стелс в ограде)
+function eyeUI(v) { let e = $('eyeM'); if (!e) { e = document.createElement('div'); e.id = 'eyeM'; e.style.cssText = 'position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:6;font:800 12px system-ui;color:#fff;text-align:center;pointer-events:none;text-shadow:0 1px 3px #000'; e.innerHTML = '👁<div style="width:120px;height:5px;background:rgba(255,255,255,.2);margin-top:3px"><i style="display:block;height:100%;width:0;background:#ff3d5a"></i></div>'; document.body.appendChild(e); }
+  e.style.display = v > 0.01 ? 'block' : 'none'; e.querySelector('i').style.width = Math.min(100, v * 100) + '%'; }
+function updateMoreau(dt) { moBuild(); if (!MO.built || !running) return; lampBtn(); if (MO.lampB) MO.lampB.style.display = STORY.mo.suit ? '' : 'none';
+  { const suit = !!STORY.mo.suit || moSt() >= 9; if (jetModel) jetModel.visible = suit; const bj = $('bJet'); if (bj) bj.style.visibility = suit ? '' : 'hidden'; if (!suit) { P.jetting = false; P.gliding = false; } } // джетпак только после костюма деда
+  // груз в руках
+  MO.box.visible = !!MO.carry && moSt() === 6 && !CUT.on; if (MO.box.visible) { const p = hero.position; MO.box.position.set(p.x + Math.sin(heroYaw) * 0.6, p.y + 1.1, p.z + Math.cos(heroYaw) * 0.6); MO.box.rotation.y = heroYaw; P.carryBox = 1; } else P.carryBox = 0;
+  if (CUT.on) return; const st = moSt(), p = hero.position, dist = q => Math.hypot(q[0] - p.x, q[1] - p.z);
   if (st === 0) { moIntro(); return; }
-  if (st === 1 && !P.indoors && dist(moGate()) < 9) moAtGate();
-  else if (st === 2 && P.indoors === 'home') moHome();
-  else if (st === 3 && !P.indoors) { moSet(4); say('eho', 'Слышишь? Из-за ограды кричит пума. Без перерыва. Так кричат, когда... режут.'); snd('roar_s', 0.6); }
-  else if (st === 4 && !P.indoors && dist(moStream()) < 16) moDrink();
-  else if (st === 6 && !P.indoors && dist(moGate()) < 14) moGateSafe();
-  else if (st === 7 && !P.indoors && dist([MO.table[0], MO.table[2]]) < 4.5) moLab();
-  else if (st === 8) { if (regionAt(p.x / S, p.z / S) === CANES.name) { MO.inCanes += dt; if (MO.inCanes > 0.2) sayOnce('canes1', 'eho', 'В тростнике собаки теряют след. Не шевелись... считаю: десять секунд.'); } else MO.inCanes = Math.max(0, MO.inCanes - dt * 0.5);
-    const live = MO.spawned.filter(m => !m.dead).length; if (MO.inCanes > 10 || (!live && MO.spawned.length)) { moDespawn(); moSet(9); say('eho', 'Собаки ушли. Тут, в тростнике, отметка деда на моей карте. Тайник!'); } }
-  else if (st === 10 && !P.indoors && dist(moRavine()) < 22) moSayer();
-  else if (st === 11 && !P.indoors && dist(moShore()) < 14) moParley();
-  else if (st === 12 && !P.indoors && CAMPG.x !== undefined && dist([CAMPG.x, CAMPG.z]) < 9) { moSet(13); say('eho', 'Лагерь деда. Палатка разорвана, костёр давно остыл. Дневник Edward найдём в главе 5.'); }
-  // пума кричит ночью, пока ворота закрыты
-  if (st >= 3 && st <= 7 && isNight() && !P.indoors && Math.random() < dt / 14) { const g = moGate(); snd('roar_s', 0.35, 0.8 + Math.random() * 0.2, g[0], g[1] + 20); }
+  if (st === 1) { // шлюпка: герой не может уйти, жажда растёт; через 14 с — драка моряков
+    const [sx, sz] = moSea(); MO.dinghy.position.y = SEA * MAXH + 0.15 + Math.sin(performance.now() / 600) * 0.15; MO.dinghy.rotation.z = Math.sin(performance.now() / 800) * 0.08;
+    const dx = p.x - sx, dz = p.z - sz, d = Math.hypot(dx, dz); if (d > 0.9) { p.x = sx + dx / d * 0.9; p.z = sz + dz / d * 0.9; } p.y = Math.max(p.y, SEA * MAXH + 0.5); P.vel.y = Math.max(P.vel.y, 0); P.grounded = true; P.swimming = false; P.jetting = false;
+    MO.t += dt; STORY.mo.thirst = Math.min(100, 70 + MO.t * 1.6); if (Math.floor(MO.t) !== Math.floor(MO.t - dt)) updateQuestUI();
+    if (MO.t > 4) sayOnce('th1', 'arthur', 'Губы потрескались. Helmar смотрит на меня. Нет, не на меня. На второго.');
+    if (MO.t > 14 && !MO.fight) { MO.fight = 1; cutPlay([{ from: [sx + 5, SEA * MAXH + 3, sz + 5], look: [sx, SEA * MAXH + 1, sz], dur: 4, who: 'sailor', line: 'Тянем жребий. Кому короткая — тот... Ты понимаешь, Wade.' },
+      { from: [sx + 5, SEA * MAXH + 3, sz + 5], look: [sx, SEA * MAXH + 1, sz], dur: 1, wait: true, fn: () => { const c = $('cutChoice'); c.style.display = 'flex'; $('cutSub').innerHTML = '';
+        c.innerHTML = '<button id="sA">Растащить их<small>Попробовать остановить драку.</small></button><button id="sB">Отвернуться<small>Это их жребий.</small></button>';
+        $('sA').onclick = e => { e.stopPropagation(); c.style.display = 'none'; moSailors(true); }; $('sB').onclick = e => { e.stopPropagation(); c.style.display = 'none'; moSailors(false); }; } }], () => { if (!STORY.flags.sailors) moSailors(false); }); }
+    return; }
+  if (st >= 2 && st <= 5 && p.y < SHIP.y - 1.5) { const w = shipW(0, 0); placeHero(w[0], w[1] + 0.2, w[2], heroYaw); toast('За бортом акулы. Держись палубы'); }
+  if (st === 6 && P.carryBox && Math.hypot(P.vel.x, P.vel.z) > 4.5) { P.vel.x *= 0.85; P.vel.z *= 0.85; }
+  if (st === 8 && P.indoors === 'home') moHome();
+  else if (st === 10 && !P.indoors) { moSet(11); setPhase(0.8); say('eho', 'Слышишь? Из-за ограды кричит пума. Без перерыва. Так кричат, когда режут.'); snd('roar_s', 0.6); }
+  else if (st === 11 && !P.indoors && dist(moStream()) < 16) moDrink();
+  else if (st === 12) { const i = MO.trail || 0; if (i < 3 && dist(moTrail(i)) < 4) { MO.trail = i + 1; snd('imp_soft', 0.4); moStage(); if (MO.trail === 3) say('eho', 'След уходит в папоротник. Там что-то лежит.'); else if (i === 1) { const [x, z] = behind(14); moSpawn('small', 2, [x, z]); say('eho', 'Мелкие твари в подлеске! Отбивайся.'); } } }
+  else if (st === 13) { if (!MO.amb && dist(moGate()) < dist(moRabbit()) * 0.9) { MO.amb = 1; const [x, z] = [p.x + (moGate()[0] - p.x) * 0.15, p.z + (moGate()[1] - p.z) * 0.15]; moSpawn('small', 3, [x, z]); say('eho', 'Впереди! Они отрезают путь!'); }
+    const leo = MO.spawned.find(m => m.T === MOBT.leo && !m.dead); if (leo && leo.hp < leo.hpMax * 0.45 && !leo.fled) { leo.fled = true; leo.state = 'flee'; leo.fleeT = 3; say('eho', 'Ранен — уходит в темноту. Он вернётся.'); setTimeout(() => { if (moSt() === 13) { const [x, z] = behind(26); moSpawn('leo', 1, [x, z]); snd('roar_s', 0.8); } }, 12000); }
+    if (dist(moGate()) < 14) moGateSafe(); }
+  else if (st === 14) { // патруль M'ling во дворе: обходит квадрат, видит конусом 14 м / 55°
+    const n = MO.npc.mling, cx = ENCL.cx * S, cz = ENCL.cy * S, R = 11; MO.pat = (MO.pat || 0) + dt * 0.11; const a = MO.pat, k = a % 4, f = a % 1, corners = [[-R, -R], [R, -R], [R, R], [-R, R]], c0 = corners[Math.floor(k)], c1 = corners[(Math.floor(k) + 1) % 4];
+    const nx = cx + c0[0] + (c1[0] - c0[0]) * f, nz = cz + c0[1] + (c1[1] - c0[1]) * f, yaw = Math.atan2(c1[0] - c0[0], c1[1] - c0[1]); npcAt('mling', [nx, nz], yaw);
+    const dx = p.x - nx, dz = p.z - nz, d = Math.hypot(dx, dz), ang = Math.abs(angD(Math.atan2(dx, dz), yaw)), lit = STORY.mo.lamp ? 1.6 : 1, inside = Math.max(Math.abs(p.x - cx), Math.abs(p.z - cz)) < ENCL.half + 1;
+    const seen = inside && d < 14 * lit && (ang < 0.95 || d < 3) && Math.hypot(P.vel.x, P.vel.z) > -1; MO.eye = Math.max(0, MO.eye + (seen ? dt * (d < 6 ? 1.4 : 0.7) * (Math.hypot(P.vel.x, P.vel.z) > 5.5 ? 1.6 : 1) : -dt * 0.5)); eyeUI(MO.eye);
+    if (MO.eye >= 1) { MO.eye = 0; eyeUI(0); snd('growl1', 0.8); say('mling', 'Кто здесь?! Master! Чужой!'); toast('Тебя заметили. Ещё раз — тише и в тени'); const g = moGate(); placeHero(g[0], groundY(g[0], g[1] - 6), g[1] - 6, Math.PI); deathFx && deathFx(); }
+    if (MO.table && dist([MO.table[0], MO.table[2]]) < 4.5) { eyeUI(0); moLab(); } }
+  else if (st === 15) { const live = MO.spawned.filter(m => !m.dead), chasing = live.filter(m => m.state === 'chase' || m.state === 'alert' || m.state === 'leap');
+    if (live.length && !chasing.length) { MO.lost += dt; if (MO.lost > 0.3) sayOnce('lost1', 'eho', 'Потеряли след. Не шевелись... ещё немного.'); } else MO.lost = Math.max(0, MO.lost - dt * 0.3);
+    if (MO.lost > 8 || (!live.length && MO.spawned.length)) { moDespawn(); moSet(16); moStage(); say('eho', 'Собаки ушли. Здесь, в тростнике, отметка деда на моей карте. Тайник!'); } }
+  else if (st === 17 && dist([MO.npc.ape.position.x, MO.npc.ape.position.z]) < 6) moApe();
+  else if (st === 20 && !P.indoors && dist(moShore()) < 14) moParley();
+  else if (st === 21 && CAMPG.x !== undefined && dist([CAMPG.x, CAMPG.z]) < 9) { moSet(22); say('eho', 'Лагерь деда. Палатка разорвана, костёр давно остыл. В палатке записка.'); }
+  // пума кричит ночью из-за ограды
+  if (st >= 10 && st <= 13 && ATM.night > 0.5 && !P.indoors && Math.random() < dt / 12) { const g = moGate(); snd('roar_s', 0.35, 0.8 + Math.random() * 0.2, g[0], g[1] + 20); }
 }
 
+// ================= АТМОСФЕРА: тёмная ночь, фонарь костюма, звуки джунглей, сердце в погоне =================
+const ATM = { lamp: null, vig: null, rus: 8, night: 0 };
+function updateAtmos(dt) {
+  if (!ATM.lamp) { const l = new THREE.SpotLight(0xfff2d0, 0, 46, 0.5, 0.55, 1.2); scene.add(l); scene.add(l.target); ATM.lamp = l;
+    const v = document.createElement('div'); v.id = 'nightVig'; v.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2;opacity:0;transition:opacity 1.5s;background:radial-gradient(ellipse at 50% 55%,transparent 35%,rgba(4,0,10,.85) 100%)'; document.body.appendChild(v); ATM.vig = v; }
+  const ph = (DAY.t % DAY.len) / DAY.len; let n = ph > 0.66 && ph < 0.76 ? (ph - 0.66) / 0.1 : ph >= 0.76 || ph < 0.02 ? 1 : ph < 0.06 ? 1 - (ph - 0.02) / 0.04 : 0; if (PV.on) n *= 0.4; ATM.night = n;
+  const out = !P.indoors, p = hero.position, l = ATM.lamp, on = !!(STORY.mo && STORY.mo.lamp) && !CUT.on;
+  l.intensity += ((on ? 2.2 : 0) - l.intensity) * Math.min(1, dt * 4);
+  if (l.intensity > 0.01) { const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw); l.position.set(p.x + fx * 0.4, p.y + 2.1, p.z + fz * 0.4); l.target.position.set(p.x + fx * 20, p.y + 1.2 - Math.sin(camPitch) * 8, p.z + fz * 20); l.visible = true; } else l.visible = false;
+  ATM.vig.style.opacity = out && !CUT.on ? n * 0.9 : 0;
+  // ночные шорохи и рык в чаще
+  if (out && n > 0.6 && SND.ready && !CUT.on) { ATM.rus -= dt; if (ATM.rus <= 0) { ATM.rus = 9 + Math.random() * 14; const a = Math.random() * 6.28, r = 18 + Math.random() * 25;
+    snd(['skel_v', 'growl1', 'grunt2', 'skel_v2', 'frog'][Math.floor(Math.random() * 5)], 0.25 + Math.random() * 0.2, 0.7 + Math.random() * 0.3, p.x + Math.cos(a) * r, p.z + Math.sin(a) * r); } }
+  // сердце, когда за тобой гонятся
+  if (SND.ready && out) { let near = 1e9; for (const m of mobs) if (!m.dead && m.g.visible && (m.state === 'chase' || m.state === 'charge' || m.state === 'leap')) near = Math.min(near, Math.hypot(m.x - p.x, m.z - p.z));
+    if (near < 28) { ATM.hb = (ATM.hb || 0) - dt; if (ATM.hb <= 0) { ATM.hb = 0.55 + near / 40; snd('heart', 0.35 + (28 - near) / 50); } } }
+}
 // ================= ДОМ МАТВЕЯ (комната внутри избы, люк в подвал) =================
 const HOME = { x: -860, z: -960, w: 9, d: 7, h: 3.3 };
 const homeTable = () => [HOME.x + 1.6, IN_Y, HOME.z + 0.4];
@@ -3774,7 +3952,7 @@ function buildHome() {
   b.addEventListener('pointerdown', e => { e.stopPropagation(); if (mp.classList.toggle('on')) $('menuS').innerHTML = `<span>Реликвии: ${relicN()}/4</span><span>Дневник: ${Object.keys(STORY.pages).length}/${PAGES.length}</span><span>Сокровища: ${P.treasures || 0}/${chests.length}</span><span>Жетоны: ${tokN()}/${TOK_N}</span><span>Ячеек топлива: ${(STORY.craft && STORY.craft.ok) || 0} (шанс ${typeof cellChance === 'function' ? Math.round(cellChance() * 100 - 4) : 0}%)</span><span>Убито монстров: ${P.kills || 0}</span><span>Уровень: ${P.lvl || 1}</span><span>${isNight() ? '🌙 Ночь' : '☀ День'}</span>`; });
   mp.addEventListener('pointerdown', e => e.stopPropagation()); dp.addEventListener('pointerdown', e => e.stopPropagation());
   mp.querySelector('#menuX').onclick = close; }
-function openDiary() { const dp = $('diaryP');
+function openDiaryOld() { const dp = $('diaryP');
   let h = '<h3>ДНЕВНИК МАТВЕЯ <button id="diaX">✕</button></h3><div class="rl">' + Object.entries(RELICS).map(([k, R]) => `<span style="color:${STORY.relics[k] ? '#' + R.col.toString(16).padStart(6, '0') : '#56626a'}">✦ ${STORY.relics[k] ? R.name + ' — ' + R.perk : '???'}</span>`).join('') + '</div>';
   for (const pg of PAGES) h += STORY.pages[pg.id] ? `<div class="pg" data-id="${pg.id}"><b>${pg.t} ▶</b>${pg.x}</div>` : `<div class="pg no"><b>???</b>Страница не найдена</div>`;
   dp.innerHTML = h; dp.classList.add('on'); $('diaX').onclick = () => dp.classList.remove('on');
@@ -4795,7 +4973,7 @@ function updateHome(dt) { if (P.indoors !== 'home' || !ind.home) return; if (QUE
   const n = typeof isNight === 'function' && isNight(); HOME.winM.color.setHex(n ? 0x152040 : 0x9fd3ff); }
 
 function updateExtra(dt) {
-  updateHitDir(dt); updateIsle(dt); updateSnd(dt); updateStory(dt); updateHome(dt); updateHomeDecor(dt); updateNpc(dt); updateCraft(dt); updateWeather(dt); updateFx(dt); updateFlies(dt); updateAch(dt); updateBirds(dt); updateCrypt(dt); updateHeli(dt); updateBase(dt); updateRaft(dt); updateTrade(); updatePeaks(dt); updateShrines(dt); updateGates(dt);
+  updateHitDir(dt); updateIsle(dt); updateAtmos(dt); updateSnd(dt); updateStory(dt); updateHome(dt); updateHomeDecor(dt); updateNpc(dt); updateCraft(dt); updateWeather(dt); updateFx(dt); updateFlies(dt); updateAch(dt); updateBirds(dt); updateCrypt(dt); updateHeli(dt); updateBase(dt); updateRaft(dt); updateTrade(); updatePeaks(dt); updateShrines(dt); updateGates(dt);
   updateSfx(dt);
   saveT += dt; if (saveT > 12) { saveT = 0; saveGame(); }
   P.bloom = Math.max(0, (P.bloom || 0) - dt * 0.09); updatePops(dt);
