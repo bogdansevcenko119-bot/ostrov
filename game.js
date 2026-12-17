@@ -73,11 +73,11 @@ const RR = 0.016, SP = 0.03; // дорожка вокруг дома Уэйдо�
 const ringRoad = (cx, cy, r) => Array.from({ length: 21 }, (_, i) => [+(cx + r * Math.sin(i * Math.PI / 10)).toFixed(5), +(cy + r * Math.cos(i * Math.PI / 10)).toFixed(5)]);
 const HX = City.cx, HZ = City.cy;
 const HEADP = [0.79, 0.35];
-const PIER = [0.548, 0.318]; // причал уходит на запад в бухту // начало причала на берегу бухты
+const PIER = [0.548, 0.318]; const PIER_LAND = 0.5413, PIER_TOP = SEA + 1.1 / MAXH; let PIER_H2, pierCalc = false; // причал уходит на запад в бухту // начало причала на берегу бухты
 const Roads = [
   ringRoad(HX, HZ, RR),
   [[HX - SP, HZ + 0.01], [HX - RR, HZ]], [[HX, HZ + RR], [HX, HZ]],
-  [PIER, [0.565, 0.33], [ENCL.cx, 0.335]], // причал → ворота ограды
+  [PIER, [0.5633, 0.318], [0.569, 0.33], [ENCL.cx, 0.335]], // причал → ворота ограды
   [[0.565, 0.33], [0.585, 0.31], [HX - SP, HZ + 0.01]], // ограда → дом Уэйдов
   [[ENCL.cx, 0.335], [0.615, 0.338], [0.628, 0.385], [0.64, 0.45], [0.655, 0.52], [0.672, 0.575], [0.68, 0.598]], // тропа в ущелье хижин
   [[0.565, 0.33], [0.552, 0.39], [0.515, 0.415], [0.47, 0.44], [0.43, 0.46], [0.38, 0.50], [0.33, 0.54], [0.29, 0.60], [0.27, 0.66], [CAMPG.cx, CAMPG.cy - 0.012]], // через тростник в лес, к лагерю деда
@@ -170,6 +170,11 @@ function naturalHeight(u, v) {
     if (VillageH[i] === undefined) { villageFlat = true; VillageH[i] = naturalHeight(x, y); villageFlat = false; }
     h += (VillageH[i] - h) * vw;
   }
+  // спуск к причалу: пологий пандус от досок пирса к дороге (иначе обрыв над бухтой)
+  { const du = PIER_LAND, dv = Math.abs(v - PIER[1]), lw = pierCalc ? 0 : ss(0.012, 0.004, dv);
+    if (lw > 0 && u > du - 0.012 && u < du + 0.03) { const t = clamp01((u - du) / 0.022), h1 = PIER_TOP;
+      if (PIER_H2 === undefined) { pierCalc = true; PIER_H2 = naturalHeight(du + 0.022, PIER[1]); pierCalc = false; }
+      const tgt = u < du ? Math.min(h, h1 - (0.3 + Math.max(0, du - 0.003 - u) * S * 0.5) / MAXH) : lerp(h1 - 0.25 / MAXH, PIER_H2, t); const k = u < du + 0.022 ? lw : lw * ss(du + 0.03, du + 0.022, u); h += (tgt - h) * k; } }
   return h;
 }
 function roadHeight(u, v) {
@@ -579,7 +584,7 @@ steps.push(['Руины, мосты и пещеры', () => {
     }
   }
   // причал в бухте: от берега на запад, пока не станет глубоко
-  { const pz = PIER[1] * S; let px = PIER[0] * S; for (let k = 0; k < 200 && hAt(px / S, PIER[1]) > SEA - 0.001; k++) px -= 1; px += 3; const py = SEA * MAXH + 1.1, L = 26;
+  { const pz = PIER[1] * S; const px = PIER_LAND * S; const py = SEA * MAXH + 1.1, L = 26;
     box(B, px - L / 2, py - 0.4, pz, L, 0.4, 4, 0, PLANK); colBox(px - L / 2, pz, L / 2, 2, 0, py - 3, py);
     for (let k = 0; k < 6; k++) for (const s_ of [-1.8, 1.8]) box(B, px - k * 5, py - 7, pz + s_, 0.4, 7.2, 0.4, 0, WOOD);
     ISLE.pierEnd = [px - L + 2, pz]; ISLE.pierY = py; }
@@ -1367,14 +1372,14 @@ function update(dt) {
   P.swimming = water - p.y > 1.05;
   const slope = P.indoors ? 0 : slopeAt(p.x / S, p.z / S);
   let speed = P.swimming ? 3.2 : P.gliding ? 10 : run && !P.carryBox ? 9 : P.carryBox ? 4.2 : 5.2;
-  if (P.grounded && slope > 1.0) speed *= 0.55; // крутой склон: карабкаемся
+  if (P.grounded && slope > 1.0 && !P.indoors && p.y - hAt(p.x / S, p.z / S) * MAXH < 0.5) speed *= 0.55; // крутой склон: карабкаемся
   const tx = wx * wl * speed, tz = wz * wl * speed, acc = (P.grounded || P.swimming ? 14 : P.gliding ? 5 : 3.5) * speed * dt;
   const dvx = tx - P.vel.x, dvz = tz - P.vel.z, dl = Math.hypot(dvx, dvz);
   const rb = riding();
   if (rb && !P.swimming) { const v = bikeDrive(rb, mx, btns.gas ? 1 : btns.brake ? -1 : my, run || btns.gas, dt); P.vel.x = Math.sin(heroYaw) * v; P.vel.z = Math.cos(heroYaw) * v; } // байк едет сам по себе
   else if (SK.riding && !P.swimming) skateDrive(mx, my, btns.jump || keys.KeyW || keys.ArrowUp, jet, dt);
   else if (dl <= acc) { P.vel.x = tx; P.vel.z = tz; } else { P.vel.x += dvx / dl * acc; P.vel.z += dvz / dl * acc; }
-  if (!P.indoors && P.grounded && !P.swimming && slope > 1.15 && p.x < 4000) { // отвесная стена кратера: вверх пешком не забраться, сползаешь
+  if (!P.indoors && P.grounded && !P.swimming && slope > 1.15 && p.x < 4000 && p.y - hAt(p.x / S, p.z / S) * MAXH < 0.5) { // отвесная стена кратера: вверх пешком не забраться, сползаешь
     const e = 1 / (GN - 1), u = p.x / S, v = p.z / S, gx = hAt(u + e, v) - hAt(u - e, v), gz = hAt(u, v + e) - hAt(u, v - e), gl = Math.hypot(gx, gz) || 1, nx = gx / gl, nz = gz / gl;
     const up = P.vel.x * nx + P.vel.z * nz; if (up > 0) { P.vel.x -= nx * up; P.vel.z -= nz * up; } const k = ss(1.15, 1.7, slope) * 7; P.vel.x -= nx * k; P.vel.z -= nz * k;
     if (up > 0.5 && (!P.cliffT || mobT - P.cliffT > 25)) { P.cliffT = mobT; toast('Слишком круто. Ищи перевал или лети на джетпаке'); } }
