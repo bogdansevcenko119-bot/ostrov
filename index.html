@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Остров"><meta name="theme-color" content="#0b0f1a">
-<title>Остров</title><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon192.png">
+<title>Noble's Isle</title><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon192.png">
 <meta name="claude:search" content="Браузерная 3D-игра с открытым миром на острове «Объект-7»: хутор с подземным туннелем и гаражом, лес, снежные горы, озеро, руины и старый замок. Игрок исследует остров, ездит на байке, стреляет, летает на планере и джетпаке, зачищает логова монстров разных уровней и собирает детали рации, чтобы вызвать помощь. Управление с телефона.">
 <style>
-:root{color-scheme:dark;--g:rgba(14,18,30,.62);--g2:rgba(26,32,50,.78);--ln:rgba(255,255,255,.14);--ac:#3ee6c9;--ac2:#ffb547;--rd:#ff4d6a;--tx:#eef3ff;--mut:#9aa7c2}
+:root{color-scheme:dark;--g:rgba(14,18,30,.62);--g2:rgba(26,32,50,.78);--ln:rgba(255,255,255,.14);--ac:#f5d547;--ac2:#ff3d5a;--rd:#ff4d6a;--tx:#eef3ff;--mut:#9aa7c2}
 *{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;}body{position:fixed;inset:0;background:#0b0f1a;font:600 14px/1.3 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--tx);touch-action:none}
 canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
@@ -21,8 +21,8 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #hpFill{width:100%;background:linear-gradient(90deg,#ff3b5c,#ff7a6b)}
 #fuel{width:60%;background:linear-gradient(90deg,#ff9b2f,#ffd04a)}
 #bar{height:14px;margin-top:5px}#bar>span{line-height:14px;font-size:10px}
-.toprow{display:flex;justify-content:space-between;align-items:center;gap:6px}#lvlT{font-size:11px;font-weight:900;color:#062a24;background:var(--ac);border-radius:8px;padding:1px 7px;white-space:nowrap}#lvlT.flash{animation:qf 1.2s}
-.meter.thin{height:9px;margin-top:5px}.meter.thin>span{line-height:9px;font-size:8px;padding-left:6px}#xpFill{width:0;background:linear-gradient(90deg,#3ee6c9,#9ff3e4)}
+.toprow{display:flex;justify-content:space-between;align-items:center;gap:6px}#lvlT{font-size:11px;font-weight:900;color:#2a1300;background:var(--ac);border-radius:8px;padding:1px 7px;white-space:nowrap}#lvlT.flash{animation:qf 1.2s}
+.meter.thin{height:9px;margin-top:5px}.meter.thin>span{line-height:9px;font-size:8px;padding-left:6px}#xpFill{width:0;background:linear-gradient(90deg,#f5d547,#ffe99a)}
 #hpT{color:#fff}
 #tre,#markT,#ammoT{font-size:11.5px;margin-top:5px;color:var(--mut)}
 #markT{color:var(--ac2)}#ammoT{color:#cfe0ff}#markT:empty,#ammoT:empty{display:none}
@@ -42,11 +42,11 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 /* сенсорные кнопки справа снизу — без наложений */
 #joy{position:fixed;left:0;bottom:0;width:45%;height:65%}
 #ring,#knob{position:fixed;border-radius:50%;pointer-events:none;display:none}
-#ring{width:130px;height:130px;margin:-65px 0 0 -65px;border:2px solid rgba(62,230,201,.6);background:rgba(14,18,30,.35)}
-#knob{width:56px;height:56px;margin:-28px 0 0 -28px;background:radial-gradient(circle at 40% 35%,#fff,#9ff3e4);box-shadow:0 0 14px rgba(62,230,201,.7)}
+#ring{width:130px;height:130px;margin:-65px 0 0 -65px;border:2px solid rgba(245,213,71,.6);background:rgba(14,18,30,.35)}
+#knob{width:56px;height:56px;margin:-28px 0 0 -28px;background:radial-gradient(circle at 40% 35%,#fff,#ffe99a);box-shadow:0 0 14px rgba(245,213,71,.7)}
 .b{position:fixed;border-radius:50%;background:var(--g);border:2px solid rgba(255,255,255,.28);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-size:10.5px;font-weight:800;letter-spacing:.04em;color:var(--tx);box-shadow:0 4px 12px rgba(0,0,0,.35)}
 .b i{font-style:normal;font-size:22px;line-height:1;margin-bottom:2px}
-.b.on{background:rgba(62,230,201,.35);border-color:var(--ac);transform:scale(.94)}
+.b.on{background:rgba(245,213,71,.35);border-color:var(--ac);transform:scale(.94)}
 #bJump{right:16px;bottom:16px;width:84px;height:84px}
 #bJet{right:112px;bottom:12px;width:64px;height:64px}
 #bRun{right:24px;bottom:112px;width:62px;height:62px}
@@ -77,7 +77,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #invMe button,#invBox button{font:700 13.5px system-ui;text-align:left;border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:10px;background:rgba(255,255,255,.06);color:#fff}
 #invHint{font-size:12px;color:var(--mut)}
 .irow{display:flex;gap:4px}.irow>button:first-child{flex:1}
-.ia{font:800 12.5px system-ui;border:0;border-radius:10px;padding:6px 10px;background:rgba(62,230,201,.22);color:#bff8ee}
+.ia{font:800 12.5px system-ui;border:0;border-radius:10px;padding:6px 10px;background:rgba(245,213,71,.22);color:#bff8ee}
 #mapUI{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);display:none;gap:10px;z-index:9}
 #mapUI.on{display:flex}
 #cmdList{position:fixed;left:8px;right:8px;bottom:64px;max-height:45vh;overflow:auto;display:none;flex-direction:column;gap:4px;padding:8px;border-radius:14px;background:var(--g2);border:1px solid var(--ln);z-index:11}
@@ -85,52 +85,61 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #chat{position:fixed;left:8px;right:8px;top:8px;display:none;gap:6px;z-index:12}
 #chat.on{display:flex}
 #chatIn{flex:1;font:600 16px system-ui,sans-serif;padding:10px 12px;border-radius:14px;border:1px solid var(--ac);background:rgba(10,14,24,.85);color:#fff;-webkit-user-select:text;user-select:text;min-height:44px}
-#chat button,#build button{font:800 14px system-ui,sans-serif;padding:0 16px;min-height:44px;border-radius:14px;border:1px solid var(--ln);background:var(--ac);color:#062a24}
+#chat button,#build button{font:800 14px system-ui,sans-serif;padding:0 16px;min-height:44px;border-radius:14px;border:1px solid var(--ln);background:var(--ac);color:#2a1300}
 #build{position:fixed;left:50%;transform:translateX(-50%);bottom:120px;display:none;gap:8px;z-index:6}
 #build.on{display:flex}
 #build button.g,#chat button#chatX{background:#2c3550;color:#fff}
-/* экран загрузки */
-#start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;z-index:20;padding:18px;text-align:center;overflow:hidden;background:radial-gradient(ellipse at 50% 120%,#0f5d5a 0,#0b1d33 45%,#070a14 80%)}
-#start:before{content:"";position:absolute;inset:-50%;background:conic-gradient(from 0deg,transparent,rgba(62,230,201,.08),transparent 30%,rgba(255,181,71,.06),transparent 60%);animation:spin 26s linear infinite}
+/* экран загрузки: NOBLE'S ISLE — стиль «Sulfur & Blood» */
+#start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:10px;z-index:20;padding:18px max(28px,env(safe-area-inset-left)) 18px max(28px,env(safe-area-inset-left));text-align:left;overflow:hidden;background:#12061a}
+#start .poster{position:absolute;inset:0;width:100%;height:100%}
+#start .poster svg{width:100%;height:100%;display:block}
+#start .vign{position:absolute;inset:0;background:linear-gradient(90deg,rgba(10,4,16,.92) 0,rgba(10,4,16,.65) 38%,rgba(10,4,16,0) 70%),linear-gradient(0deg,rgba(8,3,12,.85) 0,transparent 35%);pointer-events:none}
+#start .grain{position:absolute;inset:-10%;opacity:.13;background-image:repeating-radial-gradient(circle at 17% 32%,#fff 0 1px,transparent 1px 3px);mix-blend-mode:overlay;animation:gr 0.4s steps(3) infinite;pointer-events:none}
+@keyframes gr{0%{transform:translate(0,0)}50%{transform:translate(-3%,2%)}100%{transform:translate(2%,-1%)}}
+@keyframes smoke{0%{transform:translate(0,0) scale(1);opacity:.55}100%{transform:translate(-40px,-120px) scale(2.4);opacity:0}}
+@keyframes sway{0%,100%{transform:rotate(-1.5deg)}50%{transform:rotate(1.5deg)}}
+@keyframes pulse{0%,100%{opacity:.35}50%{opacity:1}}
 #start>*{position:relative}
-@keyframes spin{to{transform:rotate(360deg)}}
-.isle{width:200px;height:56px;margin-bottom:-6px}
-#start .tag{font-size:11px;letter-spacing:.42em;color:var(--ac);font-weight:800}
-#start h1{font-size:54px;line-height:1;margin:0;letter-spacing:.14em;font-weight:900;background:linear-gradient(180deg,#fff,#9ff3e4);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 18px rgba(62,230,201,.45))}
-#start .story{margin:2px 0 4px;max-width:520px;font-weight:500;font-size:13.5px;line-height:1.5;color:#c9d4ea}
-#prog{width:min(320px,80vw);height:6px;background:rgba(255,255,255,.1);border-radius:3px;overflow:hidden}
-#pbar{height:100%;width:0;background:linear-gradient(90deg,var(--ac),var(--ac2));box-shadow:0 0 12px var(--ac);transition:width .2s}
-#ptext{margin:0;font-size:12px;color:var(--mut);letter-spacing:.06em}
-#tip{margin:0;max-width:440px;font-size:12.5px;color:#e6ecfa;min-height:34px;font-weight:600;transition:opacity .4s}
-#go{font:900 17px system-ui,sans-serif;letter-spacing:.2em;padding:14px 46px;border-radius:30px;border:0;background:linear-gradient(180deg,#5ff5da,#22bfa5);color:#04221d;box-shadow:0 0 24px rgba(62,230,201,.55);min-height:48px}
-#go:disabled{background:#2a3348;color:#6c7894;box-shadow:none}
-#keys{font-size:11px;color:var(--mut);max-width:520px;margin:0}
+#start .poster,#start .vign,#start .grain{position:absolute}
+#start .by{font:700 10px/1 system-ui;letter-spacing:.4em;color:#ffb3a1;text-transform:uppercase}
+#start .logo{margin:0;line-height:.82;font-family:'Avenir Next Condensed','HelveticaNeue-CondensedBlack','Arial Narrow',Impact,sans-serif;font-weight:900;font-style:italic;text-transform:uppercase;letter-spacing:-.01em;transform:skewX(-6deg)}
+#start .logo span{display:block;font-size:clamp(46px,11vh,96px);background:linear-gradient(180deg,#fff6c9 0,#f5d547 38%,#ff8a3d 68%,#ff3d5a 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 0 #3a0d1e) drop-shadow(0 0 22px rgba(255,61,90,.45))}
+#start .logo span.l2{font-size:clamp(64px,16vh,140px);margin-left:.35em}
+#start .tag{font:900 italic clamp(13px,3vh,20px)/1 'Avenir Next Condensed',Impact,system-ui;letter-spacing:.32em;color:#ff3d5a;text-shadow:0 0 14px rgba(255,61,90,.6)}
+#start .story{margin:0;max-width:min(430px,46vw);font-weight:500;font-size:12.5px;line-height:1.45;color:#e9dccf}
+#prog{width:min(300px,42vw);height:4px;background:rgba(255,255,255,.12);border-radius:0;overflow:hidden;transform:skewX(-20deg)}
+#pbar{height:100%;width:0;background:linear-gradient(90deg,#f5d547,#ff8a3d,#ff3d5a);box-shadow:0 0 12px #ff8a3d;transition:width .2s}
+#ptext{margin:0;font:700 10px system-ui;color:#c9b8b0;letter-spacing:.28em;text-transform:uppercase}
+#tip{margin:0;max-width:min(430px,46vw);font-size:12px;color:#ffe9c9;min-height:32px;font-weight:600;font-style:italic;transition:opacity .4s}
+#go{font:900 italic 18px 'Avenir Next Condensed',Impact,system-ui,sans-serif;letter-spacing:.24em;padding:13px 44px;border-radius:0;border:0;clip-path:polygon(8% 0,100% 0,92% 100%,0 100%);background:linear-gradient(90deg,#f5d547,#ff8a3d 55%,#ff3d5a);color:#2a0710;box-shadow:0 0 24px rgba(255,138,61,.55);min-height:48px}
+#go:disabled{background:#2b1d2f;color:#7a6a80;box-shadow:none}
+#keys{font-size:10.5px;color:#a8949e;max-width:min(430px,46vw);margin:0}
 /* финал */
 #ending{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:21;padding:24px;text-align:center;background:radial-gradient(ellipse at center,rgba(15,60,58,.95),rgba(5,8,15,.97))}
-#ending h2{margin:0;font-size:34px;letter-spacing:.1em;color:#9ff3e4}
+#ending h2{margin:0;font-size:34px;letter-spacing:.1em;color:#ffe99a}
 #ending p{margin:0;max-width:500px;color:#c9d4ea;font-weight:500;line-height:1.5}
-#endGo{font:900 15px system-ui;letter-spacing:.14em;padding:12px 34px;border-radius:26px;border:0;background:var(--ac);color:#04221d}
+#endGo{font:900 15px system-ui;letter-spacing:.14em;padding:12px 34px;border-radius:26px;border:0;background:var(--ac);color:#2a1300}
 /* кнопки на байке */
 .b i{pointer-events:none}
 .b.z{display:none!important}
 #bGas,#bBrake{display:none}
-body.riding #bGas{display:flex;right:16px;bottom:16px;width:84px;height:84px;background:radial-gradient(circle at 50% 40%,rgba(62,230,201,.75),rgba(14,90,80,.85));border-color:#9ff3e4}
+body.riding #bGas{display:flex;right:16px;bottom:16px;width:84px;height:84px;background:radial-gradient(circle at 50% 40%,rgba(245,213,71,.75),rgba(14,90,80,.85));border-color:#ffe99a}
 body.riding #bBrake{display:flex;right:112px;bottom:12px;width:64px;height:64px;background:radial-gradient(circle at 50% 40%,rgba(255,110,110,.75),rgba(120,20,30,.85));border-color:#ffb0b0}
 body.riding #bJet,body.riding #bRun{display:none}
 body.riding #bJump{right:24px;bottom:112px;width:62px;height:62px}
 #bSet{right:138px;top:100px}
 #bAim{right:112px;bottom:178px;width:58px;height:58px;display:none}
-#bAim.act{background:rgba(62,230,201,.45);border-color:var(--ac);box-shadow:0 0 14px rgba(62,230,201,.6)}
+#bAim.act{background:rgba(245,213,71,.45);border-color:var(--ac);box-shadow:0 0 14px rgba(245,213,71,.6)}
 #lock{position:fixed;width:46px;height:46px;margin:-23px 0 0 -23px;display:none;pointer-events:none;z-index:3;border:2px solid #ff4d6a;border-radius:6px;box-shadow:0 0 8px rgba(255,77,106,.7),inset 0 0 6px rgba(255,77,106,.5);transition:left .05s,top .05s}
 #lock:after{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#ff4d6a}
-.seg{display:flex;gap:6px}.seg button{flex:1}.seg button.on{background:var(--ac)!important;color:#062a24!important}
+.seg{display:flex;gap:6px}.seg button{flex:1}.seg button.on{background:var(--ac)!important;color:#2a1300!important}
 #settings{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(92vw,420px);max-height:86vh;overflow:auto;display:none;flex-direction:column;gap:10px;padding:16px;border-radius:18px;background:var(--g2);border:1px solid var(--ln);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);z-index:13}
 #settings.on{display:flex}
 #settings h3{margin:0;font-size:17px;display:flex;justify-content:space-between;align-items:center}
 #settings .row{display:flex;flex-direction:column;gap:4px}#settings .row.ck{flex-direction:row;justify-content:space-between;align-items:center}
 #settings label{font-size:12.5px;color:var(--mut);display:flex;justify-content:space-between}#settings label b{color:var(--tx)}
-#settings input[type=range]{width:100%;accent-color:#3ee6c9;height:28px}
-#settings input[type=checkbox]{width:24px;height:24px;accent-color:#3ee6c9}
+#settings input[type=range]{width:100%;accent-color:#f5d547;height:28px}
+#settings input[type=checkbox]{width:24px;height:24px;accent-color:#f5d547}
 #settings button{font:800 14px system-ui;border:1px solid var(--ln);border-radius:12px;padding:8px 14px;background:#2c3550;color:#fff}
 @media (pointer:fine){#joy,.b{display:none}}
 @media (max-height:420px){#hud{width:196px;padding:7px 10px}#quest{width:196px}.meter{height:14px}.meter>span{line-height:14px}}
@@ -139,10 +148,33 @@ body.riding #bJump{right:24px;bottom:112px;width:62px;height:62px}
 </head>
 <body>
 <div id="start">
-  <svg class="isle" viewBox="0 0 200 56"><defs><linearGradient id="ig" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#3ee6c9"/><stop offset="1" stop-color="#0d4a48"/></linearGradient></defs><path d="M8 48 C40 44 52 30 70 26 C84 22 92 8 104 6 C116 4 120 18 132 22 C150 28 168 40 192 48 Z" fill="url(#ig)" opacity=".85"/><path d="M0 50 H200" stroke="#3ee6c9" stroke-opacity=".35" stroke-width="2"/><circle cx="104" cy="6" r="2.5" fill="#fff"/></svg>
-  <div class="tag">ОБЪЕКТ-7</div>
-  <h1>ОСТРОВ</h1>
-  <p class="story">Ты очнулся у калитки старого хутора. Когда-то остров был секретной базой «Объект-7», но после аварии в подземных лабораториях его захватили монстры: скелеты в руинах, жабы-воины у озера, рыцари у старого замка и снежные громилы в горах. Связи с большой землёй нет. Найди оружие, зачисти логова, собери четыре детали рации и вызови помощь из бункера в горке.</p>
+  <div class="poster"><svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice"><defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a0630"/><stop offset=".38" stop-color="#6a1350"/><stop offset=".62" stop-color="#e0405a"/><stop offset=".78" stop-color="#ff8a3d"/><stop offset=".86" stop-color="#ffd166"/></linearGradient>
+    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3b0"/><stop offset=".6" stop-color="#ffb347"/><stop offset="1" stop-color="#ff3d5a"/></linearGradient>
+    <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a1640"/><stop offset="1" stop-color="#0b0414"/></linearGradient>
+    <mask id="sunm"><rect width="1600" height="900" fill="#fff"/><g fill="#000"><rect x="0" y="560" width="1600" height="8"/><rect x="0" y="590" width="1600" height="11"/><rect x="0" y="622" width="1600" height="14"/><rect x="0" y="656" width="1600" height="18"/></g></mask>
+    <radialGradient id="glow"><stop offset="0" stop-color="#ff8a3d" stop-opacity=".7"/><stop offset="1" stop-color="#ff8a3d" stop-opacity="0"/></radialGradient></defs>
+    <rect width="1600" height="900" fill="url(#sky)"/>
+    <circle cx="1080" cy="520" r="330" fill="url(#glow)"/>
+    <circle cx="1080" cy="560" r="190" fill="url(#sun)" mask="url(#sunm)"/>
+    <g fill="#e9e2d6" opacity=".5"><circle cx="300" cy="120" r="1.6"/><circle cx="520" cy="80" r="1.2"/><circle cx="760" cy="150" r="1.4"/><circle cx="1400" cy="90" r="1.6"/><circle cx="1250" cy="200" r="1"/><circle cx="980" cy="60" r="1.3"/></g>
+    <g style="transform-origin:1180px 360px"><circle cx="1180" cy="360" r="40" fill="#3a1030" opacity=".55" style="animation:smoke 7s linear infinite"/><circle cx="1170" cy="380" r="34" fill="#4a1436" opacity=".5" style="animation:smoke 7s linear 2.3s infinite"/><circle cx="1190" cy="370" r="30" fill="#2a0a24" opacity=".5" style="animation:smoke 7s linear 4.6s infinite"/></g>
+    <path d="M760 720 L1010 470 Q1060 420 1110 400 L1150 392 Q1180 388 1210 398 L1260 420 Q1330 470 1420 560 L1600 700 L1600 760 L760 760 Z" fill="#200822"/>
+    <path d="M1150 392 L1210 398 L1195 420 L1165 418 Z" fill="#ff5a3d" opacity=".75" style="animation:pulse 3s ease-in-out infinite"/>
+    <path d="M560 760 Q700 690 900 700 L1600 720 L1600 780 L560 780 Z" fill="#14051a"/>
+    <g fill="#0c0310"><rect x="880" y="660" width="210" height="46"/><rect x="872" y="648" width="16" height="58"/><rect x="1082" y="648" width="16" height="58"/><path d="M920 660 L960 630 L1000 660 Z"/><path d="M1010 660 L1045 636 L1080 660 Z"/></g>
+    <rect x="975" y="676" width="14" height="30" fill="#ff8a3d" opacity=".85" style="animation:pulse 2.2s ease-in-out infinite"/>
+    <rect y="760" width="1600" height="140" fill="url(#sea)"/>
+    <g fill="#ff8a3d" opacity=".35"><rect x="960" y="772" width="240" height="3"/><rect x="990" y="790" width="180" height="3"/><rect x="1020" y="810" width="120" height="3"/><rect x="1045" y="832" width="70" height="2"/></g>
+    <g fill="#08020a"><g style="transform-origin:1460px 900px;animation:sway 6s ease-in-out infinite"><path d="M1452 900 Q1440 700 1490 560 L1500 564 Q1458 700 1470 900 Z"/><path d="M1494 562 Q1400 520 1330 560 Q1420 535 1494 572 Z"/><path d="M1494 562 Q1560 500 1600 520 Q1550 520 1496 572 Z"/><path d="M1494 562 Q1460 470 1400 450 Q1470 490 1492 568 Z"/><path d="M1494 562 Q1590 580 1600 640 Q1560 590 1494 570 Z"/><path d="M1494 562 Q1520 470 1580 440 Q1530 490 1500 570 Z"/></g>
+      <g style="transform-origin:1300px 900px;animation:sway 7s ease-in-out .8s infinite"><path d="M1296 900 Q1290 780 1320 690 L1328 692 Q1302 780 1310 900 Z"/><path d="M1324 690 Q1260 660 1210 690 Q1270 672 1324 698 Z"/><path d="M1324 690 Q1380 650 1420 670 Q1380 668 1326 698 Z"/><path d="M1324 690 Q1300 630 1260 620 Q1305 650 1322 696 Z"/></g>
+      <path d="M0 900 L0 820 Q120 800 260 840 Q420 870 600 900 Z"/></g>
+    <g fill="#ff3d5a"><circle cx="1238" cy="808" r="3" style="animation:pulse 4s ease-in-out infinite"/><circle cx="1250" cy="808" r="3" style="animation:pulse 4s ease-in-out infinite"/></g>
+  </svg></div><div class="vign"></div><div class="grain"></div>
+  <div class="by">по роману Герберта Уэллса</div>
+  <h1 class="logo"><span>Noble's</span><span class="l2">Isle</span></h1>
+  <div class="tag">ARE WE NOT MEN?</div>
+  <p class="story">Корабль Lady Vain утонул. Arthur Wade выжил и попал на остров, которого нет на картах. Здесь его дед строил машины для доктора Moreau. За оградой кричат по ночам, а в джунглях живут существа, которые поют Закон.</p>
   <div id="prog"><div id="pbar"></div></div>
   <p id="ptext">Создаю мир…</p>
   <p id="tip"></p>
@@ -160,7 +192,7 @@ body.riding #bJump{right:24px;bottom:112px;width:62px;height:62px}
 <div class="b z" id="bZout" data-b="zout">−</div>
 <div id="hud" class="glass"><div class="toprow"><div id="region">…</div><b id="lvlT">УР. 1</b></div><div class="meter thin" id="xpBar"><i id="xpFill"></i><span id="xpT"></span></div><div class="meter"><i id="hpFill"></i><span id="hpT">ХП 100/100</span></div><div class="meter" id="bar"><i id="fuel"></i><span id="fuelT"></span></div><div id="tre">Сокровища: 0/0</div><div id="markT"></div><div id="ammoT"></div></div>
 <div id="quest" class="glass"><div class="ql">ЗАДАНИЕ</div><div class="qt">…</div></div>
-<div id="bikeHud"><svg viewBox="0 0 160 150"><defs><linearGradient id="sg" x1="0" x2="1"><stop offset="0" stop-color="#3ee6c9"/><stop offset=".7" stop-color="#ffd166"/><stop offset="1" stop-color="#ff4d6a"/></linearGradient></defs>
+<div id="bikeHud"><svg viewBox="0 0 160 150"><defs><linearGradient id="sg" x1="0" x2="1"><stop offset="0" stop-color="#f5d547"/><stop offset=".7" stop-color="#ffd166"/><stop offset="1" stop-color="#ff4d6a"/></linearGradient></defs>
 <circle cx="80" cy="78" r="70" fill="rgba(10,13,22,.82)" stroke="rgba(255,255,255,.12)"/>
 <g id="spdTicks"></g>
 <circle cx="80" cy="78" r="58" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="7" pathLength="100" stroke-dasharray="75 100" transform="rotate(135 80 78)"/>
@@ -168,7 +200,7 @@ body.riding #bJump{right:24px;bottom:112px;width:62px;height:62px}
 <text id="spdNum" x="80" y="84" text-anchor="middle">0</text><text class="sk" x="80" y="98" text-anchor="middle">КМ/Ч</text>
 <rect x="46" y="106" width="68" height="16" rx="4" fill="#000" stroke="rgba(255,255,255,.18)"/><text id="odo" class="odo" x="80" y="118" text-anchor="middle">000000</text>
 <text class="sk" x="30" y="142" text-anchor="middle">⛽</text><rect x="38" y="135" width="38" height="6" rx="3" fill="rgba(255,255,255,.12)"/><rect id="fuelFill" x="38" y="135" width="38" height="6" rx="3" fill="#ffb547"/>
-<text class="sk" x="90" y="142" text-anchor="middle">🔧</text><rect x="98" y="135" width="38" height="6" rx="3" fill="rgba(255,255,255,.12)"/><rect id="durFill" x="98" y="135" width="38" height="6" rx="3" fill="#3ee6c9"/>
+<text class="sk" x="90" y="142" text-anchor="middle">🔧</text><rect x="98" y="135" width="38" height="6" rx="3" fill="rgba(255,255,255,.12)"/><rect id="durFill" x="98" y="135" width="38" height="6" rx="3" fill="#f5d547"/>
 <circle id="engDot" cx="80" cy="40" r="4" fill="#555"/></svg></div>
 <div id="xhair"></div>
 <div class="b" id="bFire" data-b="fire" style="display:none"><i>◎</i>ОГОНЬ</div>
@@ -203,13 +235,14 @@ body.riding #bJump{right:24px;bottom:112px;width:62px;height:62px}
 <div id="build"><button id="bRotL" class="g">⟲</button><button id="bPlace">Поставить</button><button id="bRotR" class="g">⟳</button><button id="bDone" class="g">Готово</button></div>
 
 <script>
-(function(){const T=['Прыжок в воздухе раскрывает планер','Джетпак работает, пока кнопка зажата. Кристаллы — его топливо','Под хутором есть изба с кнопкой — за ней туннель и гараж','Чем выше уровень монстра, тем больнее он бьёт','Жабы-воины прыгают на тебя издалека — держи дистанцию','C4 можно прикрепить к байку и взорвать на расстоянии','Вне боя здоровье само восстанавливается','Напиши / в чате — откроется меню команд'];let i=0;const el=document.getElementById('tip');const f=()=>{el.style.opacity=0;setTimeout(()=>{el.textContent='💡 '+T[i++%T.length];el.style.opacity=1},400)};f();setInterval(f,4000);
+(function(){const T=['«Not to go on all-Fours; that is the Law. Are we not Men?»','«His is the House of Pain. His is the Hand that makes»','Ночью держись огней ограды: в джунглях охотятся','Собаки Moreau теряют след в тростнике и в ручье','Кристаллы сыворотки — топливо для рывка и джетпака','Кнут пугает слабых зверолюдей сильнее, чем пули','«They are not men. They are animals — humanised animals»','Прыжок в воздухе раскрывает планер'];let i=0;const el=document.getElementById('tip');const f=()=>{el.style.opacity=0;setTimeout(()=>{el.textContent=T[i++%T.length];el.style.opacity=1},400)};f();setInterval(f,4000);
 const g=document.getElementById('spdTicks');let h='';for(let k=0;k<=30;k++){const a=(135+270*k/30)*Math.PI/180,r1=k%5?63:61,r2=67,x1=80+Math.cos(a)*r1,y1=78+Math.sin(a)*r1,x2=80+Math.cos(a)*r2,y2=78+Math.sin(a)*r2;h+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${k%5?'rgba(255,255,255,.35)':'#fff'}" stroke-width="${k%5?1:2}"/>`;if(k%5==0){const x=80+Math.cos(a)*48,y=78+Math.sin(a)*48+3;h+=`<text x="${x}" y="${y}" text-anchor="middle" style="font:700 8px system-ui;fill:#9aa7c2">${k*3}</text>`}}g.innerHTML=h})();
 </script>
-<script>window.APP_V="1797471824";fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"").then(t=>{t=t.trim();if(t&&t!==window.APP_V&&!sessionStorage.getItem("upd"+t)){sessionStorage.setItem("upd"+t,1);location.replace(location.pathname+"?v="+t);}}).catch(()=>{});</script>
 <script src="three.min.js"></script>
 <script src="GLTFLoader.js"></script>
 <script src="SkeletonUtils.js"></script>
-<script src="game.js?v=1797471824"></script>
+<script>window.APP_V="1797473090";fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"").then(t=>{t=t.trim();if(t&&t!==window.APP_V&&!sessionStorage.getItem("upd"+t)){sessionStorage.setItem("upd"+t,1);location.replace(location.pathname+"?v="+t);}}).catch(()=>{});</script>
+<script src="game.js?v=1797473090"></script>
+<script>if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
 <script>if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});</script></body>
 </html>

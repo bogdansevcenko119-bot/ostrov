@@ -1262,7 +1262,7 @@ function drawMap() {
     if (ex > sx && ey > sy) mctx.drawImage(mapBase, sx, sy, ex - sx, ey - sy, (sx - ox) * k, (sy - oy) * k, (ex - sx) * k, (ey - sy) * k); }
   for (const c of chests) if (!c.open && bigMap) { const x = (c.g.position.x / S * N - ox) * k, y = ((1 - c.g.position.z / S) * N - oy) * k; mctx.fillStyle = '#ffd23a'; mctx.strokeStyle = '#5a3500'; mctx.lineWidth = 2; mctx.beginPath(); mctx.rect(x - 5 * dpr, y - 4 * dpr, 10 * dpr, 8 * dpr); mctx.fill(); mctx.stroke(); }
   if (typeof CAMPS !== 'undefined') for (const c of CAMPS) { if (c.x === undefined) continue; const x = (c.x / S * N - ox) * k, y = ((1 - c.z / S) * N - oy) * k, alive = c.mobs && c.mobs.some(m => !m.dead), part = c.partObj && c.partObj.visible, ft = !alive && !part && QUEST.cleared[c.id]; if (!alive && !part && !ft) continue; // логова монстров; 🔥 — свой костёр для перехода
-    const r = (bigMap ? 9 : 6) * dpr; mctx.fillStyle = ft ? '#ff9f40' : part ? '#3ee6c9' : '#ff4d6a'; mctx.strokeStyle = '#0b0f1a'; mctx.lineWidth = 2 * dpr; mctx.beginPath(); mctx.arc(x, y, r, 0, 7); mctx.fill(); mctx.stroke();
+    const r = (bigMap ? 9 : 6) * dpr; mctx.fillStyle = ft ? '#ff9f40' : part ? '#f5d547' : '#ff4d6a'; mctx.strokeStyle = '#0b0f1a'; mctx.lineWidth = 2 * dpr; mctx.beginPath(); mctx.arc(x, y, r, 0, 7); mctx.fill(); mctx.stroke();
     mctx.fillStyle = '#fff'; mctx.font = `800 ${Math.round(r * 1.3)}px system-ui`; mctx.textAlign = 'center'; mctx.textBaseline = 'middle'; mctx.fillText(ft ? '▲' : part ? '!' : '☠', x, y + dpr); }
   if (QUEST.step >= 3) for (const sh of SHRINES) { if (!sh.open || STORY.trials[sh.id][sh.i]) continue; const x = (sh.x / S * N - ox) * k, y = ((1 - sh.z / S) * N - oy) * k, r = (bigMap ? 6 : 4.5) * dpr; if (!bigMap && Math.hypot(x - cw / 2, y - cw / 2) > cw / 2 - r) continue; mctx.save(); mctx.translate(x, y); mctx.rotate(Math.PI / 4); mctx.fillStyle = '#' + sh.T.col.toString(16).padStart(6, '0'); mctx.strokeStyle = '#0b0f1a'; mctx.lineWidth = 1.6 * dpr; mctx.fillRect(-r, -r, r * 2, r * 2); mctx.strokeRect(-r, -r, r * 2, r * 2); mctx.restore(); }
   if (STORY.relics.ruins) for (const po of pageObjs) if (!STORY.pages[po.pg.id] && po.pg.camp) { const x = (po.x / S * N - ox) * k, y = ((1 - po.z / S) * N - oy) * k; mctx.fillStyle = '#fff1b0'; mctx.font = `${Math.round(12 * dpr)}px system-ui`; mctx.textAlign = 'center'; mctx.fillText('📖', x, y); }
@@ -2214,8 +2214,8 @@ function updateItems(dt) {
     $('spdNum').textContent = kmh; $('spdArc').setAttribute('stroke-dasharray', `${(75 * Math.min(1, kmh / 90)).toFixed(1)} 100`);
     $('odo').textContent = String(Math.floor(b.odo / 100)).padStart(6, '0');
     $('fuelFill').setAttribute('width', (38 * b.fuel / TANK).toFixed(1)); $('fuelFill').setAttribute('fill', b.fuel < 10 ? '#ff4d6a' : '#ffb547');
-    $('durFill').setAttribute('width', (38 * Math.max(0, b.hp) / BIKE_HP).toFixed(1)); $('durFill').setAttribute('fill', b.hp < 300 ? '#ff4d6a' : '#3ee6c9');
-    $('engDot').setAttribute('fill', ['#555', '#ffb547', '#3ee6c9'][b.eng]); }
+    $('durFill').setAttribute('width', (38 * Math.max(0, b.hp) / BIKE_HP).toFixed(1)); $('durFill').setAttribute('fill', b.hp < 300 ? '#ff4d6a' : '#f5d547');
+    $('engDot').setAttribute('fill', ['#555', '#ffb547', '#f5d547'][b.eng]); }
   $('bBoom').style.display = items.some(i => i.kind === 'c4' && i.armed) ? 'flex' : 'none';
 }
 
@@ -3215,7 +3215,7 @@ function voxLoad() { try { const v = speechSynthesis.getVoices().filter(x => /^r
   VOX.f = v.find(x => /Milena|Милена|Katya|Катя|Irina|Ирина|Alena|Алёна|Elena|female|Google/i.test(x.name)) || v[0];
   VOX.m = v.find(x => /Yuri|Юрий|Maxim|Максим|Dmitri|Дмитрий|Pavel|Павел|male/i.test(x.name) && !/female/i.test(x.name)) || null; } catch (e) {} }
 try { voxLoad(); speechSynthesis.onvoiceschanged = voxLoad; } catch (e) {}
-const WHO = { eho: { n: 'ЭХО', c: '#3ee6c9' }, matvey: { n: 'Матвей', c: '#ffd166' }, lexa: { n: 'Лёха', c: '#7dffa8' }, boss: { n: 'Страж', c: '#ff5a5a' }, corp: { n: '«Грань»', c: '#9fb3ff' }, hero: { n: 'Ты', c: '#fff' }, pilot: { n: 'Пилот Ильин', c: '#ffb27a' } };
+const WHO = { eho: { n: 'ЭХО', c: '#f5d547' }, matvey: { n: 'Матвей', c: '#ffd166' }, lexa: { n: 'Лёха', c: '#7dffa8' }, boss: { n: 'Страж', c: '#ff5a5a' }, corp: { n: '«Грань»', c: '#9fb3ff' }, hero: { n: 'Ты', c: '#fff' }, pilot: { n: 'Пилот Ильин', c: '#ffb27a' } };
 function speak(who, text, onend) {
   let done = false; const fin = () => { if (done) return; done = true; onend && onend(); };
   const est = 900 + text.length * 62; // запасной таймер, если голоса нет
@@ -3241,14 +3241,14 @@ function voxStop() { try { speechSynthesis.cancel(); } catch (e) {} }
 #cutSub{position:absolute;left:50%;bottom:13vh;transform:translateX(-50%);width:min(86vw,760px);text-align:center;font:600 clamp(14px,2.3vw,20px)/1.35 system-ui;color:#fff;text-shadow:0 2px 6px #000,0 0 2px #000}
 #cutSub b{display:block;font-size:.72em;letter-spacing:.18em;margin-bottom:3px}
 #cutSkip{position:absolute;right:max(14px,env(safe-area-inset-right));top:calc(11vh + 10px);background:rgba(10,14,22,.6);color:#cfe;border:1px solid rgba(255,255,255,.25);border-radius:20px;padding:7px 14px;font:700 13px system-ui}
-#cutTitle{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;color:#fff;font:800 clamp(26px,6vw,56px) system-ui;letter-spacing:.2em;text-shadow:0 0 30px rgba(62,230,201,.7);opacity:0;transition:opacity 1.2s;pointer-events:none}
-#cutTitle small{font-size:.32em;letter-spacing:.35em;color:#3ee6c9;margin-top:10px}
+#cutTitle{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;color:#fff;font:800 clamp(26px,6vw,56px) system-ui;letter-spacing:.2em;text-shadow:0 0 30px rgba(245,213,71,.7);opacity:0;transition:opacity 1.2s;pointer-events:none}
+#cutTitle small{font-size:.32em;letter-spacing:.35em;color:#f5d547;margin-top:10px}
 #cutFade{position:absolute;inset:0;background:#000;opacity:0;transition:opacity .8s;pointer-events:none}
 #cutChoice{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:none;flex-direction:column;gap:12px;width:min(80vw,440px)}
 #cutChoice button{padding:14px 16px;border-radius:14px;border:1px solid rgba(255,255,255,.25);background:rgba(10,14,22,.82);color:#fff;font:700 16px system-ui;text-align:left}
 #cutChoice button small{display:block;font-weight:500;color:#9ab;margin-top:4px;font-size:12px}
 body.cut #hud,body.cut #quest,body.cut .b,body.cut .pill,body.cut #map,body.cut #joy,body.cut #ring,body.cut #knob,body.cut #xhair,body.cut #wp,body.cut #radio,body.cut #menuB,body.cut #coinT,body.cut #toast{visibility:hidden!important}
-#radio{position:fixed;left:50%;top:max(8px,env(safe-area-inset-top));transform:translateX(-50%);z-index:30;width:max-content;max-width:max(220px,calc(100vw - 500px));padding:7px 14px 8px;border-radius:12px;background:rgba(8,12,20,.72);border:1px solid rgba(62,230,201,.35);color:#eef;font:600 13px/1.35 system-ui;opacity:0;transition:opacity .35s;pointer-events:none;text-align:center}
+#radio{position:fixed;left:50%;top:max(8px,env(safe-area-inset-top));transform:translateX(-50%);z-index:30;width:max-content;max-width:max(220px,calc(100vw - 500px));padding:7px 14px 8px;border-radius:12px;background:rgba(8,12,20,.72);border:1px solid rgba(245,213,71,.35);color:#eef;font:600 13px/1.35 system-ui;opacity:0;transition:opacity .35s;pointer-events:none;text-align:center}
 #radio b{font-size:10px;letter-spacing:.16em;margin-right:6px}
 #wp{position:fixed;left:0;top:0;z-index:6;pointer-events:none;display:none;transform:translate(-50%,-50%);text-align:center;color:#ffe9a8;font:800 12px system-ui;text-shadow:0 1px 3px #000}
 #wp i{display:block;width:16px;height:16px;margin:0 auto 2px;border:2px solid #ffd166;transform:rotate(45deg);background:rgba(255,209,102,.25);box-shadow:0 0 10px rgba(255,209,102,.6)}
@@ -3484,7 +3484,7 @@ function updateStory(dt) {
   for (const po of pageObjs) if (po.o.visible) { po.o.userData.leaf.rotation.y += dt * 1.2; po.o.children[1].material.opacity = 0.12 + Math.sin(storyT * 3) * 0.06; if (STORY.pages[po.pg.id]) po.o.visible = false; }
 }
 // титул и сюжет на стартовом экране
-{ if ('ontouchstart' in window && $('keys')) $('keys').style.display = 'none'; const sh = document.querySelector('#settings h3'); if (sh && sh.firstChild && sh.firstChild.nodeType === 3) sh.firstChild.textContent = 'Настройки '; const tg = document.querySelector('#start .tag'); if (tg) tg.textContent = 'THE ISLAND OF DOCTOR MOREAU'; const sp = document.querySelector('#start .story'); if (sp) sp.textContent = 'По роману Герберта Уэллса. Корабль Lady Vain утонул. Arthur Wade после восьми дней в шлюпке попадает на Noble\'s Isle — остров доктора Moreau, где когда-то жил его дед. За оградой кто-то кричит по ночам, а в джунглях живут существа, которые поют Закон.'; }
+{ if ('ontouchstart' in window && $('keys')) $('keys').style.display = 'none'; const sh = document.querySelector('#settings h3'); if (sh && sh.firstChild && sh.firstChild.nodeType === 3) sh.firstChild.textContent = 'Настройки '; const tg = document.querySelector('#start .tag'); if (tg) tg.textContent = 'ARE WE NOT MEN?'; /* текст сюжета задан в index.html */; }
 
 // ================= СЮЖЕТ «ОСТРОВ ДОКТОРА МОРО» (по Уэллсу): пролог и главы 1–4 =================
 Object.assign(WHO, { mont: { n: 'Montgomery', c: '#9fd3ff' }, moreau: { n: 'Dr. Moreau', c: '#f2f2f2' }, davies: { n: 'Captain Davies', c: '#ff9a7a' }, mling: { n: "M'ling", c: '#c9a3ff' }, sayer: { n: 'Sayer of the Law', c: '#d7c38a' }, arthur: { n: 'Arthur Wade', c: '#ffffff' }, ape: { n: 'Ape-Man', c: '#c8a070' } });
@@ -3712,7 +3712,7 @@ function buildHome() {
   for (let i = 0; i < 7; i++) box(0.12 + Math.random() * 0.1, 0.25 + Math.random() * 0.12, 0.18, L([0x7a2a1a, 0x1f4a6a, 0x3d6a2a, 0x8a6a2a][i % 4]), shx - 0.75 + i * 0.22, Y + 1.18, shz);
   for (let i = 0; i < 4; i++) { const j = add(new THREE.CylinderGeometry(0.08, 0.08, 0.2, 10), L(0x9ab8a0, { transparent: true, opacity: 0.75 }), shx - 0.6 + i * 0.38, Y + 1.74, shz); j.userData.jar = 1; }
   // фото Матвея и карта на стене
-  const photo = cvTex(128, 160, (x, w, h) => { x.fillStyle = '#d9cfb4'; x.fillRect(0, 0, w, h); x.fillStyle = '#2a2a2a'; x.fillRect(10, 10, w - 20, h - 50); x.fillStyle = '#6a6a6a'; x.beginPath(); x.arc(w / 2, 52, 20, 0, 7); x.fill(); x.fillRect(w / 2 - 26, 74, 52, 40); x.fillStyle = '#3ee6c9'; x.fillRect(w / 2 - 6, 84, 12, 4); x.fillStyle = '#222'; x.font = 'bold 13px sans-serif'; x.textAlign = 'center'; x.fillText('ИСКАТЕЛЬ №6', w / 2, h - 26); x.font = '12px sans-serif'; x.fillText('М. КОРН', w / 2, h - 10); });
+  const photo = cvTex(128, 160, (x, w, h) => { x.fillStyle = '#d9cfb4'; x.fillRect(0, 0, w, h); x.fillStyle = '#2a2a2a'; x.fillRect(10, 10, w - 20, h - 50); x.fillStyle = '#6a6a6a'; x.beginPath(); x.arc(w / 2, 52, 20, 0, 7); x.fill(); x.fillRect(w / 2 - 26, 74, 52, 40); x.fillStyle = '#f5d547'; x.fillRect(w / 2 - 6, 84, 12, 4); x.fillStyle = '#222'; x.font = 'bold 13px sans-serif'; x.textAlign = 'center'; x.fillText('ИСКАТЕЛЬ №6', w / 2, h - 26); x.font = '12px sans-serif'; x.fillText('М. КОРН', w / 2, h - 10); });
   add(new THREE.PlaneGeometry(0.55, 0.7), L(0xffffff, { map: photo }), X + W / 2 - 0.17, Y + 1.7, Z - 1.6, -Math.PI / 2);
   const mapT = cvTex(256, 192, (x, w, h) => { noiseFill(x, w, h, '#d8c79c', 200, 0.08); x.fillStyle = '#6aa06a'; x.beginPath(); x.ellipse(128, 96, 95, 70, 0.3, 0, 7); x.fill(); x.fillStyle = '#e8eef2'; x.beginPath(); x.ellipse(175, 130, 40, 30, 0, 0, 7); x.fill(); x.strokeStyle = '#3a6aa8'; x.lineWidth = 3; x.beginPath(); x.moveTo(60, 60); x.quadraticCurveTo(120, 110, 150, 170); x.stroke(); x.fillStyle = '#a01010'; x.font = 'bold 18px serif';
     [[80, 90], [130, 70], [110, 120], [180, 128]].forEach(([a, b]) => x.fillText('✕', a, b)); x.fillStyle = '#300'; x.font = 'bold 16px serif'; x.fillText('☠', 196, 150); x.strokeStyle = '#5a3a1a'; x.lineWidth = 4; x.strokeRect(2, 2, w - 4, h - 4); });
@@ -3991,7 +3991,7 @@ const BEAST = [
 function openBestiary() { const dp = $('diaryP'), K = STORY.kills || {};
   let h = '<h3>БЕСТИАРИЙ <button id="diaX">✕</button></h3>';
   for (const [tk, ic, lore, tip] of BEAST) { const T = MOBT[tk], n = K[tk] || 0;
-    h += n ? `<div class="pg"><b>${ic} ${T.name} · убито ${n}</b>${lore}<br><span style="color:#3ee6c9">Совет ЭХО: ${tip}</span></div>` : `<div class="pg no"><b>${ic} ???</b>Убей, чтобы узнать больше</div>`; }
+    h += n ? `<div class="pg"><b>${ic} ${T.name} · убито ${n}</b>${lore}<br><span style="color:#f5d547">Совет ЭХО: ${tip}</span></div>` : `<div class="pg no"><b>${ic} ???</b>Убей, чтобы узнать больше</div>`; }
   dp.innerHTML = h; dp.classList.add('on'); $('diaX').onclick = () => dp.classList.remove('on'); }
 // ================= СВЕТЛЯЧКИ ночью =================
 const FLY = { n: 70, pts: null, ph: null, base: null, k: 0 };
@@ -4214,7 +4214,7 @@ function heliSound(on) { const c = SFX.ctx; if (!c || c.state !== 'running') ret
     const g = c.createGain(); g.gain.value = 0; s.connect(lp); lp.connect(am); am.connect(g); g.connect(SFX.master); s.start(); lfo.start(); HELI.snd = [s, lfo]; HELI.sg = g; }
   if (!on && HELI.snd) { try { HELI.snd[0].stop(); HELI.snd[1].stop(); } catch (e) {} HELI.snd = null; HELI.sg = null; } }
 function updateHeli(dt) {
-  if (QUEST.step === 6 && !(STORY.pk && STORY.pk.done) && !P.indoors) { const [x, z] = heliPad(); if (!HELI.pad) { const r = new THREE.Mesh(new THREE.RingGeometry(4.2, 5, 40), new THREE.MeshBasicMaterial({ color: 0x3ee6c9, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false })); r.rotation.x = -Math.PI / 2; r.position.set(x, groundY(x, z) + 0.08, z); scene.add(r); const h = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), new THREE.MeshBasicMaterial({ map: cvTex(64, 64, (c, w) => { c.fillStyle = '#3ee6c9'; c.font = '900 52px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('H', w / 2, w / 2 + 3); }), transparent: true, depthWrite: false })); h.rotation.x = -Math.PI / 2; h.position.set(x, groundY(x, z) + 0.09, z); scene.add(h); HELI.pad = [r, h]; }
+  if (QUEST.step === 6 && !(STORY.pk && STORY.pk.done) && !P.indoors) { const [x, z] = heliPad(); if (!HELI.pad) { const r = new THREE.Mesh(new THREE.RingGeometry(4.2, 5, 40), new THREE.MeshBasicMaterial({ color: 0x3ee6c9, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false })); r.rotation.x = -Math.PI / 2; r.position.set(x, groundY(x, z) + 0.08, z); scene.add(r); const h = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), new THREE.MeshBasicMaterial({ map: cvTex(64, 64, (c, w) => { c.fillStyle = '#f5d547'; c.font = '900 52px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('H', w / 2, w / 2 + 3); }), transparent: true, depthWrite: false })); h.rotation.x = -Math.PI / 2; h.position.set(x, groundY(x, z) + 0.09, z); scene.add(h); HELI.pad = [r, h]; }
     if (!HELI.g) buildHeli(); HELI.pad[0].material.opacity = 0.45 + Math.sin(performance.now() / 300) * 0.25;
     if (!CUT.on && Math.hypot(hero.position.x - x, hero.position.z - z) < 7) cutEvac(); }
   if (HELI.mode === 'off' || !HELI.g) return; HELI.t += dt; const g = HELI.g; HELI.rotor.rotation.y += dt * 28; HELI.tail.rotation.x += dt * 40; HELI.beacon.intensity = (HELI.t % 1) < 0.15 ? 2 : 0;
@@ -4594,7 +4594,7 @@ function drawPeakMap(cw, dpr) { const g = mctx, p = hero.position; if (!PV.base)
   g.fillStyle = '#5d6670'; g.fillRect(0, 0, cw, cw); g.imageSmoothingEnabled = true; g.drawImage(PV.base, X(PV.X), Y(PV.Z + PV.N), PV.N * kk, PV.N * kk);
   const ic = (x, z, t, col) => { const r = (bigMap ? 9 : 7) * dpr; g.fillStyle = col; g.strokeStyle = '#0b0f1a'; g.lineWidth = 2 * dpr; g.beginPath(); g.arc(X(x), Y(z), r, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.font = `800 ${Math.round(r * 1.2)}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, X(x), Y(z) + dpr); };
   const k = STORY.pk || pkNew(); const S2 = id => pkSite(id);
-  ic(S2('wreck')[0], S2('wreck')[2], '✈', '#3ee6c9'); ic(S2('station')[0], S2('station')[2], k.bat ? '✓' : '🔋', k.bat ? '#5a6' : '#ff9f40'); ic(S2('camp')[0], S2('camp')[2], (k.fuel || 0) >= 3 ? '✓' : '⛽', (k.fuel || 0) >= 3 ? '#5a6' : '#ff9f40');
+  ic(S2('wreck')[0], S2('wreck')[2], '✈', '#f5d547'); ic(S2('station')[0], S2('station')[2], k.bat ? '✓' : '🔋', k.bat ? '#5a6' : '#ff9f40'); ic(S2('camp')[0], S2('camp')[2], (k.fuel || 0) >= 3 ? '✓' : '⛽', (k.fuel || 0) >= 3 ? '#5a6' : '#ff9f40');
   ic(S2('lake')[0], S2('lake')[2], k.blade ? '✓' : '⚒', k.blade ? '#5a6' : '#ff9f40'); ic(S2('peak')[0], S2('peak')[2], k.ant ? '✓' : '▲', k.ant ? '#5a6' : '#9fb3ff'); if (PV.boxP && (k.st === 8 || k.box)) ic(PV.boxP[0], PV.boxP[1], k.box ? '✓' : '📦', k.box ? '#5a6' : '#ff7a1a');
   for (const c of PV.crates) if (!k.crates[c.i] && k.st >= 1) { g.fillStyle = '#ffd23a'; g.strokeStyle = '#5a3500'; g.lineWidth = 1.5 * dpr; g.fillRect(X(c.x) - 4 * dpr, Y(c.z) - 3 * dpr, 8 * dpr, 6 * dpr); g.strokeRect(X(c.x) - 4 * dpr, Y(c.z) - 3 * dpr, 8 * dpr, 6 * dpr); }
   for (const f of PV.fires) { g.fillStyle = '#ff8a2a'; g.beginPath(); g.arc(X(f.x), Y(f.z), 3 * dpr, 0, 7); g.fill(); }
