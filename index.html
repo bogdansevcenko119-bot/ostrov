@@ -89,31 +89,34 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #build{position:fixed;left:50%;transform:translateX(-50%);bottom:120px;display:none;gap:8px;z-index:6}
 #build.on{display:flex}
 #build button.g,#chat button#chatX{background:#2c3550;color:#fff}
-/* экран загрузки: NOBLE'S ISLE — стиль «Sulfur & Blood» */
-#start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:10px;z-index:20;padding:18px max(28px,env(safe-area-inset-left)) 18px max(28px,env(safe-area-inset-left));text-align:left;overflow:hidden;background:#12061a}
-#start .poster{position:absolute;inset:0;width:100%;height:100%}
-#start .poster svg{width:100%;height:100%;display:block}
-#start .vign{position:absolute;inset:0;background:linear-gradient(90deg,rgba(10,4,16,.92) 0,rgba(10,4,16,.65) 38%,rgba(10,4,16,0) 70%),linear-gradient(0deg,rgba(8,3,12,.85) 0,transparent 35%);pointer-events:none}
-#start .grain{position:absolute;inset:-10%;opacity:.13;background-image:repeating-radial-gradient(circle at 17% 32%,#fff 0 1px,transparent 1px 3px);mix-blend-mode:overlay;animation:gr 0.4s steps(3) infinite;pointer-events:none}
-@keyframes gr{0%{transform:translate(0,0)}50%{transform:translate(-3%,2%)}100%{transform:translate(2%,-1%)}}
-@keyframes smoke{0%{transform:translate(0,0) scale(1);opacity:.55}100%{transform:translate(-40px,-120px) scale(2.4);opacity:0}}
-@keyframes sway{0%,100%{transform:rotate(-1.5deg)}50%{transform:rotate(1.5deg)}}
-@keyframes pulse{0%,100%{opacity:.35}50%{opacity:1}}
-#start>*{position:relative}
-#start .poster,#start .vign,#start .grain{position:absolute}
-#start .by{font:700 10px/1 system-ui;letter-spacing:.4em;color:#ffb3a1;text-transform:uppercase}
-#start .logo{margin:0;line-height:.82;font-family:'Avenir Next Condensed','HelveticaNeue-CondensedBlack','Arial Narrow',Impact,sans-serif;font-weight:900;font-style:italic;text-transform:uppercase;letter-spacing:-.01em;transform:skewX(-6deg)}
-#start .logo span{display:block;font-size:clamp(46px,11vh,96px);background:linear-gradient(180deg,#fff6c9 0,#f5d547 38%,#ff8a3d 68%,#ff3d5a 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 0 #3a0d1e) drop-shadow(0 0 22px rgba(255,61,90,.45))}
-#start .logo span.l2{font-size:clamp(64px,16vh,140px);margin-left:.35em}
-#start .tag{font:900 italic clamp(13px,3vh,20px)/1 'Avenir Next Condensed',Impact,system-ui;letter-spacing:.32em;color:#ff3d5a;text-shadow:0 0 14px rgba(255,61,90,.6)}
-#start .story{margin:0;max-width:min(430px,46vw);font-weight:500;font-size:12.5px;line-height:1.45;color:#e9dccf}
-#prog{width:min(300px,42vw);height:4px;background:rgba(255,255,255,.12);border-radius:0;overflow:hidden;transform:skewX(-20deg)}
-#pbar{height:100%;width:0;background:linear-gradient(90deg,#f5d547,#ff8a3d,#ff3d5a);box-shadow:0 0 12px #ff8a3d;transition:width .2s}
-#ptext{margin:0;font:700 10px system-ui;color:#c9b8b0;letter-spacing:.28em;text-transform:uppercase}
-#tip{margin:0;max-width:min(430px,46vw);font-size:12px;color:#ffe9c9;min-height:32px;font-weight:600;font-style:italic;transition:opacity .4s}
-#go{font:900 italic 18px 'Avenir Next Condensed',Impact,system-ui,sans-serif;letter-spacing:.24em;padding:13px 44px;border-radius:0;border:0;clip-path:polygon(8% 0,100% 0,92% 100%,0 100%);background:linear-gradient(90deg,#f5d547,#ff8a3d 55%,#ff3d5a);color:#2a0710;box-shadow:0 0 24px rgba(255,138,61,.55);min-height:48px}
-#go:disabled{background:#2b1d2f;color:#7a6a80;box-shadow:none}
-#keys{font-size:10.5px;color:#a8949e;max-width:min(430px,46vw);margin:0}
+/* экран загрузки: NOBLE'S ISLE — постер пользователя (title.jpg 1847×852), интерактив поверх */
+#start{position:fixed;inset:0;z-index:20;overflow:hidden;background:#140724;--W:max(100vw,216.8vh)}
+#stage{position:absolute;left:50%;top:50%;width:var(--W);height:calc(var(--W) / 2.1678);transform:translate(-50%,-50%);background:url(title.jpg) center/100% 100% no-repeat}
+@media (max-aspect-ratio:2/1){#start{--W:min(100vw,216.8vh)}}
+#start::before{content:'';position:absolute;inset:-40px;background:url(title.jpg) center/cover;filter:blur(24px) brightness(.55)}
+#stage>*{position:absolute;margin:0}
+#go,#prog{left:9.75%;top:81.6%;width:22.85%;height:10.1%;clip-path:polygon(0 50%,8.5% 0,91.5% 0,100% 50%,91.5% 100%,8.5% 100%)}
+#go{border:0;padding:0;background:transparent;cursor:pointer;font:900 italic calc(var(--W) * .0255)/1 'Avenir Next Condensed','HelveticaNeue-CondensedBlack','Arial Black',Impact,system-ui,sans-serif;color:#2a170a;letter-spacing:.01em;text-shadow:0 1px 0 rgba(255,240,190,.55);display:flex;align-items:center;justify-content:center;gap:.55em;z-index:2;overflow:hidden;-webkit-tap-highlight-color:transparent}
+#go::after{content:'';position:absolute;inset:0;background:linear-gradient(100deg,transparent 35%,rgba(255,255,255,.55) 50%,transparent 65%);transform:translateX(-120%);pointer-events:none}
+#go:enabled::after{animation:sweep 2.6s ease-in-out 0.3s infinite}
+#go:enabled:active{filter:brightness(.85)}
+#go .chev{font-style:normal;font-weight:700;font-size:.9em;transform:scaleY(1.25)}
+#go:disabled{color:rgba(255,236,190,.9);text-shadow:0 1px 3px rgba(0,0,0,.6);cursor:default}
+#go:disabled .chev{display:none}
+@keyframes sweep{0%{transform:translateX(-120%)}55%,100%{transform:translateX(120%)}}
+#prog{display:flex;z-index:1;pointer-events:none}
+#pbar{flex:none;width:0;height:100%;transition:width .25s}
+#prog i{flex:1;background:rgba(22,8,30,.72);box-shadow:inset 3px 0 0 #fff2b3}
+#start:has(#go:enabled) #prog{display:none}
+#start .ld{right:4%;top:3.2%;display:flex;align-items:center;gap:calc(var(--W) * .012);color:#f6dcb4;font:600 calc(var(--W) * .0105)/1 system-ui;letter-spacing:.28em;text-transform:uppercase;white-space:nowrap}
+#start .spin{width:calc(var(--W) * .027);height:calc(var(--W) * .027);border-radius:50%;border:calc(var(--W) * .0028) solid rgba(246,220,180,.22);border-top-color:#f6dcb4;border-left-color:#f6dcb4;animation:spin 1s linear infinite;flex:none}
+#start:has(#go:enabled) .spin{animation:none;border-color:#f5d547;box-shadow:0 0 12px #ffb347}
+@keyframes spin{to{transform:rotate(360deg)}}
+#ptext{font:inherit;color:inherit}
+#tip{display:none}
+#newGame{left:9.75%;top:93.2%;width:22.85%;font:700 calc(var(--W) * .0072) system-ui!important;padding:.6em 0!important;margin:0!important;border-radius:3px!important;border:1px solid rgba(245,213,71,.35)!important;background:rgba(20,8,26,.55)!important;color:#f6dcb4!important}
+#keys{right:2%;bottom:2.5%;font-size:calc(var(--W) * .0068);color:rgba(246,220,180,.55);max-width:40%;text-align:right}
+@media (pointer:coarse){#keys{display:none}}
 /* финал */
 #ending{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:21;padding:24px;text-align:center;background:radial-gradient(ellipse at center,rgba(15,60,58,.95),rgba(5,8,15,.97))}
 #ending h2{margin:0;font-size:34px;letter-spacing:.1em;color:#ffe99a}
@@ -147,40 +150,13 @@ body.riding #bJump{right:24px;bottom:112px;width:62px;height:62px}
 </style>
 </head>
 <body>
-<div id="start">
-  <div class="poster"><svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice"><defs>
-    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a0630"/><stop offset=".38" stop-color="#6a1350"/><stop offset=".62" stop-color="#e0405a"/><stop offset=".78" stop-color="#ff8a3d"/><stop offset=".86" stop-color="#ffd166"/></linearGradient>
-    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3b0"/><stop offset=".6" stop-color="#ffb347"/><stop offset="1" stop-color="#ff3d5a"/></linearGradient>
-    <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a1640"/><stop offset="1" stop-color="#0b0414"/></linearGradient>
-    <mask id="sunm"><rect width="1600" height="900" fill="#fff"/><g fill="#000"><rect x="0" y="560" width="1600" height="8"/><rect x="0" y="590" width="1600" height="11"/><rect x="0" y="622" width="1600" height="14"/><rect x="0" y="656" width="1600" height="18"/></g></mask>
-    <radialGradient id="glow"><stop offset="0" stop-color="#ff8a3d" stop-opacity=".7"/><stop offset="1" stop-color="#ff8a3d" stop-opacity="0"/></radialGradient></defs>
-    <rect width="1600" height="900" fill="url(#sky)"/>
-    <circle cx="1080" cy="520" r="330" fill="url(#glow)"/>
-    <circle cx="1080" cy="560" r="190" fill="url(#sun)" mask="url(#sunm)"/>
-    <g fill="#e9e2d6" opacity=".5"><circle cx="300" cy="120" r="1.6"/><circle cx="520" cy="80" r="1.2"/><circle cx="760" cy="150" r="1.4"/><circle cx="1400" cy="90" r="1.6"/><circle cx="1250" cy="200" r="1"/><circle cx="980" cy="60" r="1.3"/></g>
-    <g style="transform-origin:1180px 360px"><circle cx="1180" cy="360" r="40" fill="#3a1030" opacity=".55" style="animation:smoke 7s linear infinite"/><circle cx="1170" cy="380" r="34" fill="#4a1436" opacity=".5" style="animation:smoke 7s linear 2.3s infinite"/><circle cx="1190" cy="370" r="30" fill="#2a0a24" opacity=".5" style="animation:smoke 7s linear 4.6s infinite"/></g>
-    <path d="M760 720 L1010 470 Q1060 420 1110 400 L1150 392 Q1180 388 1210 398 L1260 420 Q1330 470 1420 560 L1600 700 L1600 760 L760 760 Z" fill="#200822"/>
-    <path d="M1150 392 L1210 398 L1195 420 L1165 418 Z" fill="#ff5a3d" opacity=".75" style="animation:pulse 3s ease-in-out infinite"/>
-    <path d="M560 760 Q700 690 900 700 L1600 720 L1600 780 L560 780 Z" fill="#14051a"/>
-    <g fill="#0c0310"><rect x="880" y="660" width="210" height="46"/><rect x="872" y="648" width="16" height="58"/><rect x="1082" y="648" width="16" height="58"/><path d="M920 660 L960 630 L1000 660 Z"/><path d="M1010 660 L1045 636 L1080 660 Z"/></g>
-    <rect x="975" y="676" width="14" height="30" fill="#ff8a3d" opacity=".85" style="animation:pulse 2.2s ease-in-out infinite"/>
-    <rect y="760" width="1600" height="140" fill="url(#sea)"/>
-    <g fill="#ff8a3d" opacity=".35"><rect x="960" y="772" width="240" height="3"/><rect x="990" y="790" width="180" height="3"/><rect x="1020" y="810" width="120" height="3"/><rect x="1045" y="832" width="70" height="2"/></g>
-    <g fill="#08020a"><g style="transform-origin:1460px 900px;animation:sway 6s ease-in-out infinite"><path d="M1452 900 Q1440 700 1490 560 L1500 564 Q1458 700 1470 900 Z"/><path d="M1494 562 Q1400 520 1330 560 Q1420 535 1494 572 Z"/><path d="M1494 562 Q1560 500 1600 520 Q1550 520 1496 572 Z"/><path d="M1494 562 Q1460 470 1400 450 Q1470 490 1492 568 Z"/><path d="M1494 562 Q1590 580 1600 640 Q1560 590 1494 570 Z"/><path d="M1494 562 Q1520 470 1580 440 Q1530 490 1500 570 Z"/></g>
-      <g style="transform-origin:1300px 900px;animation:sway 7s ease-in-out .8s infinite"><path d="M1296 900 Q1290 780 1320 690 L1328 692 Q1302 780 1310 900 Z"/><path d="M1324 690 Q1260 660 1210 690 Q1270 672 1324 698 Z"/><path d="M1324 690 Q1380 650 1420 670 Q1380 668 1326 698 Z"/><path d="M1324 690 Q1300 630 1260 620 Q1305 650 1322 696 Z"/></g>
-      <path d="M0 900 L0 820 Q120 800 260 840 Q420 870 600 900 Z"/></g>
-    <g fill="#ff3d5a"><circle cx="1238" cy="808" r="3" style="animation:pulse 4s ease-in-out infinite"/><circle cx="1250" cy="808" r="3" style="animation:pulse 4s ease-in-out infinite"/></g>
-  </svg></div><div class="vign"></div><div class="grain"></div>
-  <div class="by">по роману Герберта Уэллса</div>
-  <h1 class="logo"><span>Noble's</span><span class="l2">Isle</span></h1>
-  <div class="tag">ARE WE NOT MEN?</div>
-  <p class="story">Корабль Lady Vain утонул. Arthur Wade выжил и попал на остров, которого нет на картах. Здесь его дед строил машины для доктора Moreau. За оградой кричат по ночам, а в джунглях живут существа, которые поют Закон.</p>
-  <div id="prog"><div id="pbar"></div></div>
-  <p id="ptext">Создаю мир…</p>
+<div id="start"><div id="stage">
+  <div class="ld"><div class="spin"></div><p id="ptext">Загрузка…</p></div>
+  <div id="prog"><div id="pbar"></div><i></i></div>
+  <button id="go" disabled><span>ИГРАТЬ</span><span class="chev">❯</span></button>
   <p id="tip"></p>
-  <button id="go" disabled>ИГРАТЬ</button>
   <p id="keys">ПК: WASD, мышь, пробел, Shift, F — джетпак, G — огонь, R — прицел, M — карта, E/Q — действия, Enter — чат</p>
-</div>
+</div></div>
 <canvas id="c"></canvas>
 <div id="joy"></div><div id="ring"></div><div id="knob"></div>
 <div class="b" id="bJump" data-b="jump"><i>▲</i>ПРЫЖОК</div>
@@ -241,8 +217,8 @@ const g=document.getElementById('spdTicks');let h='';for(let k=0;k<=30;k++){cons
 <script src="three.min.js"></script>
 <script src="GLTFLoader.js"></script>
 <script src="SkeletonUtils.js"></script>
-<script>window.APP_V="1797476804";fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"").then(t=>{t=t.trim();if(t&&t!==window.APP_V&&!sessionStorage.getItem("upd"+t)){sessionStorage.setItem("upd"+t,1);location.replace(location.pathname+"?v="+t);}}).catch(()=>{});</script>
-<script src="game.js?v=1797476804"></script>
+<script>window.APP_V="1797478068";fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"").then(t=>{t=t.trim();if(t&&t!==window.APP_V&&!sessionStorage.getItem("upd"+t)){sessionStorage.setItem("upd"+t,1);location.replace(location.pathname+"?v="+t);}}).catch(()=>{});</script>
+<script src="game.js?v=1797478068"></script>
 <script>if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
 <script>if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});</script></body>
 </html>

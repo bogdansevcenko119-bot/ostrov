@@ -2994,7 +2994,7 @@ addEventListener('pagehide', saveGame); document.addEventListener('visibilitycha
   const go = $('go'); if (go && localStorage.getItem('island_save')) { const b = document.createElement('button'); b.id = 'newGame'; b.textContent = 'Новая игра (стереть сохранение)';
     b.style.cssText = 'margin-top:10px;font:700 12px system-ui;padding:7px 14px;border-radius:14px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:#9aa7c2';
     b.onclick = e => { e.stopPropagation(); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Точно? Нажми ещё раз'; return; } for (const k of ['island_save', 'island_lvl', 'island_built']) localStorage.removeItem(k); location.reload(); };
-    go.insertAdjacentElement('afterend', b); go.textContent = 'ПРОДОЛЖИТЬ'; } }
+    go.insertAdjacentElement('afterend', b); (go.querySelector('span') || go).textContent = 'ПРОДОЛЖИТЬ'; } }
 // ================= звук: всё синтезируется на лету, без файлов =================
 const SFX = { ctx: null, vol: 0.7, on: true, last: {} };
 try { const v = JSON.parse(localStorage.getItem('island_snd') || 'null'); if (v) { SFX.vol = v.vol; SFX.on = v.on; } } catch (e) {}
