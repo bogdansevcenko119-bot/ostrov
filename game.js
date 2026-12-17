@@ -3776,7 +3776,7 @@ function lampBtn() { if (MO.lampB) return; const b = document.createElement('div
 // метр «тебя видят» (стелс в ограде)
 function eyeUI(v) { let e = $('eyeM'); if (!e) { e = document.createElement('div'); e.id = 'eyeM'; e.style.cssText = 'position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:6;font:800 12px system-ui;color:#fff;text-align:center;pointer-events:none;text-shadow:0 1px 3px #000'; e.innerHTML = '👁<div style="width:120px;height:5px;background:rgba(255,255,255,.2);margin-top:3px"><i style="display:block;height:100%;width:0;background:#ff3d5a"></i></div>'; document.body.appendChild(e); }
   e.style.display = v > 0.01 ? 'block' : 'none'; e.querySelector('i').style.width = Math.min(100, v * 100) + '%'; }
-function updateMoreau(dt) { moBuild(); if (!MO.built || !running) return; lampBtn(); if (MO.lampB) MO.lampB.style.display = STORY.mo.suit ? '' : 'none';
+function updateMoreau(dt) { moBuild(); if (!MO.built || !running) return; if (MO.acts) for (const [a, id] of MO.acts) { const q = MO.npc[id]; if (q) { const w = new THREE.Vector3(); q.getWorldPosition(w); a.x = w.x; a.z = w.z; a.y = w.y; } } lampBtn(); if (MO.lampB) MO.lampB.style.display = STORY.mo.suit ? '' : 'none';
   { const suit = !!STORY.mo.suit || moSt() >= 9; if (jetModel) jetModel.visible = suit; const bj = $('bJet'); if (bj) bj.style.visibility = suit ? '' : 'hidden'; if (!suit) { P.jetting = false; P.gliding = false; } } // джетпак только после костюма деда
   // груз в руках
   MO.box.visible = !!MO.carry && moSt() === 6 && !CUT.on; if (MO.box.visible) { const p = hero.position; MO.box.position.set(p.x + Math.sin(heroYaw) * 0.6, p.y + 1.1, p.z + Math.cos(heroYaw) * 0.6); MO.box.rotation.y = heroYaw; P.carryBox = 1; } else P.carryBox = 0;
