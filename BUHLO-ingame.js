@@ -138,8 +138,68 @@
     return s.length > 4000 ? s.slice(0, 4000) + '…(обрезано)' : s;
   }
 
-  /* ---------- Storage for mods: account (db) or this browser ---------- */
+  /* ---------- Запасной путь: без claude.ai (сайт игры, ярлык на экране «Домой») — прямо в Claude API по ключу игрока ---------- */
   const C = () => window.claude;
+  const KEYK = 'buhlo-apikey';
+  const apiKey = () => { try { return localStorage.getItem(KEYK) || ''; } catch (e) { return ''; } };
+  let sdkP = null, apiMode = false;
+  function loadSDK() {
+    return sdkP || (sdkP = new Promise((res, rej) => {
+      if (window.AnthropicSDK) return res(window.AnthropicSDK);
+      const sc = document.createElement('script'); sc.src = 'anthropic-sdk.js';
+      sc.onload = () => window.AnthropicSDK ? res(window.AnthropicSDK) : rej(new Error('библиотека Claude не загрузилась'));
+      sc.onerror = () => { sdkP = null; rej(new Error('не удалось загрузить библиотеку Claude (нет интернета?)')); };
+      document.head.appendChild(sc);
+    }));
+  }
+  function apiSample() {
+    const f = async (input, o = {}) => {
+      const key = apiKey(); if (!key) { const e = new Error('нет ключа API'); e.code = 'no_key'; throw e; }
+      const A = await loadSDK(), client = new A({ apiKey: key, dangerouslyAllowBrowser: true });
+      const messages = typeof input === 'string' ? [{ role: 'user', content: input }] : input.map(m => ({ role: m.role, content: m.content }));
+      const tl = (o.tools || []).map(t => ({ name: t.name, description: t.description, input_schema: t.inputSchema || { type: 'object', properties: {} } }));
+      if (o.webSearch) tl.push({ type: 'web_search_20260318', name: 'web_search' });
+      const effort = o.effort || (o.modelTier === 'quick' ? 'low' : 'medium');
+      let text = ''; const sources = [];
+      for (let step = 0; step < 24; step++) {
+        const st = client.beta.messages.stream({
+          model: o.model || 'claude-opus-5-5', max_tokens: 32000, messages, ...(tl.length ? { tools: tl } : {}),
+          thinking: { type: 'adaptive' }, output_config: { effort },
+          betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default'
+        }, { signal: o.signal });
+        let turn = '';
+        st.on('text', d => { turn += d; if (o.onText) o.onText({ text: (text ? text + '\n\n' : '') + turn, delta: d }); });
+        const res = await st.finalMessage();
+        messages.push({ role: 'assistant', content: res.content });
+        for (const b of res.content) if (b.type === 'web_search_tool_result' && Array.isArray(b.content)) for (const r of b.content) if (r && r.url) sources.push({ url: r.url, title: r.title || r.url });
+        if (turn) text = text ? text + '\n\n' + turn : turn;
+        if (res.stop_reason === 'pause_turn') continue;
+        if (res.stop_reason === 'refusal') { text = text || 'Claude отказался выполнять этот запрос.'; break; }
+        if (res.stop_reason === 'max_tokens') { text = text || 'Ответ получился слишком длинным, попробуй попросить короче.'; break; }
+        if (res.stop_reason !== 'tool_use') break;
+        const results = [];
+        for (const b of res.content) if (b.type === 'tool_use') {
+          const t = (o.tools || []).find(x => x.name === b.name); let content, isErr = false;
+          try { if (!t) throw new Error('нет такого инструмента: ' + b.name); content = String(await t.execute(b.input || {})); } catch (e) { content = 'Ошибка: ' + msg(e); isErr = true; }
+          results.push({ type: 'tool_result', tool_use_id: b.id, content, is_error: isErr });
+        }
+        messages.push({ role: 'user', content: results });
+      }
+      return { text, truncated: false, sources };
+    };
+    f.limits = async () => ({ webSearch: true });
+    return f;
+  }
+  function keyForm(note) {
+    if (!ui) return;
+    const box = el('div', 'a m'); box.append(el('div', '', note || 'Здесь нет связи с claude.ai, поэтому я работаю напрямую через Claude API. Вставь свой ключ API: его создают на platform.claude.com → API keys (это отдельный от подписки счёт, запросы платные). Ключ хранится только на этом устройстве.'));
+    const row = el('div', 'kf'), inp = document.createElement('input'); inp.type = 'password'; inp.placeholder = 'sk-ant-…'; inp.autocomplete = 'off'; inp.value = apiKey();
+    const sv = el('button', '', 'Сохранить'); sv.type = 'button';
+    sv.addEventListener('click', () => { const v = inp.value.trim(); try { v ? localStorage.setItem(KEYK, v) : localStorage.removeItem(KEYK); } catch (e) {} box.remove(); act(v ? 'Ключ сохранён. Пиши, что сделать!' : 'Ключ удалён'); });
+    row.append(inp, sv); box.append(row); ui.log.append(box); scroll(); setTimeout(() => inp.focus(), 50);
+  }
+
+  /* ---------- Storage for mods: account (db) or this browser ---------- */
   const use = n => { const c = C(); return c && typeof c.use === 'function' ? Promise.resolve(c.use(n)).catch(() => null) : Promise.resolve(null); };
   function localStore(key) {
     const rd = () => { try { return JSON.parse(localStorage.getItem(key)) || []; } catch (e) { return []; } };
@@ -225,12 +285,14 @@ textarea:focus{border-color:#ff4b2b}
 .fab{touch-action:none}
 .src{align-self:flex-start;font-size:12px;display:flex;flex-direction:column;gap:2px;padding:0 4px}
 .src a{color:#ffb3a1;overflow-wrap:anywhere}
+.kf{display:flex;gap:6px;margin-top:8px}.kf input{flex:1;min-width:0;border:1px solid #4a3d38;background:#1d1816;color:#f5f1ee;border-radius:10px;padding:8px;font:16px system-ui}
+.kf button{border:0;border-radius:10px;background:#ff4b2b;color:#fff;font:700 13px system-ui;padding:0 12px;min-height:40px}
 @media (prefers-reduced-motion:reduce){.dots i{animation:none}}`;
   const HTML = `
 <button class="fab" id="fab" type="button" aria-label="Открыть BUHLO" title="BUHLO (F2)">${FACE}</button>
 <section class="pan" id="pan" hidden role="dialog" aria-label="BUHLO">
   <div class="hd">${FACE}<b>BUHLO</b><small id="st">меняю игру на лету</small>
-    <button class="t th" id="th" type="button" aria-pressed="false" title="Думать дольше и глубже">🧠</button><button class="t" id="tc" type="button" aria-pressed="true">Чат</button><button class="t" id="tm" type="button" aria-pressed="false">Моды</button>
+    <button class="t" id="key" type="button" title="Ключ Claude API" hidden>🔑</button><button class="t th" id="th" type="button" aria-pressed="false" title="Думать дольше и глубже">🧠</button><button class="t" id="tc" type="button" aria-pressed="true">Чат</button><button class="t" id="tm" type="button" aria-pressed="false">Моды</button>
     <button class="x" id="x" type="button" aria-label="Закрыть">×</button></div>
   <div class="log" id="log" aria-live="polite"></div>
   <div class="mods" id="mods" hidden></div>
@@ -330,7 +392,8 @@ textarea:focus{border-color:#ff4b2b}
   function add(role, text) { if (!ui) return null; const e = el('div', 'm ' + (role === 'user' ? 'u' : 'a'), text); ui.log.append(e); scroll(); return e; }
   function act(text, bad) { if (!ui) return; ui.log.append(el('div', 'act' + (bad ? ' bad' : ''), '▸ ' + text)); scroll(); }
   function welcome() {
-    add('a', !C() ? 'Я умею думать только в игре, открытой на claude.ai (по ссылке на артефакт). На отдельном сайте игры у меня нет связи с Claude.' : sample === null && started ? 'Не могу связаться с Claude: разрешение не дано или это приложение не даёт играм обращаться к Claude. Открой игру по ссылке claude.ai в браузере (Safari) и разреши доступ, когда спросят.' :
+    if (apiMode && !apiKey()) keyForm();
+    add('a', apiMode && !apiKey() ? 'Как вставишь ключ — я готов.' : sample === null && started ? 'Не могу связаться с Claude: разрешение не дано или это приложение не даёт играм обращаться к Claude. Открой игру по ссылке claude.ai в браузере (Safari) и разреши доступ, когда спросят.' :
       'Йо! Я BUHLO. Скажи, что добавить или поменять в игре, — сделаю прямо сейчас.');
     const c = el('div', 'chips');
     IDEAS.forEach(t => { const b = el('button', '', t); b.type = 'button'; b.addEventListener('click', () => send(t)); c.append(b); });
@@ -369,7 +432,7 @@ textarea:focus{border-color:#ff4b2b}
       '- BUHLO.on(событие, fn) — подписка на события игры, например BUHLO.on("update", (dt, time) => {...}) — код каждый кадр; возвращает функцию отписки;\n' +
       '- BUHLO.say(текст) — написать игроку; BUHLO.mem — общий объект для данных модов;\n' +
       '- код выполняется как тело async-функции: можно await и return.\n' +
-      (canSearch ? '- инструмент web_search — поиск в интернете, когда нужны факты, которых ты не знаешь.\n' : '') + '\n' +
+      (canSearch || apiMode ? '- инструмент web_search — поиск в интернете, когда нужны факты, которых ты не знаешь.\n' : '') + '\n' +
       'Как работать:\n' +
       '1. Не знаешь, как что-то устроено, — сначала inspect (например Object.keys(game) или game.player). Не выдумывай имена полей.\n' +
       '2. Делай через run. Постоянные вещи (новый враг, предмет, оружие, скин, транспорт, механика, здание) — keep: true: такой мод выполняется заново при каждом запуске игры. Разовые действия (выдать золото, вылечить, телепорт, заспавнить прямо сейчас) — keep: false.\n' +
@@ -438,7 +501,8 @@ textarea:focus{border-color:#ff4b2b}
     const text = String(given != null ? given : ui.q.value).trim(); if (!text) return;
     if (given == null) { ui.q.value = ''; grow(); }
     add('user', text);
-    if (!sample) { add('a', !C() ? 'Тут я думать не могу: открой игру по ссылке на claude.ai.' : sample === null && started ? 'Нет связи с Claude: открой игру по ссылке claude.ai в браузере и разреши доступ, когда спросят.' : 'Секунду, подключаюсь…'); return; }
+    if (apiMode && !apiKey()) { keyForm('Сначала нужен ключ Claude API (platform.claude.com → API keys). Вставь его сюда, он останется только на этом устройстве.'); return; }
+    if (!sample) { add('a', sample === null && started ? 'Нет связи с Claude: открой игру по ссылке claude.ai в браузере и разреши доступ, когда спросят.' : 'Секунду, подключаюсь…'); return; }
     hist.push({ role: 'user', content: text });
     const wait = el('div', 'dots'); wait.append(el('i'), el('i'), el('i')); ui.log.append(wait); scroll();
     let bubble = null;
@@ -448,13 +512,18 @@ textarea:focus{border-color:#ff4b2b}
     let out = '';
     try {
       const r = await sample(msgs, {
-        cache: false, signal: ac.signal, modelTier: cfg.modelTier || 'complex', tools: tools(), ...(ui.L && ui.L.think ? { model: cfg.thinkModel || 'claude-opus-5-5', effort: 'high' } : {}),
+        cache: false, signal: ac.signal, modelTier: cfg.modelTier || 'complex', tools: tools(), ...(apiMode ? { webSearch: true } : {}), ...(ui.L && ui.L.think ? { model: cfg.thinkModel || 'claude-opus-5-5', effort: 'high' } : {}),
         onText: ({ text: t }) => { if (!t) return; out = t; if (!bubble) { wait.remove(); bubble = add('a', ''); } bubble.textContent = t; scroll(); }
       });
       out = (r && r.text) || out;
+      const src = (r && r.sources || []).filter(x => /^https?:\/\//.test(x.url)).filter((x, i, a) => a.findIndex(y => y.url === x.url) === i).slice(0, 5);
+      if (src.length) { const box = el('div', 'src'); src.forEach(x => { const a = el('a', '', x.title || x.url); a.href = x.url; a.target = '_blank'; a.rel = 'noopener'; box.append(a); }); setTimeout(() => { ui.log.append(box); scroll(); }, 0); }
     } catch (e) {
       out = out || (e && e.text) || '';
       if (ac.signal.aborted) act('Остановлено');
+      else if (apiMode && e && (e.status === 401 || e.code === 'no_key')) { act('Ключ API не подошёл', true); keyForm('Ключ не подошёл. Проверь его на platform.claude.com → API keys и вставь заново.'); }
+      else if (apiMode && e && e.status === 429) act('Слишком много запросов или кончился лимит ключа, подожди немного.', true);
+      else if (apiMode && e && (e.status === 400 && /credit|balance/i.test(msg(e)))) act('На счёте API закончились деньги: пополни баланс на platform.claude.com.', true);
       else act(errText(e), true);
     } finally { busy = null; setBusy(false); wait.remove(); }
     if (out) { if (!bubble) bubble = add('a', out); else bubble.textContent = out; hist.push({ role: 'assistant', content: out }); }
@@ -474,7 +543,8 @@ textarea:focus{border-color:#ff4b2b}
         if (e.key === 'F2' || e.code === 'F2') { e.preventDefault(); ui.pan.hidden ? open() : close(); }
         else if (e.key === 'Escape' && !ui.pan.hidden) close();
       });
-      use('sample').then(async s => { sample = s; started = true; try { canSearch = !!(s && s.limits && (await s.limits()).webSearch); } catch (e) {} });
+      if (!C()) { apiMode = true; sample = apiSample(); started = true; ui.$('key').hidden = false; ui.$('key').addEventListener('click', () => { tab('chat'); keyForm(); }); }
+      else use('sample').then(async s => { sample = s; started = true; try { canSearch = !!(s && s.limits && (await s.limits()).webSearch); } catch (e) {} });
       use('dictation').then(d => {
         if (!d) return; dict = d; let base = ''; ui.mic.hidden = false;
         const join = (a, b) => a.trim() && b.trim() ? a.replace(/\s+$/, '') + ' ' + b.trim() : (a + b).trim();
