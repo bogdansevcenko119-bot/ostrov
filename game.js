@@ -1220,9 +1220,16 @@ function drawIndoorMap(cw, dpr) { // схема избы или туннеля �
   g.beginPath(); g.moveTo(0, -a); g.lineTo(a * 0.7, a * 0.7); g.lineTo(-a * 0.7, a * 0.7); g.closePath(); g.fill(); g.stroke(); g.restore();
 }
 function toast(s) { const t = $('toast'); t.textContent = s; t.style.opacity = 1; toastT = 2.8; }
+const MAPIMG = { img: new Image(), ok: false, box: [70, 1265, 25, 978] }; // minimap.jpg 1305×1205, рамка острова в пикселях
+MAPIMG.img.onload = () => { MAPIMG.ok = true; mapBase = null; }; MAPIMG.img.src = 'minimap.jpg';
 let mapBase = null;
 function buildMapBase() { // чёткая карта 1024×1024: текстура + рельеф + дороги, реки, подписи
   const N = 1024, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d');
+  if (MAPIMG.ok) { // карта-картинка пользователя: рамку острова на картинке растягиваем на рамку суши в игре
+    let u0 = 1, u1 = 0, v0 = 1, v1 = 0; for (let y = 0; y < 200; y++) for (let x = 0; x < 200; x++) { const u = (x + 0.5) / 200, v = (y + 0.5) / 200; if (hAt(u, v) > SEA) { u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); } }
+    const B = MAPIMG.box, sx = (u1 - u0) * N / (B[1] - B[0]), sy = (v1 - v0) * N / (B[3] - B[2]), ox = u0 * N - B[0] * sx, oy = (1 - v1) * N - B[2] * sy;
+    g.fillStyle = '#0d3f7a'; g.fillRect(0, 0, N, N); g.imageSmoothingQuality = 'high'; g.drawImage(MAPIMG.img, ox, oy, MAPIMG.img.naturalWidth * sx, MAPIMG.img.naturalHeight * sy);
+    mapBase = c; return; }
   g.imageSmoothingEnabled = true; g.drawImage(texCanvas, 0, 0, N, N);
   // отмывка рельефа
   const sh = document.createElement('canvas'); sh.width = sh.height = 256; const sg = sh.getContext('2d'), im = sg.createImageData(256, 256);
