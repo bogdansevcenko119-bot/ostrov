@@ -835,6 +835,6 @@ HUB.w.bukovel.frame=d=>{step(Math.min(d,.05));if(d<.5&&qi!==1){ft+=d;if(++fn===5
 </script>
 <script>
 // обе части мира запускаются по очереди, первой грузится та, где герой остановился
-{HUB.on=GUI.D.map==='bukovel'?'bukovel':'izmail';HUB.root('izmail').hidden=HUB.on!=='izmail';HUB.root('bukovel').hidden=HUB.on!=='bukovel';for(const k of['m-izmail','m-bukovel','go']){const s=document.createElement('script');s.type='module';s.async=false;s.textContent=k==='go'?'HUB.start();HUB.need(HUB.on)':document.getElementById(k).textContent;document.body.append(s)}}
+{addEventListener('error',e=>{if(!HUB.live)GUI.fail(/webgl/i.test(e.message||'')?'В этом браузере выключена 3D-графика (WebGL). Открой игру в Safari или Chrome':'Ошибка загрузки: обнови страницу')});HUB.on=GUI.D.map==='bukovel'?'bukovel':'izmail';HUB.root('izmail').hidden=HUB.on!=='izmail';HUB.root('bukovel').hidden=HUB.on!=='bukovel';for(const k of['m-izmail','m-bukovel','go']){const s=document.createElement('script');s.type='module';s.async=false;s.textContent=k==='go'?'HUB.start();HUB.need(HUB.on)':document.getElementById(k).textContent;document.body.append(s)}}
 </script>
 </body></html>
