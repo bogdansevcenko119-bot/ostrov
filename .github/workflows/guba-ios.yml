@@ -1,0 +1,54 @@
+name: ГУБА GEN для iPhone
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['guba-godot/**', '.github/workflows/guba-ios.yml']
+permissions:
+  contents: read
+concurrency:
+  group: guba-ios
+  cancel-in-progress: true
+jobs:
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      V: 4.8-stable
+      T: 4.8.stable
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: guba-godot
+      - name: Godot
+        run: |
+          curl -sSL -o g.zip "https://github.com/godotengine/godot/releases/download/$V/Godot_v${V}_macos.universal.zip"
+          curl -sSL -o t.tpz "https://github.com/godotengine/godot/releases/download/$V/Godot_v${V}_export_templates.tpz"
+          unzip -q g.zip
+          D="$HOME/Library/Application Support/Godot/export_templates/$T"
+          mkdir -p "$D"
+          unzip -qj t.tpz 'templates/ios.zip' 'templates/version.txt' -d "$D"
+          ls -la "$D"
+          xcodebuild -version
+      - name: Import
+        run: Godot.app/Contents/MacOS/Godot --headless --path guba-godot --import 2>&1 | tail -20
+      - name: Xcode project
+        run: |
+          mkdir -p guba-godot/build
+          Godot.app/Contents/MacOS/Godot --headless --path guba-godot --export-release iOS build/GUBAGEN.ipa 2>&1 | grep -v savepack | tail -60 || true
+          ls -la guba-godot/build
+          test -d guba-godot/build/GUBAGEN.xcodeproj
+      - name: App
+        run: |
+          cd guba-godot/build
+          xcodebuild -project GUBAGEN.xcodeproj -scheme GUBAGEN -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath dd CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" build > x.log 2>&1 || { grep -n "error" x.log | head -40; tail -40 x.log; exit 1; }
+          A=$(find dd/Build/Products -name '*.app' -maxdepth 3 | head -1)
+          ls -la "$A"; plutil -p "$A/Info.plist" | head -60
+          mkdir -p ../../out/Payload; cp -R "$A" ../../out/Payload/
+          cd ../../out; zip -qry GUBA-GEN.ipa Payload; ls -la
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GUBA-GEN-iPhone
+          path: out/GUBA-GEN.ipa
+          compression-level: 0
+          retention-days: 30

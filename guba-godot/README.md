@@ -1,0 +1,5 @@
+# ГУБА GEN на Godot (проба)
+
+Измаил, герой и шесть машин. Движок: Godot 4.8, режим Mobile.
+Сборка для iPhone: вкладка Actions, «ГУБА GEN для iPhone». Готовый файл лежит внизу страницы сборки, раздел Artifacts.
+Звуки: Kenney (CC0), SFX Kit by Wyzowl (CC0), Freesound (CC0). Модель M5: JUST GAME, Sketchfab, CC BY 4.0, изменена. Текстуры и модели Poly Haven (CC0). Шрифт Inter (OFL).
