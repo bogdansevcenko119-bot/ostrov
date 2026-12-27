@@ -1,0 +1,4 @@
+.godot/
+build/
+gen/geo.bin
+gen/scene.json
