@@ -4,7 +4,7 @@ const AM := Color("#ffb648"); const INK := Color("#0c1018"); const BG := Color("
 const M0 := Vector2(-640, -890); const MS := Vector2(3770, 1660)
 const PLACES := [["ТАВРИЯ В", 18, 4], ["Кинотеатр", -264, 141], ["Отель Премьер", -105, 515], ["Порт", 120, 700], ["Особняк", -322, 508], ["Межигорье", 1042, -200], ["Буковель", 2742, 50], ["Прокат", 2650, 40], ["Подъёмник", 2696, 0], ["«Полонина»", 2932, 465], ["Панорама бар", 2756, -780]]
 const APP := [["map", "Карта", "34c759", "0d8f3c"], ["job", "Задания", "ff6b5e", "e02d20"], ["taxi", "Такси", "ffd60a", "f0a500"], ["garage", "Гараж", "4aa8ff", "0a66e0"], ["drone", "Дрон", "8e7bff", "5138d6"], ["food", "Еда", "ff9f40", "f0640a"], ["bag", "Сумка", "c9a06a", "8a5f2c"], ["act", "Действия", "40d3e0", "0c93a8"], ["gift", "Награды", "ff5fa8", "d81b70"], ["cam", "Фото", "8e95a3", "565c68"], ["moon", "Время", "5b74d8", "27347e"], ["set", "Настройки", "a4a9b3", "6b707b"]]
-var g; var root: Control; var frame: Panel; var body: Control; var tab := "home"; var tex: Texture2D; var mapv: Control; var zoom := 0.36; var ctr := Vector2.ZERO; var way = null; var bg: TextureRect; var f1: Font; var f2: Font; var chip: Label; var go_: Button; var f3 := 0.0
+var g; var root: Control; var frame: Panel; var body: Control; var tab := "home"; var tex: Texture2D; var mapv: Control; var zoom := 0.62; var ctr := Vector2.ZERO; var way = null; var bg: TextureRect; var f1: Font; var f2: Font; var chip: Label; var go_: Button; var poi := {}; var pick = null
 func st(c, r := 16, b := 0.0, px := 16, py := 9) -> StyleBoxFlat: var s := StyleBoxFlat.new(); s.bg_color = c; s.set_corner_radius_all(r); s.corner_detail = 12; s.set_border_width_all(1 if b > 0 else 0); s.border_color = Color(1, 1, 1, b); s.content_margin_left = px; s.content_margin_right = px; s.content_margin_top = py; s.content_margin_bottom = py; return s
 func btn(t, f, on := false) -> Button:
 	var b := Button.new(); b.text = t; b.focus_mode = Control.FOCUS_NONE; b.mouse_filter = Control.MOUSE_FILTER_PASS; b.add_theme_font_override("font", f1); b.add_theme_font_size_override("font_size", 16); b.size_flags_vertical = Control.SIZE_SHRINK_CENTER; b.custom_minimum_size.y = 42
@@ -13,7 +13,7 @@ func btn(t, f, on := false) -> Button:
 	b.pressed.connect(func(): g.play("ui", -10); f.call()); return b
 func lab(t, s := 16, a := 1.0) -> Label: var l := Label.new(); l.text = t; l.add_theme_font_override("font", f1 if a >= 1 else f2); l.add_theme_font_size_override("font_size", s); l.modulate.a = a; return l
 func _ready():
-	layer = 5; f1 = load("res://data/Inter-SemiBold.otf"); f2 = load("res://data/Inter-Medium.otf"); tex = load("res://tex/map.webp"); root = Control.new(); root.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(root); root.visible = false
+	layer = 5; f1 = load("res://data/Inter-SemiBold.otf"); f2 = load("res://data/Inter-Medium.otf"); tex = load("res://tex/gmap.png"); poi = JSON.parse_string(FileAccess.get_file_as_string("res://data/poi.json")); root = Control.new(); root.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(root); root.visible = false
 	bg = TextureRect.new(); bg.set_anchors_preset(Control.PRESET_FULL_RECT); bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; bg.stretch_mode = TextureRect.STRETCH_SCALE; bg.modulate = Color(0.45, 0.48, 0.55); bg.gui_input.connect(func(e): if e is InputEventMouseButton and not e.pressed: close()); root.add_child(bg)
 	frame = Panel.new(); var s := st(BG, 34, 0.18); s.shadow_color = Color(0, 0, 0, 0.45); s.shadow_size = 26; frame.add_theme_stylebox_override("panel", s); root.add_child(frame); body = VBoxContainer.new(); body.add_theme_constant_override("separation", 10); frame.add_child(body)
 func open(t := "home"):
@@ -96,23 +96,84 @@ func app(k):
 	if k == "cam": close(); g.ui.photo = 8.0; return
 	tab = k; build()
 func p_map():
-	mapv = Control.new(); mapv.size_flags_vertical = Control.SIZE_EXPAND_FILL; mapv.clip_contents = true; mapv.draw.connect(draw_map); mapv.gui_input.connect(map_in); body.add_child(mapv); var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8); body.add_child(h)
-	h.add_child(btn("+", func(): zoom = minf(zoom * 1.5, 3); mapv.queue_redraw())); h.add_child(btn("−", func(): zoom = maxf(zoom / 1.5, 0.2); mapv.queue_redraw())); h.add_child(btn("Где я", func(): ctr = Vector2(g.focus().x, g.focus().z); mapv.queue_redraw())); chip = lab("", 14, 0.8); chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL; chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER; chip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; h.add_child(chip); go_ = btn("Убрать метку", func(): way = null; mapv.queue_redraw(); info()); h.add_child(go_); info()
-func info(): go_.visible = way != null; chip.text = "Нажми на карту, чтобы поставить метку" if way == null else "До метки %d м" % roundi(way.distance_to(Vector2(g.focus().x, g.focus().z)))
+	mapv = Control.new(); mapv.size_flags_vertical = Control.SIZE_EXPAND_FILL; mapv.clip_contents = true; mapv.draw.connect(draw_map); mapv.gui_input.connect(map_in); var hb := HBoxContainer.new(); hb.size_flags_vertical = Control.SIZE_EXPAND_FILL; hb.add_theme_constant_override("separation", 8); body.add_child(hb); mapv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; hb.add_child(mapv)
+	var sc := ScrollContainer.new(); sc.custom_minimum_size.x = 236; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; hb.add_child(sc); var li := VBoxContainer.new(); li.size_flags_horizontal = Control.SIZE_EXPAND_FILL; li.add_theme_constant_override("separation", 5); sc.add_child(li); var me = Vector2(g.focus().x, g.focus().z)
+	var P = poi.p.duplicate(); P.sort_custom(func(a, b): return Vector2(a[1], a[2]).distance_squared_to(me) < Vector2(b[1], b[2]).distance_squared_to(me))
+	for q in P: # список: куда ехать
+		var k := Button.new(); k.focus_mode = Control.FOCUS_NONE; k.custom_minimum_size = Vector2(0, 46); k.mouse_filter = Control.MOUSE_FILTER_PASS
+		for s in ["normal", "hover", "pressed"]: k.add_theme_stylebox_override(s, st(Color(1, 1, 1, 0.07 if s == "normal" else 0.16), 12, 0, 0, 0))
+		li.add_child(k); k.draw.connect(func():
+			if pick == q: k.draw_style_box(st(Color("#1a73e8"), 12, 0, 0, 0), Rect2(Vector2.ZERO, k.size))
+			k.draw_circle(Vector2(24, 23), 13, Color(q[4]), true, -1, true); k.draw_texture_rect(ico(q[3]), Rect2(13, 12, 22, 22), false); k.draw_string(f1, Vector2(46, 20), q[0], HORIZONTAL_ALIGNMENT_LEFT, k.size.x - 52, 14, Color.WHITE); k.draw_string(f1, Vector2(46, 37), g.nav.dist(Vector2(q[1], q[2]).distance_to(me)), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, 0.62)))
+		k.pressed.connect(func(): g.play("ui", -10); pick = q; way = Vector2(q[1], q[2]); ctr = way.lerp(me, 0.5); zoom = clampf(minf(mapv.size.x, mapv.size.y) * 0.72 / maxf(way.distance_to(me), 60), 0.2, 1.6); mapv.queue_redraw(); info(); for o in li.get_children(): o.queue_redraw())
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8); body.add_child(h)
+	h.add_child(btn("+", func(): zoom = minf(zoom * 1.5, 3); mapv.queue_redraw())); h.add_child(btn("−", func(): zoom = maxf(zoom / 1.5, 0.2); mapv.queue_redraw())); h.add_child(btn("Где я", func(): ctr = Vector2(g.focus().x, g.focus().z); mapv.queue_redraw())); chip = lab("", 14, 0.8); chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL; chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER; chip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; h.add_child(chip); go_ = btn("Убрать метку", func(): way = null; mapv.queue_redraw(); info()); h.add_child(go_); tx_ = btn("Такси", func(): var t = near_taxi(); if t != null: g.life.taxi(t), true); h.add_child(tx_); dr_ = btn("Поехать", func(): close(), true); h.add_child(dr_); info()
+var tx_: Button; var dr_: Button
+func near_taxi() -> Variant:
+	for s in g.life.TAXI:
+		for q in s[1]:
+			if way != null and Vector2(q[1], q[2]).distance_to(way) < 45:
+				return q
+	return null
+func info():
+	var q = near_taxi()
+	tx_.visible = q != null
+	if q != null:
+		tx_.text = "Такси, " + g.S.money(g.life.cost(q[1]))
+	go_.visible = way != null; dr_.visible = way != null; chip.text = "Нажми на место или значок, чтобы поставить метку" if way == null else ("%s, " % pick[0] if pick != null else "До метки ") + "%d м" % roundi(way.distance_to(Vector2(g.focus().x, g.focus().z)))
 func w2s(x, z) -> Vector2: return (Vector2(x, z) - ctr) * zoom + mapv.size / 2
+var mi_ := {}
+func ico(k):
+	if not mi_.has(k):
+		mi_[k] = load("res://ui/m_%s.svg" % k)
+	return mi_[k]
+func outl(p, s, z, c, a := 0.0): # подпись с белой обводкой, как на обычной карте
+	var w = f1.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x; mapv.draw_set_transform(p, a); mapv.draw_string_outline(f1, Vector2(-w / 2, z * 0.36), s, HORIZONTAL_ALIGNMENT_LEFT, -1, z, 5, Color(1, 1, 1, 0.94)); mapv.draw_string(f1, Vector2(-w / 2, z * 0.36), s, HORIZONTAL_ALIGNMENT_LEFT, -1, z, c); mapv.draw_set_transform(Vector2.ZERO)
 func draw_map():
-	mapv.draw_rect(Rect2(Vector2.ZERO, mapv.size), Color("#dfe6ee")); mapv.draw_texture_rect(tex, Rect2(w2s(M0.x, M0.y), MS * zoom), false); var f = load("res://data/Inter-SemiBold.otf")
-	for q in PLACES:
-		var p = w2s(q[1], q[2]); var ww = f.get_string_size(q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x; mapv.draw_circle(p, 4, INK, true, -1, true); mapv.draw_style_box(st(Color(0.05, 0.08, 0.14, 0.78), 8, 0.0), Rect2(p + Vector2(8, -11), Vector2(ww + 12, 20))); mapv.draw_string(f, p + Vector2(14, 4), q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
-	for c in g.cars: mapv.draw_circle(w2s(c.o.position.x, c.o.position.z), 3.5, AM, true, -1, true)
-	if way != null: mapv.draw_circle(w2s(way.x, way.y), 7, Color("#ff3b4e"), true, -1, true)
-	var p = w2s(g.focus().x, g.focus().z); var a = g.heading(); var d = Vector2(sin(a), cos(a)); var n = Vector2(-d.y, d.x); mapv.draw_colored_polygon(PackedVector2Array([p + d * 12, p - d * 8 + n * 8, p - d * 4, p - d * 8 - n * 8]), INK)
+	var R = Rect2(Vector2.ZERO, mapv.size); mapv.draw_rect(R, Color("#f3f1ea")); mapv.draw_texture_rect(tex, Rect2(w2s(M0.x, M0.y), MS * zoom), false)
+	if zoom > 0.62:
+		for q in poi.n:
+			var p = w2s(q[1], q[2])
+			if R.has_point(p):
+				outl(p, q[0], 11, Color("#5f6368"), q[3])
+	var W = g.nav.build(Vector2(g.focus().x, g.focus().z), way) if way != null else PackedVector2Array()
+	if W.size() > 1:
+		var S := PackedVector2Array()
+		for v in W: S.append(w2s(v.x, v.y))
+		mapv.draw_polyline(S, Color.WHITE, 8.5, true); mapv.draw_polyline(S, Color("#1a73e8"), 5.0, true)
+	var B = []
+	for q in poi.p:
+		var p = w2s(q[1], q[2])
+		if not R.grow(10).has_point(p) or q[6] == 2 and zoom < 0.5:
+			continue
+		var r = 12.0 if pick == q else 9.5; mapv.draw_circle(p, r + 1.5, Color.WHITE, true, -1, true); mapv.draw_circle(p, r, Color(q[4]), true, -1, true); mapv.draw_texture_rect(ico(q[3]), Rect2(p - Vector2(r, r) * 0.86, Vector2(r, r) * 1.72), false)
+		var s = q[5] if q[5] != "" else q[0]; var w = f1.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x / 2 + 3; var ok = true
+		for b in B:
+			if absf(b.x - p.x) < b.z + w and absf(b.y - p.y) < 14:
+				ok = false
+		if ok: B.append(Vector3(p.x, p.y, w)); outl(p + Vector2(0, r + 10), s, 12, Color("#2b2f36"))
+	for t in g.cars: var p = w2s(t.o.position.x, t.o.position.z); mapv.draw_style_box(st(Color.WHITE, 4, 0, 0, 0), Rect2(p - Vector2(6, 6), Vector2(12, 12))); mapv.draw_style_box(st(Color("#0b0d10"), 3, 0, 0, 0), Rect2(p - Vector2(4.5, 4.5), Vector2(9, 9)))
+	for q in [[g.fun.goal, AM], [way, Color("#ff453a")]]:
+		if q[0] != null:
+			var p = w2s(q[0].x, q[0].y)
+			mapv.draw_circle(p, 9, Color.WHITE, true, -1, true)
+			mapv.draw_circle(p, 6.5, q[1], true, -1, true)
+	var p = w2s(g.focus().x, g.focus().z); var a = g.heading(); var d = Vector2(sin(a), cos(a)); var n = Vector2(-d.y, d.x); mapv.draw_colored_polygon(PackedVector2Array([p + d * 16, p - d * 11 + n * 11, p - d * 5, p - d * 11 - n * 11]), Color.WHITE); mapv.draw_colored_polygon(PackedVector2Array([p + d * 11, p - d * 7 + n * 7, p - d * 3, p - d * 7 - n * 7]), Color("#0a84ff"))
 var dn = null; var mvd := 0.0
 func map_in(e):
 	if e is InputEventMouseButton:
 		if e.pressed: dn = e.position; mvd = 0.0
 		elif dn != null:
-			if mvd < 8: var p = (e.position - mapv.size / 2) / zoom + ctr; way = p; g.play("pop", -10); mapv.queue_redraw(); info()
+			if mvd < 8:
+				var p = (e.position - mapv.size / 2) / zoom + ctr
+				way = p
+				pick = null
+				g.play("pop", -10)
+				for q in poi.p:
+					if w2s(q[1], q[2]).distance_to(e.position) < 20:
+						pick = q
+						way = Vector2(q[1], q[2])
+				mapv.queue_redraw(); info()
 			dn = null
 	elif e is InputEventMouseMotion and dn != null: mvd += e.relative.length(); ctr -= e.relative / zoom; mapv.queue_redraw()
 
@@ -176,5 +237,5 @@ func slider(p, t, k, a, b, d):
 func tog(p, t, s, k, d): var on = g.S.d.set.get(k, d); row(p, t, s, [["Вкл" if on else "Выкл", func(): g.S.d.set[k] = not on; g.apply(); build(), on]])
 func p_set():
 	var v = page(); slider(v, "Быстрота руля", "sr", 0.4, 1.8, 1.0); slider(v, "Угол поворота", "sa", 0.6, 1.4, 1.0); slider(v, "Разгон машин", "acc", 0.4, 1.4, 1.0); slider(v, "Громкость", "vol", 0.0, 1.0, 0.8); slider(v, "Чёткость картинки", "res", 0.5, 1.0, 0.85)
-	tog(v, "Тени", "Без них FPS выше", "shad", true); tog(v, "Машины на дорогах", "Встречные и попутные", "npc", true); tog(v, "Сугробы", "Лопата, отвал или разгон", "drift", true); tog(v, "Поломки", "Двигатель и колёса от сильных ударов", "dmg", true); tog(v, "Карта на экране машины", "Или заставка с часами. Можно нажать на сам экран в салоне", "cmap", true); tog(v, "Счётчик FPS", "", "fps", true); tog(v, "Предел 60 FPS", "Меньше греется и дольше держит заряд", "f60", false)
+	tog(v, "Тени", "Без них FPS выше", "shad", true); tog(v, "Машины на дорогах", "Встречные и попутные", "npc", true); tog(v, "Прохожие", "Люди на тротуарах и в Буковеле", "ped", true); tog(v, "Сугробы", "Лопата, отвал или разгон", "drift", true); tog(v, "Поломки", "Двигатель и колёса от сильных ударов", "dmg", true); tog(v, "Карта на экране машины", "Или заставка с часами. Можно нажать на сам экран в салоне", "cmap", true); tog(v, "Счётчик FPS", "", "fps", true); tog(v, "Предел 60 FPS", "Меньше греется и дольше держит заряд", "f60", false)
 	var l = lab("Звуки: Kenney, SFX Kit by Wyzowl, Freesound (CC0). M5: JUST GAME, Sketchfab, CC BY 4.0, изменена. Текстуры Poly Haven (CC0). Руки: WebXR Input Profiles (MIT). Шрифт Inter (OFL). Движок Godot (MIT).", 12, 0.6); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(l)

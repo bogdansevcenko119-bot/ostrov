@@ -285,8 +285,8 @@ func tubing(dt):
 	if v > 0.5: hd = atan2(vel.x, vel.z)
 	tilt(gr, Basis(Vector3.UP, alb), dt, 12); g.sp = v; puff(not air and v > 4, 0.5)
 func park_sled(): sled.visible = true; sled.position = O + Vector3(-74, 0, 3.4); SL.h = PI / 2; sled.rotation = Vector3(0, SL.h, 0)
-func sled_on(): g.mode = "sled"; SL.on = 1; SL.v = 0.0; SL.vx = 0.0; SL.vz = 0.0; SL.air = 0; SL.vy = 0.0; g.eng.play(); g.dist = maxf(g.dist, 5.6); g.hint("Газ справа. Джойстик рулит")
-func sled_off(): g.mode = "foot"; SL.on = 0; g.eng.stop(); var p = sled.position + Vector3(1.2, 0, 0).rotated(Vector3.UP, SL.h); g.hero.position = p; g.solve(); g.hero.position.y = w.floor_at(p.x, p.z); g.hero.rotation = Vector3(0, SL.h, 0); g.sp = 0; g.air = false
+func sled_on(): g.mode = "sled"; SL.on = 1; SL.v = 0.0; SL.vx = 0.0; SL.vz = 0.0; SL.air = 0; SL.vy = 0.0; g.dist = maxf(g.dist, 5.6); g.hint("Газ справа. Джойстик рулит")
+func sled_off(): g.mode = "foot"; SL.on = 0; var p = sled.position + Vector3(1.2, 0, 0).rotated(Vector3.UP, SL.h); g.hero.position = p; g.solve(); g.hero.position.y = w.floor_at(p.x, p.z); g.hero.rotation = Vector3(0, SL.h, 0); g.sp = 0; g.air = false
 func sledge(dt):
 	var a = g.axis(); var x = a.x; var gs = maxf(g.gas, 1.0 if a.y < -0.6 and g.inp == Vector2.ZERO else 0.0); var b = 1 if g.brake > 0 or g.hb else 0; var p = sled.position; var fx = sin(SL.h); var fz = cos(SL.h); var e = 0.9; var f = func(X, Z): return w.floor_at(X, Z)
 	var gA = f.call(p.x + fx * e, p.z + fz * e); var gB = f.call(p.x - fx * e, p.z - fz * e); var gL = f.call(p.x + fz * 0.5, p.z - fx * 0.5); var gR = f.call(p.x - fz * 0.5, p.z + fx * 0.5); var sl = (gA - gB) / (2 * e); SL.st += (-x - SL.st) * (1 - exp(-dt * 8))
@@ -308,7 +308,7 @@ func sledge(dt):
 		SL.vx *= -0.18; SL.vz *= -0.18; p.x = z.x; p.z = z.y
 	sled.position = p; var n := Vector3(-(gA - gB) / (2 * e) * fx - (gL - gR) * fz, 1, -(gA - gB) / (2 * e) * fz + (gL - gR) * fx).normalized(); if SL.air: n = n.lerp(Vector3.UP, 0.6).normalized()
 	sled.quaternion = sled.quaternion.slerp((Basis(Quaternion(Vector3.UP, n)) * Basis.from_euler(Vector3(-0.05 * gs + 0.05 * b, SL.h, SL.st * clampf(SL.v / 14, -1, 1) * -0.10))).get_rotation_quaternion(), 1 - exp(-dt * 12)); hd = SL.h; vel = Vector3(SL.vx, 0, SL.vz); g.sp = absf(SL.v); g.hero.quaternion = sled.quaternion; g.hero.position = p + sled.basis * Vector3(0, 0.27, -0.32)
-	g.eng.pitch_scale = 0.9 + absf(SL.v) * 0.035 + gs * 0.2; g.eng.volume_db = -16 + gs * 4; puff(gs > 0 and absf(SL.v) > 1.5 and not SL.air, 0.6)
+	puff(gs > 0 and absf(SL.v) > 1.5 and not SL.air, 0.6)
 func pose():
 	var h = g.hero; var m = g.mode; var sd = [["L", 1], ["R", -1]]
 	if m == "tube" or m == "busy" and busy and busy.t == "slide":

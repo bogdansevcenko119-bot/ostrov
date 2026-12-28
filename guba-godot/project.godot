@@ -13,6 +13,7 @@ run/max_fps=0
 
 [audio]
 
+general/ios/session_category=3
 driver/mix_rate.ios=44100
 
 [display]

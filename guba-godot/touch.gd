@@ -35,7 +35,7 @@ func tap(p):
 func toggle(i, k):
 	var c = g.cars[i]; var o = c.op.get(k, Vector2.ZERO); o.y = 1.0 - o.y; c.op[k] = o; var d = c.o.position - g.hero.position; g.hero.rotation.y = atan2(d.x, d.z); g.hero.shot("Lift" if k in ["Hood", "Trunk"] else "Reach"); g.play("latch", -8)
 	if k == "Trunk" and o.y > 0.5 and not told: told = true; g.hint("В багажник можно положить украшения и инструменты")
-func punch(): if g.mode == "foot" and not g.air: pn = 1 - pn; g.hero.shot("PunchL" if pn else "PunchR", 0.45); g.play("punch0", -10); S.d.xp += 0.5
+func punch(): g.fig.attack()
 # ---------- багажник
 func load_(i):
 	for q in tk[i].get_children(): q.queue_free()

@@ -7,9 +7,9 @@ uniform sampler2D s_day2 : source_color, filter_linear, repeat_enable;
 uniform sampler2D s_night2 : source_color, filter_linear, repeat_enable;
 uniform float mixb = 0.0;
 uniform float g_day = 1.6;
-uniform float g_night = 0.7;
+uniform float g_night = 1.15;
 uniform float g_env = 1.0;
-uniform float g_envn = 1.6;
+uniform float g_envn = 3.1;
 void sky() {
 	vec2 uv = SKY_COORDS;
 	if (AT_CUBEMAP_PASS) {

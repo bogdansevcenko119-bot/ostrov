@@ -1,6 +1,8 @@
 shader_type canvas_item;
 // круглая карта: вращается вместе с камерой, по краю кольца здоровья и сытости
 uniform sampler2D map : filter_linear_mipmap;
+uniform sampler2D dark : filter_linear_mipmap;
+uniform float nt = 0.0;
 uniform vec2 c = vec2(0.5);
 uniform vec2 sc = vec2(0.02);
 uniform float a = 0.0;
@@ -11,10 +13,10 @@ void fragment() {
 	float r = length(p);
 	float w = fwidth(r);
 	vec2 q = vec2(cos(a) * p.x + sin(a) * p.y, -sin(a) * p.x + cos(a) * p.y) / 0.86;
-	vec3 m = texture(map, c + q * sc).rgb;
+	vec3 m = mix(texture(map, c + q * sc).rgb, texture(dark, c + q * sc).rgb, step(0.5, nt));
 	vec2 u = c + q * sc;
-	m = mix(vec3(0.07, 0.09, 0.13), m, step(0.0, u.x) * step(u.x, 1.0) * step(0.0, u.y) * step(u.y, 1.0));
-	m = mix(m * vec3(0.80, 0.86, 0.96), vec3(0.04, 0.06, 0.10), smoothstep(0.5, 0.95, r) * 0.45);
+	m = mix(mix(vec3(0.953, 0.945, 0.918), vec3(0.08, 0.09, 0.11), step(0.5, nt)), m, step(0.0, u.x) * step(u.x, 1.0) * step(0.0, u.y) * step(u.y, 1.0));
+	m = mix(m, vec3(0.04, 0.06, 0.10), smoothstep(0.70, 0.90, r) * 0.22);
 	float in_ = 1.0 - smoothstep(0.86 - w, 0.86 + w, r);
 	float ring = smoothstep(0.90 - w, 0.90 + w, r) * (1.0 - smoothstep(0.985 - w, 0.985 + w, r));
 	float an = atan(p.x, -p.y) / 3.14159;

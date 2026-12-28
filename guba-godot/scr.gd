@@ -70,8 +70,8 @@ func center(p):
 		if W > 900: tx(p, "%d км/ч" % roundi(absf(c.vf) * 3.6), (cw + W) / 2, 180, 60); tx(p, "Смотри по сторонам", (cw + W) / 2, 250, 24, Color("#93a0ad"))
 		return
 	if not g.opt("cmap", true): clock(p); return
-	var z = 0.62 + minf(1.1, absf(c.vf) * 0.03); var k = 1.5 * z; var M = load("res://tex/map.webp"); var h = o.rotation.y; var mc = Vector2((W - 276) / 2, 250)
-	p.draw_set_transform(mc, h + PI, Vector2(k, k)); p.draw_texture_rect(M, Rect2(g.menu.M0 - Vector2(o.position.x, o.position.z), g.menu.MS), false, Color(0.62, 0.70, 0.82))
+	var z = 0.62 + minf(1.1, absf(c.vf) * 0.03); var k = 1.5 * z; var M = load("res://tex/gmapd.png"); var h = o.rotation.y; var mc = Vector2((W - 276) / 2, 250)
+	p.draw_set_transform(mc, h + PI, Vector2(k, k)); p.draw_texture_rect(M, Rect2(g.menu.M0 - Vector2(o.position.x, o.position.z), g.menu.MS), false)
 	if g.fun.goal != null: p.draw_circle(g.fun.goal - Vector2(o.position.x, o.position.z), 9 / k, Color("#ffc83a"))
 	p.draw_set_transform(Vector2.ZERO); p.draw_colored_polygon(PackedVector2Array([mc + Vector2(0, -20), mc + Vector2(14, 14), mc + Vector2(0, 6), mc + Vector2(-14, 14)]), Color("#2f8bff"))
 	for r in [Rect2(0, 0, 20, H), Rect2(W - 296, 0, 296, H), Rect2(0, 0, W, 20), Rect2(0, H - 20, W, 20)]: p.draw_rect(r, Color("#080b10"))

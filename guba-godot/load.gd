@@ -1,6 +1,6 @@
 extends Control
 # экран загрузки: сначала графика по одному шейдеру (первый запуск на айфоне), потом сцены в фоне
-const L := ["res://scn/city.scn", "res://scn/nature.scn", "res://scn/buk.scn", "res://scn/car0.scn", "res://scn/car1.scn", "res://scn/car2.scn", "res://scn/car3.scn", "res://scn/car4.scn", "res://scn/car5.scn", "res://hero.glb", "res://tex/map.webp"]
+const L := ["res://scn/city.scn", "res://scn/nature.scn", "res://scn/buk.scn", "res://scn/car0.scn", "res://scn/car1.scn", "res://scn/car2.scn", "res://scn/car3.scn", "res://scn/car4.scn", "res://scn/car5.scn", "res://hero.glb", "res://tex/gmap.png", "res://tex/gmapd.png", "res://tex/urb.png", "res://ped/ped0.glb", "res://ped/ped1.glb", "res://ped/ped2.glb", "res://ped/ped3.glb", "res://shd/ped.gdshader", "res://shd/aurora.gdshader"]
 var p := 0.0; var keep := []; var n := 0; var done := false; var ms := []; var mi := 0; var W := []; var wi := 0; var fr := 0; var st := "Запуск"; var f; var vp: SubViewport; var qm: MeshInstance3D; var seen := {}; var told := false
 func _ready():
 	set_anchors_preset(PRESET_FULL_RECT); f = load("res://data/Inter-SemiBold.otf")

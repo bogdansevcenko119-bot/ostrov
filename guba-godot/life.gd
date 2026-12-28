@@ -23,11 +23,17 @@ func at(k, u) -> Vector2: var P = R[k]; var n = P.size(); u = fposmod(u / 4.0, n
 func traffic(dt):
 	var f = g.focus(); var p = Vector2(f.x, f.z); var on = g.opt("npc", true) and g.w.room == null; var ob = [p]; for c in g.cars: ob.append(Vector2(c.o.position.x, c.o.position.z))
 	ob.append(Vector2(g.ext.V.x, g.ext.V.z))
+	if g.peds != null: ob.append_array(g.peds.onroad())
 	for t in npc:
 		var a = at(t.k, t.u); var q = at(t.k, t.u + 4.5); var far = a.distance_to(p) > 260; var h = q - a; var l = maxf(h.length(), 0.01); h /= l; var q2 = at(t.k, t.u + 14); var h2 = (q2 - q).normalized(); var arc = h.dot(h2) < 0.9; var city = t.k > 0 or a.x < 440 or a.x > 2552; var v = 4.5 if arc else 11.5 if city else t.v0 * clampf(h.dot(h2) * 6 - 4.9, 0.4, 1.0)
 		if not far and on:
 			for o in ob: v = minf(v, ahead(a, h, o, t))
 			for o in npc: if o != t and o.p.distance_squared_to(a) < 1600: v = minf(v, ahead(a, h, o.p, t))
+			for sp in g.urb.stops: # красный свет
+				var e = sp[0] - a
+				if absf(e.x) > 24 or absf(e.y) > 24 or h.dot(sp[1]) < 0.8 or not g.urb.red(sp[2]): continue
+				var f2 = e.dot(h)
+				if f2 > 0.5 and f2 < 22 and absf(e.x * h.y - e.y * h.x) < 4.5: v = minf(v, 0.0 if f2 < 3.0 else t.v0 * (f2 - 2.6) / 18)
 		t.v += clampf(v - t.v, -9 * dt, 3 * dt); t.u = fposmod(t.u + t.v * dt, R[t.k].size() * 4.0); t.p = a if on else Vector2(9e5, 0); t.o.visible = on and not far
 		if far or not on: continue
 		var y = g.w.floor_at(a.x, a.y); var y1 = g.w.floor_at(q.x, q.y); t.y = lerpf(t.get("y", y), y, 1 - exp(-dt * 12)); t.o.position = Vector3(a.x, t.y, a.y); t.o.rotation = Vector3(-atan(clampf((y1 - y) / 4.5, -0.5, 0.5)), atan2(h.x, h.y), 0)
@@ -39,14 +45,9 @@ func push(p: Vector2, r) -> Variant: # игрок и машины не прох�
 		for o in [1.5, 0.0, -1.5]: var d = p - t.p - h * o; var l = d.length(); if l < r + 0.93 and l > 1e-4: return [p + d / l * (r + 0.93 - l), Vector3(d.x / l, d.y / l, r + 0.93 - l)]
 	return null
 # ---------- северное сияние
-func aurora():
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for q in [[2500.0, 330.0, 820.0, 0.0], [3000.0, 430.0, 980.0, 2.1], [2150.0, 300.0, 560.0, 4.4]]:
-		for i in 60:
-			for e in [[0, 0], [1, 0], [0, 1], [1, 0], [1, 1], [0, 1]]:
-				var u = (i + e[0]) / 60.0; var a = lerpf(-1.1, 1.1, u); var r = q[0] + 160 * sin(u * 9 + q[3]); st.set_uv(Vector2(u * 4 + q[3], e[1])); st.add_vertex(Vector3(sin(a) * r, q[1] + q[2] * e[1], -cos(a) * r))
-	au = MeshInstance3D.new(); au.mesh = st.commit(); var sh := Shader.new(); sh.code = "shader_type spatial; render_mode unshaded, blend_add, cull_disabled, depth_draw_never, fog_disabled, shadows_disabled; uniform float k = 0.0; void fragment(){ float x = UV.x * 3.0; float t = TIME * 0.12; float b = 0.5 + 0.5 * sin(x * 2.1 + t * 3.0 + sin(x * 0.7 - t) * 2.0); float r = 0.6 + 0.4 * sin(x * 31.0 + sin(x * 7.0 + t * 5.0) * 3.0); float v = smoothstep(0.0, 0.12, UV.y) * pow(1.0 - UV.y, 1.8); float e = smoothstep(0.0, 0.1, fract(UV.x / 4.0)); ALBEDO = mix(vec3(0.10, 0.95, 0.55), vec3(0.55, 0.25, 0.95), smoothstep(0.15, 0.75, UV.y)); ALPHA = v * b * r * k * 0.42; }"
-	var mt := ShaderMaterial.new(); mt.shader = sh; mt.render_priority = -5; au.material_override = mt; au.position = O; au.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; au.extra_cull_margin = 4000; add_child(au)
+func aurora(): # полотна света на небе: слои по высоте, лучи и складки
+	au = MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 5200; sm.height = 5200; sm.is_hemisphere = true; sm.radial_segments = 40; sm.rings = 14; au.mesh = sm; var mt := ShaderMaterial.new(); mt.shader = load("res://shd/aurora.gdshader"); mt.set_shader_parameter("n", load("res://tex/noise.png")); mt.render_priority = -5; au.material_override = mt; au.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; au.extra_cull_margin = 9000; add_child(au)
+var aul := 0.0
 # ---------- снежные пушки и дым из труб
 var plu: MultiMeshInstance3D; var smk: MultiMeshInstance3D
 func fx():
@@ -95,4 +96,5 @@ func paint(i, k):
 	var q = Color(PAL[k]).srgb_to_linear(); var v = mats[i].get_shader_parameter("col"); mats[i].set_shader_parameter("col", Vector4(q.r, q.g, q.b, v.w)); var d = S.d.get("paint", {}); d[str(i)] = k; S.d.paint = d
 func next_paint(i): paint(i, (int(S.d.get("paint", {}).get(str(i), 0)) + 1) % PAL.size()); S.save()
 func step(dt):
-	T += dt; var nb = g.bk > 0.4 and g.w.room == null; plu.visible = nb; smk.visible = nb; traffic(dt); body(dt); var k = g.night * g.bk * (1 - g.sm) * (1.0 if g.opt("aur", true) else 0.0); au.visible = k > 0.02 and g.w.room == null; if au.visible: au.material_override.set_shader_parameter("k", k)
+	T += dt; var nb = g.bk > 0.4 and g.w.room == null; plu.visible = nb; smk.visible = nb; traffic(dt); body(dt); var k = g.night * g.bk * (1 - g.sm) * (1.0 if g.opt("aur", true) else 0.0); au.visible = k > 0.02 and g.w.room == null; if au.visible: au.position = g.cam.global_position; au.material_override.set_shader_parameter("k", k); aul = k * (0.72 + 0.28 * sin(T * 0.21) * sin(T * 0.13 + 1.0))
+	else: aul = 0.0
