@@ -19,5 +19,8 @@ void fragment() {
 	c = mix(c, fog, clamp(0.45 + 0.4 * smoothstep(260.0, 0.0, p.y), 0.0, 1.0));
 	c = mix(c * 1.15, c * vec3(0.045, 0.06, 0.11), night);
 	ALBEDO = c;
+	// над трассой дальних гор нет, иначе они накрывают дорогу и заправку белой плёнкой
+	float w = max(max(p.x + 400.0, -2380.0 - p.x), abs(p.z) - 540.0);
+	if (w < 0.0) { discard; }
 	ALPHA = amt;
 }

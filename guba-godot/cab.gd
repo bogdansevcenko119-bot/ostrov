@@ -116,14 +116,14 @@ func glass(i): # где у машины лобовое стекло
 		if zat(T, 0, y0) > -8: break
 		y0 += 0.006
 	for i2 in 40:
-		if zat(T, 0, y1) > -8: break
+		if maxf(zat(T, 0, y1), zat(T, -0.2, y1)) > -8: break
 		y1 -= 0.006
-	var za = zat(T, 0, y0); var zb = zat(T, 0, y1); var H = Vector2(y1 - y0, zb - za).length(); var hw = 0.0
+	var za = zat(T, 0, y0); var zb = maxf(zat(T, 0, y1), zat(T, -0.2, y1)); var H = Vector2(y1 - y0, zb - za).length(); var hw = 0.0
 	for t in T:
 		for v in t:
 			if v.y < y0 + 0.12:
 				hw = maxf(hw, absf(v.x))
-	var L = minf(0.68, H * 0.90); var x1 = clampf(hw * 0.66, 0.36, 0.56); var x2 = x1 - L - 0.05; pane[i] = Vector4(y0, za, L, x1); c.gw = 0.0; c.ga = 0.0
+	var L = minf(0.70, H * 0.94); var x1 = clampf(hw * 0.66, 0.36, 0.56); var x2 = x1 - L - 0.05; pane[i] = Vector4(y0, za, L, x1); c.gw = 0.0; c.ga = 0.0
 	var W = []
 	for x in [x1, x2]:
 		var p = Vector3(x, y0 + 0.012, zs(T, x, y0 + 0.012) + 0.012); var q = Vector3(x, y0 + (y1 - y0) * 0.6, zs(T, x, y0 + (y1 - y0) * 0.6) + 0.012); var ey = (q - p).normalized(); var zl = zs(T, x - 0.12, y0 + 0.02); var zr = zs(T, x + 0.12, y0 + 0.02); var ex = Vector3(0.24, 0, zr - zl).normalized(); var nn = ex.cross(ey).normalized(); ey = nn.cross(ex)
@@ -151,27 +151,27 @@ func zs(T, x, y) -> float: # край стекла у пола выше, ище�
 		if z > -8: return z + k * 0.006 * 1.2
 	return zat(T, 0, y)
 func box(p, s, o): var m = MeshInstance3D.new(); var b = BoxMesh.new(); b.size = s; m.mesh = b; m.position = o; var t = StandardMaterial3D.new(); t.albedo_color = Color("#0c0d0f"); t.roughness = 0.6; m.material_override = t; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; p.add_child(m)
-func working() -> bool: return on or auto and g.sm > 0.12
+func working() -> bool: return on or auto and (g.sm > 0.12 or g.cars[g.ci].ga > 0.26)
 func toggle(): on = not working(); auto = on; g.play("ui", -10); g.hint("Дворники включены" if on else "Дворники выключены")
 func step(dt):
 	if g.mode != "drive" or not pane.has(g.ci): return
 	var c = g.cars[g.ci]; var w = working(); var cy = TW + (0.15 if g.sm > 0.5 else 1.1); var o = ph
-	c.gw = clampf(c.gw + dt * (g.sm / 16.0 if g.sm > 0.12 else -absf(c.vf) * 0.0012), 0, 0.9); c.ga = clampf(c.ga + dt * g.sm / 5.0, 0, 0.9)
+	c.gw = clampf(c.gw + dt * (g.sm / 16.0 if g.sm > 0.12 else (0.004 if g.flakes.visible and c.gw < 0.4 else 0.0) - absf(c.vf) * 0.0012), 0, 0.9); c.ga = clampf(c.ga + dt * (g.sm / 5.0 + (0.006 if g.flakes.visible else 0.0)), 0, 0.9)
 	if w or ph > 0.0:
 		ph += dt
 		if ph >= cy:
 			ph = fmod(ph, cy) if w else 0.0
 		if ph < TW * 0.5 and o >= TW * 0.5 or o == 0.0 and ph > 0: g.play("soft1", -26, 1.5)
-		if ph > 0.25 and ph < TW: c.ga = minf(c.ga, 0.10)
+		if ph >= TW * 0.5 and ph < TW: c.ga = 0.0
 	var k = 0.5 - 0.5 * cos(minf(ph, TW) / TW * TAU)
 	for r in wipe[g.ci]:
 		r.rotation.z = lerpf(TH0, TH1, k)
-	wt -= dt
-	if wt < 0:
-		wt = 0.12
+	wt -= dt; var up = w and ph > 0.0 and ph < TW * 0.5
+	if wt < 0 or up or was_up:
+		wt = 0.12; was_up = up; var ib = lerpf(TH0, TH1, k) if up else 0.0
 		for q in c.ms:
-			q.set_instance_shader_parameter("i_w", Vector2(c.gw, c.ga))
-var was := false
+			q.set_instance_shader_parameter("i_w", Vector2(c.gw, c.ga)); q.set_instance_shader_parameter("i_b", ib)
+var was := false; var was_up := false
 func inside(c, v): # в салоне снег остаётся только снаружи
 	for o in c.ms: var n = String(o.name); o.set_instance_shader_parameter("i_in", 1.0 if v and not (n in ["Hood", "Trunk"] or n.begins_with("Wheel") or n.begins_with("Cal")) else 0.0)
 var last = null

@@ -37,7 +37,7 @@ func _process(dt):
 	pills.clear(); var y = e.y - (232 if g.gun.ok() and g.mode == "foot" else 158); var L = list.filter(func(q): return q[2]) + list.filter(func(q): return not q[2])
 	for i in L.size(): var q = L[i]; var w = f.get_string_size(q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 38; pills.append([Rect2(e.x - 20 - w - (i / 4) * 268, y - (i % 4) * 50, w, 42), q])
 	mini.visible = g.w.room == null; mini.position = tl
-	if mini.visible: var p = g.focus(); var m = mini.material; var z = 98.0 if not dv else 150.0; m.set_shader_parameter("c", (Vector2(p.x, p.z) - g.menu.M0) / g.menu.MS); m.set_shader_parameter("sc", Vector2(z, z) / g.menu.MS); m.set_shader_parameter("nt", g.night); m.set_shader_parameter("a", -g.yaw); m.set_shader_parameter("hp", g.S.d.hp / 100.0); m.set_shader_parameter("fd", g.S.d.food / 100.0); mk.queue_redraw()
+	if mini.visible: var p = g.focus(); var m = mini.material; var z = 98.0 if not dv else 150.0; m.set_shader_parameter("c", (Vector2(p.x, p.z) - g.menu.M0) / g.menu.MS); m.set_shader_parameter("sc", Vector2(z, z) / g.menu.MS); m.set_shader_parameter("nt", g.night); my = 0.0 if g.opt("north", false) else g.yaw; mo_ = Vector2(p.x, p.z); m.set_shader_parameter("a", my); m.set_shader_parameter("hp", g.S.d.hp / 100.0); m.set_shader_parameter("fd", g.S.d.food / 100.0); mk.queue_redraw()
 	R.queue_redraw(); fd.color.a = 0.0 if g.fadeq == null else clampf(g.fadeq.t / 0.3, 0, 1) if g.fadeq.t < 0.45 else clampf((0.9 - g.fadeq.t) / 0.4, 0, 1)
 func toast(t): hint.text = t; tt = clampf(t.length() * 0.075, 2.5, 7)
 func txt(s, p, z, c := Color.WHITE, al := 0, ft_ = null): var q = f if ft_ == null else ft_; var w = q.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x; p.x -= w * al * 0.5; R.draw_string(q, p + Vector2(0, 1), s, HORIZONTAL_ALIGNMENT_LEFT, -1, z, Color(0, 0, 0, 0.45 * c.a)); R.draw_string(q, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, z, c); return w
@@ -93,7 +93,8 @@ func dial(): # спидометр дугой внизу
 	if k > 0.005:
 		R.draw_arc(c, r, PI * 1.02, PI * (1.02 + 0.96 * k), 64, AM if k < 0.82 else Color("#ff5a4d"), 5, true)
 	txt(str(roundi(v * 3.6)), c + Vector2(0, 0), 40, Color.WHITE, 1); txt("км/ч", c + Vector2(0, 18), 13, Color(1, 1, 1, 0.75), 1, fm)
-func pt(d: Vector2, z) -> Vector2: var y = g.yaw; var fw = Vector2(-sin(y), -cos(y)); var rt = Vector2(-fw.y, fw.x); return Vector2(d.dot(rt), -d.dot(fw)) * z
+var my := 0.0; var mo_ := Vector2.ZERO
+func pt(d: Vector2, z) -> Vector2: var y = my; var fw = Vector2(-sin(y), -cos(y)); var rt = Vector2(-fw.y, fw.x); return Vector2(d.dot(rt), -d.dot(fw)) * z
 var jt := 0; var alp = load("res://lau/alpha.png"); var mi := {}
 func arrow(c, k): # стрелка поворота
 	var P = [Vector2(-5, 8), Vector2(-5, -1), Vector2(-1, -5), Vector2(6, -5)] if k > 0 else [Vector2(5, 8), Vector2(5, -1), Vector2(1, -5), Vector2(-6, -5)] if k < 0 else [Vector2(0, 8), Vector2(0, -7)]
@@ -106,7 +107,7 @@ func mico(p, q, r): # значок места
 	if not mi.has(q[3]): mi[q[3]] = load("res://ui/m_%s.svg" % q[3])
 	mk.draw_texture_rect(mi[q[3]], Rect2(p - Vector2(r, r) * 0.86, Vector2(r, r) * 1.72), false)
 func marks():
-	var p = g.focus(); var o = Vector2(p.x, p.z); var z = mk.size.x * 0.4275 / (98.0 if g.mode != "drive" else 150.0); var c = mk.size / 2; var rr = mk.size.x * 0.395; var W = g.nav.way
+	var o = mo_; var z = mk.size.x * 0.4275 / (98.0 if g.mode != "drive" else 150.0); var c = mk.size / 2; var rr = mk.size.x * 0.395; var W = g.nav.way
 	if W.size() > 1: # маршрут
 		var S := PackedVector2Array()
 		for i in W.size() - 1:

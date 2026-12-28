@@ -42,7 +42,7 @@ func tick(dt, mode, sp, air, leap, wheel):
 		land -= dt; var m = MO.info(jn); A[jn].t = lerpf(m.land, 0.98, 1 - land / 0.42) * A[jn].len; W[jn] = 1.0
 	else:
 		var w = clampf(sp / 1.25, 0, 1); var q = smoothstep(1.7, 3.3, sp); var z = smoothstep(4.0, 5.9, sp); var o = ph; land = 0.0
-		var i = "Fight" if (guard > 0 or drop > 0.02 or g != null and g.gun.k > 0.05) and mode == "foot" else "Idle"; W[i] = 1 - w; W["Walk"] = w * (1 - q); W["Run"] = w * q * (1 - z); W["Sprint"] = w * q * z
+		var i = "Fight" if guard > 0 and mode == "foot" and (g == null or g.gun.eq == "" and drop < 0.02) else "Idle"; W[i] = 1 - w; W["Walk"] = w * (1 - q); W["Run"] = w * q * (1 - z); W["Sprint"] = w * q * z
 		ph = fposmod(ph + (-dt if rev else dt) * sp / lerpf(lerpf(1.52 * lerpf(0.62, 1.0, w), 2.70, q), 3.56, z), 1.0)
 		for n in ["Walk", "Run", "Sprint"]: A[n].t = ph * A[n].len
 		stepped = sp > 0.6 and (absf(ph - o) > 0.5 or (o < 0.5) != (ph < 0.5))

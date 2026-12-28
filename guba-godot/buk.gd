@@ -32,7 +32,7 @@ func setup(m):
 	flame = prop("Flame"); flame.position = O + Vector3(-23, 0.03, 45); add_child(flame)
 	var M = B.mz
 	for i in 2:
-		var q = prop("MGateL" if i == 0 else "MGateR"); add_child(q); mz["g%d" % i] = q
+		var q = prop("MGateL" if i == 0 else "MGateR"); add_child(q); mz["g%d" % i] = q; gate_pos(q, i, null, 0.0)
 	spray = GPUParticles3D.new(); spray.amount = 160; spray.lifetime = 0.8; spray.local_coords = false; spray.emitting = false; var pm := ParticleProcessMaterial.new(); pm.direction = Vector3(0, 0.6, -1); pm.spread = 35; pm.initial_velocity_min = 1.0; pm.initial_velocity_max = 3.2; pm.gravity = Vector3(0, -4.5, 0); pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX; pm.emission_box_extents = Vector3(0.35, 0.05, 0.3); pm.scale_min = 0.5; pm.scale_max = 1.6; spray.process_material = pm; var qm: QuadMesh = g.flakes.draw_pass_1.duplicate(); qm.size = Vector2(0.12, 0.12); var mt = qm.material.duplicate(); mt.albedo_color = Color(0.95, 0.97, 1.0, 0.55); qm.material = mt; spray.draw_pass_1 = qm; add_child(spray)
 	lifts(0.0); people(0.0)
 func along(k, s) -> Array:

@@ -13,7 +13,7 @@ func setup(m):
 				if o is MeshInstance3D and o.mesh != null: var b = (c.N[k].global_transform.affine_inverse() * o.global_transform) * o.mesh.get_aabb(); a = b if a == null else a.merge(b)
 			if a != null: D[k] = a
 			if not c.op.has(k): c.op[k] = Vector2.ZERO
-		box[i] = D; var t := Node3D.new(); c.N.cab.add_child(t); t.position = Vector3(0, 0.88 if i == 2 else 0.69, -1.45 if i == 2 else -1.95); tk[i] = t; load_(i)
+		box[i] = D; var t := Node3D.new(); c.N.cab.add_child(t); t.position = Vector3(0, 0.88 if i == 2 else 0.92 if i == 6 else 0.69, -1.45 if i in [2, 6] else -1.95); tk[i] = t; load_(i)
 func ray(p) -> Array: return [g.cam.project_ray_origin(p), g.cam.project_ray_normal(p)]
 func find(p) -> Variant: # какая деталь под пальцем
 	if g.mode != "foot" or g.w.room != null: return null

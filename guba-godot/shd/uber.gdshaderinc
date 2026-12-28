@@ -57,6 +57,25 @@ instance uniform float i_y = 0.0;
 instance uniform float i_in = 0.0;
 instance uniform vec4 i_p = vec4(0.0);
 instance uniform vec2 i_w = vec2(0.0);
+instance uniform float i_g = 0.0;
+instance uniform float i_b = 0.0;
+instance uniform float i_low = 0.0;
+varying vec3 lN;
+float hs(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+// снег ложится снежинками: сначала редкие точки, потом они срастаются в покров
+float flk(vec2 p, float cv, float sz) {
+	vec2 g = p / sz; vec2 c = floor(g); vec2 f = fract(g) - 0.5; float h = hs(c); float h2 = hs(c + 17.3);
+	vec2 o = (vec2(h2, hs(c + 41.7)) - 0.5) * 0.5; float r = mix(0.10, 0.52, clamp((cv * 1.5 - h) * 1.6, 0.0, 1.0)) * (0.7 + 0.5 * h2); float w = fwidth(g.x) + 0.05;
+	return step(h, cv * 1.5) * (1.0 - smoothstep(r - w, r + w, length(f - o)));
+}
+float fall(vec2 p, float cv) {
+	if (cv < 0.004) { return 0.0; }
+	float n = texture(t_noise, p * 9.0 / 64.0).r * 0.5 + texture(t_noise, p * 41.0 / 64.0 + 0.3).r * 0.5;
+	float big = smoothstep(1.06 - cv, 1.44 - cv, n + 0.16);
+	float fw = clamp(fwidth(p.x) * 70.0, 0.0, 1.0);
+	float s = max(flk(p, cv, 0.017), flk(p * mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) + 3.7, cv * 0.8, 0.029));
+	return max(mix(s, cv * 0.75, fw), big);
+}
 varying vec3 lP;
 varying vec3 wN;
 varying float hY;
@@ -65,6 +84,7 @@ varying float hY;
 void vertex() {
 #ifdef CAR
 	lP = VERTEX;
+	lN = NORMAL;
 	wN = normalize(mat3(MODEL_MATRIX) * NORMAL);
 	hY = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y - i_y;
 #endif
@@ -211,36 +231,52 @@ void fragment() {
 #endif
 #endif
 #ifdef CAR
-	if (i_snow + i_dirt + i_w.x + i_w.y > 0.002) {
+	if (i_snow + i_dirt + i_w.x + i_w.y + i_g + i_low > 0.002) {
+		vec3 n0 = normalize(lN);
 		float q1 = texture(t_noise, lP.xz * 1.9 / 64.0 + lP.y * 0.02).r * 0.55 + texture(t_noise, (lP.xz + lP.yx) * 6.3 / 64.0).r * 0.45;
 		float q2 = texture(t_noise, vec2(lP.z, lP.y) * 3.1 / 64.0).r * 0.6 + texture(t_noise, vec2(lP.z + lP.x, lP.y) * 13.0 / 64.0).r * 0.4;
-		float dk = i_dirt * smoothstep(1.05, 0.10, hY + (q2 - 0.5) * 0.7) * smoothstep(0.9, 0.2, wN.y) * (0.55 + 0.6 * q2);
-		dk = clamp(dk, 0.0, 0.92) * (1.0 - isgl * 0.6);
-		c.rgb = mix(c.rgb, vec3(0.115, 0.095, 0.075) * (0.7 + 0.6 * q2), dk);
-		float up = smoothstep(0.25, 0.75, wN.y + (q1 - 0.5) * 0.35);
-		float sd = smoothstep(0.55, 0.95, q2 + i_snow * 0.25) * 0.55 * step(-0.3, wN.y);
-		float sw = clamp(max(up, sd) * smoothstep(1.02 - i_snow * 1.05, 1.18 - i_snow * 1.05, q1 + 0.12), 0.0, 1.0) * step(0.002, i_snow);
-		sw *= mix(1.0, 0.72, isgl);
-		// в салоне снега нет, он только на стекле и капоте
-		sw *= 1.0 - i_in * (1.0 - isgl);
-		dk *= 1.0 - i_in * (1.0 - isgl);
-		if (isgl > 0.5 && i_p.z > 0.0 && lP.z > 0.2 && lP.y > i_p.x - 0.03 && abs(lP.x) < 0.95) {
-			float sl = length(lP.yz - i_p.xy);
-			float inw = 0.0;
-			for (int i = 0; i < 2; i++) {
-				vec2 d = vec2(lP.x - (i == 0 ? i_p.w : i_p.w - i_p.z - 0.05), sl - 0.02);
-				float r = length(d);
-				float a = atan(d.y, d.x);
-				inw = max(inw, step(1.22, a) * step(a, 3.12) * smoothstep(i_p.z, i_p.z - 0.012, r));
+		float q4 = texture(t_noise, vec2(lP.z + lP.x, lP.y) * 47.0 / 64.0).r;
+		// грязь: сначала пороги и колёса, потом выше, сверху отдельные брызги
+		float sd = smoothstep(0.92, 0.35, wN.y);
+		float hd = i_dirt * 0.62 - hY * 0.78 + (q2 - 0.5) * 0.85 + (q4 - 0.5) * 0.25;
+		float dk = smoothstep(-0.05, 0.42, hd) * 0.72;
+		dk = max(dk, smoothstep(0.60, 0.72, q4 + (i_dirt - 0.75) * 0.40 - max(hY - 0.55, 0.0) * 0.30) * smoothstep(0.05, 0.3, i_dirt) * 0.60);
+		dk *= sd * (1.0 - isgl * 0.75) * smoothstep(0.0, 0.06, i_dirt);
+		vec3 mud = mix(vec3(0.105, 0.070, 0.042), vec3(0.200, 0.150, 0.102), smoothstep(0.3, 0.75, q2)) * (0.8 + 0.4 * q4);
+		// снег из-под колёс: низ дверей, бамперы, пороги, колёса
+		float hl = i_low * 0.46 - max(hY, 0.34) * 0.80 + (q2 - 0.5) * 0.95 + (q4 - 0.5) * 0.45;
+		float lo = smoothstep(0.02, 0.26, hl) * 0.80 * smoothstep(0.0, 0.05, i_low) * step(-0.75, wN.y) * (1.0 - isgl * 0.6);
+		lo = max(lo, flk(vec2(lP.z + lP.x, lP.y), i_low * smoothstep(1.0, 0.5, hY) * 0.30, 0.013) * 0.75 * smoothstep(0.02, 0.1, i_low) * (1.0 - isgl));
+		// снег с неба: крыша, капот, багажник
+		float up = smoothstep(0.45, 0.80, wN.y + (q1 - 0.5) * 0.25) * smoothstep(0.62, 0.80, hY);
+		float sw = up * fall(lP.xz, i_snow * 0.72) * (1.0 - isgl);
+		float ins = 1.0 - i_in * (1.0 - isgl); // в салоне чисто
+		sw = max(sw, lo) * ins;
+		dk *= ins;
+		if (isgl > 0.5) {
+			if (i_p.z > 0.0 && lP.z > 0.2 && lP.y > i_p.x - 0.03 && abs(lP.x) < 0.95 && abs(n0.x) < 0.75 && lP.y < i_p.x + 0.9 && n0.z * sign(n0.y + 0.0001) > 0.15) {
+				float sl = length(lP.yz - i_p.xy);
+				float hh = i_p.z / 0.9;
+				float hw = i_p.w / 0.66 - 0.055 - 0.16 * sl / hh * 0.8;
+				vec2 e = vec2(abs(lP.x) / hw, abs(sl / (hh - 0.045) * 2.0 - 1.0));
+				float inw = 1.0 - smoothstep(0.96, 1.0, pow(pow(e.x, 7.0) + pow(e.y, 9.0), 0.125));
+				// щётка идёт вверх: за ней сразу чисто
+				vec2 d = vec2(lP.x - (lP.x > i_p.w - i_p.z ? i_p.w : i_p.w - i_p.z - 0.05), sl - 0.02);
+				float a = clamp(atan(d.y, d.x), 1.24, 3.04);
+				float fr = i_b > 0.0 ? 1.0 - smoothstep(i_b - 0.02, i_b + 0.02, a) : 1.0;
+				float cv = mix(i_w.x, i_w.y * fr, inw);
+				sw = fall(vec2(lP.x, sl), cv) * 0.95;
+				dk *= 1.0 - inw;
+			} else {
+				float ed = 1.0 - smoothstep(0.02, 0.40, hY - (i_p.z > 0.0 ? i_p.x : 0.95));
+				float cv = i_g * mix(0.55, 1.1, ed) * (abs(n0.x) < 0.6 ? 1.2 : 1.0) * (hY < 0.8 ? 0.4 : 1.0);
+				sw = max(sw, fall(abs(n0.x) > 0.6 ? lP.zy : lP.xy + vec2(0.0, lP.z), min(cv, 1.0)) * 0.95);
 			}
-			float cv = mix(i_w.x, i_w.y, inw);
-			float q3 = texture(t_noise, (lP.xy + vec2(lP.z, 0.0)) * 21.0 / 64.0).r * 0.5 + texture(t_noise, lP.xy * 67.0 / 64.0 + 0.3).r * 0.5;
-			sw = smoothstep(1.0 - cv * 1.05, 1.16 - cv * 1.05, q3 + 0.10) * step(0.004, cv) * 0.94;
-			dk *= 1.0 - inw;
 		}
+		c.rgb = mix(c.rgb, mud, dk);
 		vec3 sc = texture(t_snow, lP.xz * 1.6 + lP.y).rgb * vec3(0.86, 0.875, 0.90);
-		c.rgb = mix(c.rgb, sc, sw);
-		c.a = mix(c.a, 1.0, max(sw, dk * 0.7));
+		c.rgb = mix(c.rgb, mix(sc, sc * vec3(0.80, 0.77, 0.73), lo * i_dirt * 0.6), sw);
+		c.a = mix(c.a, 1.0, max(sw, dk * 0.8));
 		ro = mix(ro, 0.95, max(sw, dk));
 		me *= 1.0 - max(sw, dk);
 	}

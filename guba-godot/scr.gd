@@ -73,6 +73,12 @@ func center(p):
 	var z = 0.62 + minf(1.1, absf(c.vf) * 0.03); var k = 1.5 * z; var M = load("res://tex/gmapd.png"); var h = o.rotation.y; var mc = Vector2((W - 276) / 2, 250)
 	p.draw_set_transform(mc, h + PI, Vector2(k, k)); p.draw_texture_rect(M, Rect2(g.menu.M0 - Vector2(o.position.x, o.position.z), g.menu.MS), false)
 	if g.fun.goal != null: p.draw_circle(g.fun.goal - Vector2(o.position.x, o.position.z), 9 / k, Color("#ffc83a"))
+	var W2 = g.nav.way; var oo = Vector2(o.position.x, o.position.z)
+	if W2.size() > 1:
+		var L := PackedVector2Array()
+		for v in W2: L.append(v - oo)
+		p.draw_polyline(L, Color("#2f8bff"), 7 / k)
+	if g.menu.way != null: p.draw_circle(g.menu.way - oo, 10 / k, Color.WHITE); p.draw_circle(g.menu.way - oo, 7 / k, Color("#ff453a"))
 	p.draw_set_transform(Vector2.ZERO); p.draw_colored_polygon(PackedVector2Array([mc + Vector2(0, -20), mc + Vector2(14, 14), mc + Vector2(0, 6), mc + Vector2(-14, 14)]), Color("#2f8bff"))
 	for r in [Rect2(0, 0, 20, H), Rect2(W - 296, 0, 296, H), Rect2(0, 0, W, 20), Rect2(0, H - 20, W, 20)]: p.draw_rect(r, Color("#080b10"))
 	var x = o.position.x; p.draw_rect(Rect2(34, 34, 190, 44), Color(0, 0, 0, 0.6)); tx(p, "Буковель" if x > 2440 else "Трасса" if x > 440 else "Измаил", 50, 57, 24, Color.WHITE, 0)

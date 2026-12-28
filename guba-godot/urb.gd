@@ -17,8 +17,15 @@ func cyl(st, a: Vector3, b: Vector3, r0: float, r1: float, c: Color, n := 10, ca
 		if cap:
 			for q in [b, b + v * r1, b + u * r1]: st.set_normal(d); st.add_vertex(q)
 func model(f: Callable) -> ArrayMesh: var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); f.call(st); st.set_material(cm); return st.commit()
+func posters(): # световые короба на фасаде «Таврии»
+	var sh := Shader.new(); sh.code = "shader_type spatial; global uniform float night; uniform sampler2D t : source_color, filter_linear_mipmap_anisotropic, repeat_disable; uniform vec2 o; void fragment(){ vec3 c = texture(t, o + UV * 0.5).rgb; ALBEDO = c * 0.8; ROUGHNESS = 0.35; EMISSION = c * mix(0.06, 0.75, night); }"
+	var fr := StandardMaterial3D.new(); fr.albedo_color = Color("#17191d"); fr.metallic = 0.5; fr.roughness = 0.4
+	for i in 4:
+		var x = [-29.0, -13.5, 2.0, 17.5][i]; var b := MeshInstance3D.new(); var bm_ := BoxMesh.new(); bm_.size = Vector3(4.56, 2.36, 0.14); bm_.material = fr; b.mesh = bm_; b.position = Vector3(x, 2.05, 0.09); b.visibility_range_end = 260; add_child(b)
+		var q := MeshInstance3D.new(); var qm := QuadMesh.new(); qm.size = Vector2(4.40, 2.20); var mt := ShaderMaterial.new(); mt.shader = sh; mt.set_shader_parameter("t", load("res://tex/tavria.png")); mt.set_shader_parameter("o", Vector2(i % 2, i / 2) * 0.5); qm.material = mt; q.mesh = qm; q.position = Vector3(x, 2.05, 0.165); q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; q.visibility_range_end = 260; add_child(q)
 func setup(m):
 	g = m; S = JSON.parse_string(FileAccess.get_file_as_string("res://data/signs.json")); var D = JSON.parse_string(FileAccess.get_file_as_string("res://data/urb.json"))
+	posters()
 	cm = StandardMaterial3D.new(); cm.vertex_color_use_as_albedo = true; cm.vertex_color_is_srgb = true; cm.roughness = 0.6; cm.metallic = 0.05; gm = StandardMaterial3D.new(); gm.albedo_color = Color(0.72, 0.84, 0.90, 0.24); gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; gm.roughness = 0.05; gm.metallic = 0.3; gm.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var sh := Shader.new(); sh.code = "shader_type spatial; render_mode cull_disabled; global uniform float night; uniform sampler2D t : source_color, filter_linear_mipmap_anisotropic, repeat_disable; varying flat vec4 r; void vertex(){ r = INSTANCE_CUSTOM; } void fragment(){ vec2 u = FRONT_FACING ? UV : vec2(1.0 - UV.x, UV.y); vec4 c = texture(t, r.xy + u * r.zw); vec3 k = FRONT_FACING ? c.rgb : vec3(0.30, 0.31, 0.33); ALBEDO = k; ROUGHNESS = 0.45; METALLIC = FRONT_FACING ? 0.0 : 0.5; EMISSION = FRONT_FACING ? c.rgb * night * 0.35 : vec3(0.0); ALPHA = c.a; ALPHA_SCISSOR_THRESHOLD = 0.5; if (!FRONT_FACING) { NORMAL = -NORMAL; } }"
 	smat = ShaderMaterial.new(); smat.shader = sh; smat.set_shader_parameter("t", load("res://tex/urb.png"))

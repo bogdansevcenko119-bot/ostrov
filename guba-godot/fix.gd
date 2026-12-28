@@ -11,10 +11,11 @@ func save():
 	var a = {}; var b = {}
 	for i in g.cars.size(): a[str(i)] = roundf(g.cars[i].hp); b[str(i)] = g.cars[i].flat
 	S.d.chp = a; S.d.cfl = b; S.save()
+var hit_ := -9.0
 func crash(c, v): # v — скорость удара, м/с
-	if v < 5 or not g.opt("dmg", true): return
-	var o = c.hp; c.hp = maxf(5, c.hp - (v - 4) * 1.5)
-	if v > 11 and c.flat < 0 and randf() < 0.45: c.flat = randi() % 4; g.play("pop", -2, 0.6); g.hint("Пробито колесо: " + WN[c.flat])
+	if v < 9 or not g.opt("dmg", true) or g.T - hit_ < 1.2: return # до 32 км/ч без последствий, один удар считается один раз
+	hit_ = g.T; var o = c.hp; c.hp = maxf(5, c.hp - (v - 8) * 0.55)
+	if v > 21 and c.flat < 0 and randf() < 0.15: c.flat = randi() % 4; g.play("pop", -2, 0.6); g.hint("Пробито колесо: " + WN[c.flat])
 	elif o >= 40 and c.hp < 40: g.hint("Двигатель повреждён. Открой капот и почини")
 	save()
 func acc(c) -> float: return (1.0 if c.hp > 60 else 0.5 + 0.5 * c.hp / 60) * (0.55 if c.flat >= 0 else 1.0)

@@ -13,7 +13,7 @@ func setup(m):
 		S.d.amo = 120
 		S.d.cry = 0
 	for n in G:
-		var o = load("res://gun/%s.glb" % n).instantiate(); add_child(o); o.visible = false; N[n] = o; am[n] = G[n].mag; var b = load("res://gun/%s.glb" % n).instantiate(); var at := BoneAttachment3D.new(); at.bone_name = "chest"; g.hero.sk.add_child(at); at.add_child(b); b.transform = Transform3D(Basis(Vector3.BACK, 0.55) * Basis(Vector3.RIGHT, -PI / 2) * Basis(Vector3.BACK, PI / 2), Vector3(0.05, 0.08, -0.215)); b.visible = false; bk[n] = b
+		var o = load("res://gun/%s.glb" % n).instantiate(); add_child(o); o.visible = false; N[n] = o; am[n] = G[n].mag; var b = load("res://gun/%s.glb" % n).instantiate(); var at := BoneAttachment3D.new(); at.bone_name = "hips" if n == "pistol" else "chest"; g.hero.sk.add_child(at); at.add_child(b); b.transform = worn(n); b.visible = false; bk[n] = b
 		for q in o.find_children("*", "MeshInstance3D", true, false) + b.find_children("*", "MeshInstance3D", true, false): q.extra_cull_margin = 0.5
 		for q in ["Mag", "Bolt"]: var z = o.find_child(q, true, false); if z != null: z.set_meta("p0", z.position)
 	var sk = g.hero.sk
@@ -30,7 +30,19 @@ func setup(m):
 	var cm := CylinderMesh.new(); cm.top_radius = 0.0045; cm.bottom_radius = 0.0055; cm.height = 0.036; cm.radial_segments = 8; var cs := StandardMaterial3D.new(); cs.albedo_color = Color("#b8862e"); cs.metallic = 1.0; cs.roughness = 0.3; cm.material = cs
 	for i in 14: var o := MeshInstance3D.new(); o.mesh = cm; o.visible = false; add_child(o); shl.append({"o": o, "v": Vector3.ZERO, "t": 9.0, "y": 0.0})
 	puff = dust(Color(0.75, 0.74, 0.72, 0.55), 0.10, 16, 2.4); spark = dust(Color(1.0, 0.75, 0.3, 1.0), 0.016, 12, 5.0); range_()
-	if S.d.get("eq", "") != "" and S.d.guns.has(S.d.eq): bk[S.d.eq].visible = S.d.eq != "pistol"
+	holster(); wear()
+func worn(n) -> Transform3D: # автомат плашмя за спиной стволом вверх, пистолет в кобуре стволом вниз
+	if n == "pistol": return Transform3D(Basis(Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(0, -1, 0)), Vector3(-0.252, 0.055, 0.045))
+	var z = Vector3(sin(0.62), cos(0.62), 0); var x = Vector3(0, 0, -1); return Transform3D(Basis(x, z.cross(x), z), Vector3(0.0, 0.06, -0.212) - z * 0.155)
+func holster(): # кобура на поясе справа
+	hol = Node3D.new(); bk.pistol.get_parent().add_child(hol); var m := StandardMaterial3D.new(); m.albedo_color = Color("#15161a"); m.roughness = 0.62
+	for q in [[Vector3(0.040, 0.135, 0.058), Vector3(-0.252, -0.045, 0.085)], [Vector3(0.012, 0.10, 0.075), Vector3(-0.228, 0.030, 0.075)], [Vector3(0.046, 0.016, 0.064), Vector3(-0.252, -0.005, 0.085)]]:
+		var o := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = q[0]; b.material = m; o.mesh = b; o.position = q[1]; o.extra_cull_margin = 0.5; hol.add_child(o)
+var hol: Node3D
+func wear(): # что не в руках, то на поясе и за спиной
+	var L = S.d.get("lg", "ak"); if not S.d.guns.has(L): L = "ak" if S.d.guns.has("ak") else "shot"
+	for n in bk: bk[n].visible = S.d.guns.has(n) and n != eq and (n == "pistol" or n == L)
+	hol.visible = S.d.guns.has("pistol")
 func dust(c, z, n, v) -> CPUParticles3D:
 	var p := CPUParticles3D.new(); var s := SphereMesh.new(); s.radius = z; s.height = z * 2; s.radial_segments = 8; s.rings = 4; var m := StandardMaterial3D.new(); m.albedo_color = c; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED if z < 0.05 else BaseMaterial3D.SHADING_MODE_PER_PIXEL; s.material = m; p.mesh = s; p.amount = n; p.one_shot = true; p.explosiveness = 1.0; p.lifetime = 0.55; p.emitting = false; p.spread = 50; p.initial_velocity_min = v * 0.4; p.initial_velocity_max = v; p.gravity = Vector3(0, -6, 0); p.scale_amount_min = 0.3; p.scale_amount_max = 1.0; add_child(p); return p
 # ---------- тир
@@ -71,13 +83,10 @@ func swap(): # следующее оружие, потом пустые руки
 		return
 	var i = H.find(eq); equip("" if i == H.size() - 1 else H[i + 1])
 func equip(n):
-	if eq != "" and eq != "pistol": bk[eq].visible = true
 	if eq != "": N[eq].visible = false
-	for b in bk:
-		if b != eq and b != n:
-			bk[b].visible = false
-	eq = n; cur = N.get(n); aim = false; rl = 0.0; up = 0.0; fire = false; g.play("latchl", -4)
-	if n != "": cur.visible = true; bk[n].visible = false; S.d.eq = n; g.hint("%s: %d в магазине, запас %d" % [G[n].n, am[n], int(S.d.amo)])
+	if n in ["ak", "shot"]: S.d.lg = n
+	eq = n; cur = N.get(n); aim = false; rl = 0.0; up = 0.0; fire = false; g.play("latchl", -4); wear()
+	if n != "": cur.visible = true; S.d.eq = n; g.hint("%s: %d в магазине, запас %d" % [G[n].n, am[n], int(S.d.amo)])
 func ok() -> bool: return eq != "" and g.mode == "foot" and g.fun.on == "" and not g.ext.V["in"] and not g.fun.skt and g.fig.down <= 0
 func act() -> bool: return ok() and (aim or up > 0) and rl <= 0 and roll <= 0
 func toggle_crouch():
@@ -209,7 +218,7 @@ func hit(r, p, d, n):
 		"car":
 			boom(spark, p, -d); g.play("met%d" % (randi() % 3), -8, randf_range(1.2, 1.6)); hitm = 0.6
 			if r.o < g.cars.size():
-				var c = g.cars[r.o]; c.hp = maxf(5, c.hp - 1.5)
+				var c = g.cars[r.o]; c.hp = maxf(5, c.hp - 0.4)
 				for i in 4:
 					var w = Vector2([0.9, -0.9, 0.9, -0.9][i], [1.45, 1.45, -1.45, -1.45][i])
 					if c.flat < 0 and r.l.y < 0.68 and Vector2(r.l.x, r.l.z).distance_to(w) < 0.42:

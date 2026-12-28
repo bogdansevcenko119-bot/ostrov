@@ -1,6 +1,6 @@
 extends Node3D
 # весь звук: моторы по типам машин, шины, ветер, места со своими звуками, шаги
-const O := Vector3(2742, 0, 39.5); const TOP := [0.0, 13.0, 23.0, 34.0, 46.0, 59.0, 80.0]; const VO := ["e_r4", "e_v8", "e_d6", "e_r6", "e_v8", "e_v8"]; const TN := [1.0, 1.02, 0.86, 1.04, 0.98, 0.92]; const RED := [6400.0, 7100.0, 4600.0, 6800.0, 6900.0, 7000.0]; const IDL := [820.0, 850.0, 680.0, 800.0, 820.0, 760.0]
+const O := Vector3(2742, 0, 39.5); const TOP := [0.0, 13.0, 23.0, 34.0, 46.0, 59.0, 80.0]; const VO := ["e_r4", "e_v8", "e_d6", "e_r6", "e_v8", "e_v8", "e_v8"]; const TN := [1.0, 1.02, 0.86, 1.04, 0.98, 0.92, 0.86]; const RED := [6400.0, 7100.0, 4600.0, 6800.0, 6900.0, 7000.0, 6600.0]; const IDL := [820.0, 850.0, 680.0, 800.0, 820.0, 760.0, 700.0]
 var g; var pool := []; var pi := 0; var st := {}; var L := {}; var E := []; var fx := {}; var rpm := 800.0; var gear := 1; var sh := 0.0; var cur := -1; var t0 := 0.0; var was := false; var n := 0; var near := []
 func bus(nm, to := "Master", ef := []):
 	var i = AudioServer.bus_count; AudioServer.add_bus(i); AudioServer.set_bus_name(i, nm); AudioServer.set_bus_send(i, to)

@@ -30,7 +30,7 @@ func light():
 		var l := OmniLight3D.new(); l.omni_range = 23.0; l.light_color = Color("#ffe3b8"); l.light_energy = 0.0; l.omni_attenuation = 1.1; l.shadow_enabled = false; add_child(l); spots.append(l)
 	beam = SpotLight3D.new(); beam.spot_range = 42.0; beam.spot_angle = 32.0; beam.spot_attenuation = 0.8; beam.light_color = Color("#eaf2ff"); beam.visible = false; add_child(beam)
 	flakes = GPUParticles3D.new(); flakes.amount = 700; flakes.lifetime = 7.0; flakes.preprocess = 7.0; flakes.visibility_aabb = AABB(Vector3(-20, -12, -20), Vector3(40, 24, 40)); var pm := ParticleProcessMaterial.new(); pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX; pm.emission_box_extents = Vector3(14, 6, 14); pm.direction = Vector3(0.3, -1, 0.1); pm.spread = 20.0; pm.initial_velocity_min = 0.6; pm.initial_velocity_max = 1.2; pm.gravity = Vector3.ZERO; pm.turbulence_enabled = false; flakes.process_material = pm
-	var q := QuadMesh.new(); q.size = Vector2(0.03, 0.03); var fm := StandardMaterial3D.new(); fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; fm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; fm.albedo_color = Color(1, 1, 1, 0.85); fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; var gt := GradientTexture2D.new(); gt.fill = GradientTexture2D.FILL_RADIAL; gt.fill_from = Vector2(0.5, 0.5); gt.fill_to = Vector2(1, 0.5); var gr := Gradient.new(); gr.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0)]); gt.gradient = gr; gt.width = 32; gt.height = 32; fm.albedo_texture = gt; q.material = fm; flakes.draw_pass_1 = q; add_child(flakes)
+	var q := QuadMesh.new(); q.size = Vector2(0.03, 0.03); var fm := StandardMaterial3D.new(); fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; fm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; fm.albedo_color = Color(1, 1, 1, 0.85); fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; var gt := GradientTexture2D.new(); gt.fill = GradientTexture2D.FILL_RADIAL; gt.fill_from = Vector2(0.5, 0.5); gt.fill_to = Vector2(1, 0.5); var gr := Gradient.new(); gr.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0)]); gt.gradient = gr; gt.width = 32; gt.height = 32; fm.albedo_texture = gt; q.material = fm; flakes.draw_pass_1 = q; add_child(flakes); blizzard()
 func lamps(): # пятна света под каждым фонарём и ореол у лампы: видно и вдали
 	var s := Shader.new(); s.code = "shader_type spatial; render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled; global uniform float night; varying float d; varying flat float h; void vertex(){ h = INSTANCE_CUSTOM.x; if (h > 0.5) { MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]); } d = -(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z; } void fragment(){ float r = length(UV - 0.5) * 2.0; float a = max(0.0, 1.0 - r); float p = h > 0.5 ? pow(a, 4.0) * 0.85 : a * a * (3.0 - 2.0 * a) * 0.42 * smoothstep(8.0, 40.0, d); ALBEDO = vec3(1.0, 0.78, 0.50) * p * night * (1.0 - smoothstep(420.0, 640.0, d)); FOG = vec4(0.0); }"
 	var mt := ShaderMaterial.new(); mt.shader = s; mt.render_priority = 1; var q := QuadMesh.new(); q.material = mt; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = q; mm.instance_count = w.C.lamps.size() * 2
@@ -78,33 +78,84 @@ func carfx():
 	for i in 800: trk.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO))
 	var o := MultiMeshInstance3D.new(); o.multimesh = trk; o.custom_aabb = AABB(Vector3(-1000, -50, -1200), Vector3(5000, 600, 2500)); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(o)
 	for c in cars:
-		c.snow = S.d.get("csn", {}).get(str(cars.find(c)), 0.0); c.dirt = S.d.get("cdt", {}).get(str(cars.find(c)), 0.12); c.ms = c.N.Root.find_children("*", "MeshInstance3D"); if c.N.Root is MeshInstance3D: c.ms.append(c.N.Root)
+		c.gs = 0.12; c.low = S.d.get("clo", {}).get(str(cars.find(c)), 0.0); c.gw = 0.0; c.ga = 0.0; c.snow = S.d.get("csn", {}).get(str(cars.find(c)), 0.0); c.dirt = S.d.get("cdt", {}).get(str(cars.find(c)), 0.12); c.ms = c.N.Root.find_children("*", "MeshInstance3D"); if c.N.Root is MeshInstance3D: c.ms.append(c.N.Root)
 		paint_(c)
-func paint_(c): for o in c.ms: o.set_instance_shader_parameter("i_snow", c.snow); o.set_instance_shader_parameter("i_dirt", c.dirt); o.set_instance_shader_parameter("i_y", c.o.position.y)
+func paint_(c): for o in c.ms: o.set_instance_shader_parameter("i_snow", c.snow); o.set_instance_shader_parameter("i_dirt", c.dirt); o.set_instance_shader_parameter("i_low", c.low); o.set_instance_shader_parameter("i_y", c.o.position.y)
+var bliz: MultiMeshInstance3D; var drift: MultiMeshInstance3D; var gt_ := 0.0; var lp_ := Vector3.ZERO; var rv_ := Vector3.ZERO
+const WIND := Vector3(11.5, -3.4, 4.2)
+func blizzard(): # метель: косые полосы снега и позёмка, всё считает видеочип
+	var sh := Shader.new(); sh.code = """shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+uniform vec3 wind; uniform vec3 rv; uniform float k = 0.0; uniform float low = 0.0; uniform float gy = 0.0; uniform vec3 box; uniform vec4 col : source_color; global uniform float night;
+varying float al;
+void vertex() {
+	vec4 r = INSTANCE_CUSTOM; vec3 cam = INV_VIEW_MATRIX[3].xyz; vec3 v = wind * (0.75 + 0.5 * r.w);
+	vec3 p = r.xyz * box + v * TIME + vec3(0.0, sin(TIME * 1.3 + r.w * 40.0) * 0.25, 0.0);
+	p = mod(p - cam + box * 0.5, box) - box * 0.5 + cam;
+	if (low > 0.5) { p.y = gy + 0.25 + r.y * 1.1; }
+	vec3 d = p - cam; float l = length(d); vec3 q;
+	if (low > 0.5) { q = p + INV_VIEW_MATRIX[0].xyz * VERTEX.x * 8.0 + vec3(0.0, VERTEX.y * 2.2, 0.0); }
+	else { vec3 a = v - rv; float al2 = length(a); a /= max(al2, 0.01); vec3 s = normalize(cross(a, d)); q = p + a * VERTEX.y * clamp(al2 * 0.030, 0.10, 0.9) + s * VERTEX.x * (0.022 + 0.0022 * l); }
+	al = step(r.x * 0.37 + r.z * 0.63, k) * (low > 0.5 ? smoothstep(3.0, 9.0, l) : smoothstep(1.4, 3.2, l)) * (1.0 - smoothstep(box.x * 0.36, box.x * 0.5, max(abs(d.x), abs(d.z)))) * min(k * 1.6, 1.0);
+	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(q, 1.0);
+}
+void fragment() {
+	vec2 u = UV * 2.0 - 1.0; float a = low > 0.5 ? pow(max(0.0, 1.0 - length(u)), 1.5) : (1.0 - abs(u.x)) * (1.0 - u.y * u.y);
+	ALBEDO = col.rgb * mix(1.0, 0.42, night); ALPHA = a * al * col.a;
+}"""
+	for i in 2:
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; var q := QuadMesh.new(); var m := ShaderMaterial.new(); m.shader = sh; q.material = m; mm.mesh = q; mm.instance_count = 2200 if i == 0 else 40
+		for j in mm.instance_count: mm.set_instance_transform(j, Transform3D()); mm.set_instance_custom_data(j, Color(randf(), randf(), randf(), randf()))
+		m.set_shader_parameter("wind", WIND if i == 0 else WIND * Vector3(0.7, 0, 0.7)); m.set_shader_parameter("box", Vector3(34, 15, 34) if i == 0 else Vector3(56, 4, 56)); m.set_shader_parameter("low", float(i)); m.set_shader_parameter("col", Color(1, 1, 1, 0.80) if i == 0 else Color(0.94, 0.96, 1.0, 0.30))
+		var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.custom_aabb = AABB(Vector3(-9000, -900, -9000), Vector3(18000, 2500, 18000)); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; o.visible = false; add_child(o)
+		if i == 0: bliz = o
+		else: drift = o
 func weather(dt):
-	smt = fmod(smt + dt, 215.0); var c = smt; var k = 0.0 if c < 100 else (c - 100) / 25 if c < 125 else 1.0 if c < 195 else 1 - (c - 195) / 20; if not opt("storm", true) or w.room != null: k = 0.0
-	k *= clampf((focus().x - 1250) / 600, 0, 1); if absf(k - sm) > 0.001: sm = move_toward(sm, k, dt * 0.25); amb()
+	var fo = focus(); var ist = fo.z > 900 and fo.x < 440; var wx = int(opt("wx", 0)); smt = fmod(smt + dt, 290.0); var c = smt
+	var k = 0.0 if c < 120 else (c - 120) / 25 if c < 145 else 1.0 if c < 265 else 1 - (c - 265) / 25
+	if wx > 0: k = float(wx - 1)
+	if w.room != null or ist: k = 0.0
+	elif fo.x < 1250: k *= 0.85
+	if absf(k - sm) > 0.001:
+		var o = sm; sm = move_toward(sm, k, dt * (0.25 if wx > 0 or k < sm else 0.08)); amb()
+		if o < 0.1 and sm >= 0.1: hint("Начинается метель")
 	flakes.amount_ratio = 0.35 + 0.65 * sm; flakes.process_material.initial_velocity_max = 1.2 + 9 * sm
+	var see = sm > 0.04 and flakes.visible; var gust = sm * (0.72 + 0.28 * sin(T * 0.9) * sin(T * 0.37 + 1.0)); bliz.visible = see; drift.visible = see and mode != "drone"
+	var cp = cam.position; rv_ = rv_.lerp((cp - lp_) / maxf(dt, 0.001), 0.2) if cp.distance_to(lp_) < 4 else Vector3.ZERO; lp_ = cp
+	if see:
+		var a = bliz.multimesh.mesh.material; a.set_shader_parameter("k", gust); a.set_shader_parameter("rv", rv_); a = drift.multimesh.mesh.material; a.set_shader_parameter("k", gust); a.set_shader_parameter("gy", w.floor_at(fo.x, fo.z))
+	gt_ -= dt
+	if gt_ < 0: # снег ложится на все стёкла, и у стоящих машин тоже
+		gt_ = 0.4
+		for i in cars.size():
+			var q = cars[i]; var d = mode == "drive" and i == ci
+			if q.o.position.distance_to(fo) > 90: continue
+			var h = q.o.position; var t = 0.0 if h.z > 900 and h.x < 440 else clampf((0.24 + 0.36 * sm - absf(q.vf) * lerpf(0.014, 0.004, sm)) * (0.62 if d else 1.0), 0.04, 0.60)
+			q.gs = move_toward(q.gs, t, 0.4 * (0.006 + 0.016 * sm + (absf(q.vf) * 0.002 if t < q.gs else 0.0)))
+			q.snow = move_toward(q.snow, maxf(0.22, sm * 0.7), 0.4 * (0.0016 + 0.007 * sm)) if t > 0 and q.snow < maxf(0.22, sm * 0.7) else maxf(0, q.snow - 0.4 * (0.004 if t == 0 else 0.0004 * maxf(0, absf(q.vf) - 12)))
+			if not d: q.gw = move_toward(q.gw, t, 0.4 * (0.006 + 0.016 * sm)); q.ga = move_toward(q.ga, t, 0.4 * (0.006 + 0.016 * sm))
+			for o in q.ms: o.set_instance_shader_parameter("i_g", q.gs); o.set_instance_shader_parameter("i_w", Vector2(q.gw, q.ga)); o.set_instance_shader_parameter("i_snow", q.snow)
 	if mode != "drive":
 		for p in fx: p.emitting = false
 		return
 	var K = cars[ci]; var q = K.o.position; var v = absf(K.vf); var on_snow = not w.road(q.x, q.z) and not (q.z > 900 and q.x < 440)
-	if sm > 0.25: K.snow = minf(1, K.snow + dt * sm / 170.0)
-	K.dirt = minf(1, K.dirt + dt * clampf(v / 14, 0, 1) * (0.0035 if on_snow else 0.0022)); if Engine.get_process_frames() % 8 == 0: paint_(K)
+	var vk = clampf(v / 14, 0, 1); K.low = minf(1, K.low + dt * vk * 0.013) if on_snow else maxf(0, K.low - dt * vk * 0.005)
+	K.dirt = minf(1, K.dirt + dt * vk * (0.0022 if on_snow else 0.0040)); if Engine.get_process_frames() % 8 == 0: paint_(K)
 	for i in 2: var p = fx[i]; p.emitting = v > 3 and (on_snow or q.x > 1600); p.global_position = K.o.global_transform * Vector3(0.78 * (1 - 2 * i), 0.12, -1.55); p.global_rotation = Vector3(0, K.o.rotation.y + (0.0 if K.vf > 0 else PI), 0); p.amount_ratio = clampf(v / 18 + absf(K.vl) * 0.15, 0.1, 1)
 	if on_snow and (trl.is_empty() or trl[0].distance_to(q) > 0.55):
 		trl = [q]
 		for i in 2:
 			var P = K.o.global_transform * Vector3(0.78 * (1 - 2 * i), 0, -1.45); var y = w.floor_at(P.x, P.z); var f = K.o.basis.z; var y2 = w.floor_at(P.x + f.x * 0.5, P.z + f.z * 0.5); var z = Vector3(f.x, (y2 - y) * 2, f.z).normalized(); var x = Vector3.UP.cross(z).normalized(); trk.set_instance_transform(tri, Transform3D(Basis(x, z.cross(x), z), Vector3(P.x, y + 0.035, P.z))); tri = (tri + 1) % 800
 func save_cars():
-	var a = {}; var b = {}
-	for i in cars.size(): a[str(i)] = cars[i].snow; b[str(i)] = cars[i].dirt
+	var a = {}; var b = {}; var l = {}
+	for i in cars.size(): a[str(i)] = cars[i].snow; b[str(i)] = cars[i].dirt; l[str(i)] = cars[i].low
+	S.d.clo = l
 	S.d.csn = a; S.d.cdt = b; S.save()
 func car_acts() -> Array:
 	var a := []; var AX = 2742.0 + STA.x; var AZ = 39.5 + STA.y
 	if mode == "foot" and w.room == null and near() >= 0:
-		var c = cars[near()]; if c.snow > 0.06: a.append(["Смести снег щёткой", func(): hero.shot("Reach"); play("soft0", -8); c.snow = maxf(0, c.snow - 0.34); paint_(c); save_cars(), 0])
-	if mode == "drive" and absf(cars[ci].vf) < 1.5 and Vector2(focus().x - AX, focus().z - AZ).length() < 34 and cars[ci].dirt + cars[ci].snow > 0.05: a.append(["Помыть машину, 120 ₴", func(): if buk.pay(120, "Машина чистая"): cars[ci].dirt = 0.0; cars[ci].snow = 0.0; paint_(cars[ci]); save_cars(), 1])
+		var c = cars[near()]; if c.snow > 0.06 or c.gs > 0.15 or c.low > 0.15: a.append(["Смести снег щёткой", func(): hero.shot("Reach"); play("soft0", -8); c.snow = maxf(0, c.snow - 0.34); c.low = maxf(0, c.low - 0.4); c.gs = maxf(0, c.gs - 0.5); c.gw = c.gs; c.ga = c.gs; gt_ = 0.0; paint_(c); save_cars(), 0])
+	if mode == "drive" and absf(cars[ci].vf) < 1.5 and Vector2(focus().x - AX, focus().z - AZ).length() < 34 and cars[ci].dirt + cars[ci].snow + cars[ci].low > 0.05: a.append(["Помыть машину, 120 ₴", func(): if buk.pay(120, "Машина чистая"): cars[ci].dirt = 0.0; cars[ci].snow = 0.0; cars[ci].low = 0.0; cars[ci].gs = 0.0; cars[ci].gw = 0.0; cars[ci].ga = 0.0; paint_(cars[ci]); save_cars(), 1])
 	return a
 func fade(f): fadeq = {"t": 0.0, "f": f}
 func acts() -> Array:
