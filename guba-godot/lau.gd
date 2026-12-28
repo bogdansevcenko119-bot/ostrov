@@ -141,7 +141,7 @@ func go(k):
 		S.save()
 func enter(): ent = true; tab = 0; err = ""
 func enter_():
-	var P = pan(); bx(P, Color(0.071, 0.039, 0.169, 0.95), 18); var nick = String(S.d.get("nick", "")); tx("С возвращением на ONYX!" if nick != "" else "Добро пожаловать на ONYX!", Vector2(P.position.x, P.position.y - 14), 20, Color.WHITE, fr, P.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+	var P = pan(); bx(P, Color(0.071, 0.039, 0.169, 0.95), 18); var nick = String(S.d.get("nick", "")); tx("С возвращением на ONYX RP!" if nick != "" else "Добро пожаловать на ONYX RP!", Vector2(P.position.x, P.position.y - 14), 20, Color.WHITE, fr, P.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 	icn("back", Rect2(P.position + Vector2(16, 20), Vector2(24, 24))); var x = P.position.x + 20; var w = P.size.x - 40; var tw = (w - 60) / 2
 	for i in 2: var r = Rect2(x + 34 + i * tw, P.position.y + 8, tw, 46); tx(["Игра", "Герой"][i], r.position + Vector2(0, 29), 15, Color.WHITE if tab == i else DIM, fb, tw, HORIZONTAL_ALIGNMENT_CENTER); draw_line(Vector2(r.position.x, r.end.y), r.end, PINK if tab == i else Color(1, 1, 1, 0.15), 3 if tab == i else 1); zone(r, func(): tab = i; ed.release_focus())
 	zone(Rect2(P.position, Vector2(52, 58)), func(): ent = false; ed.release_focus()); var y = P.position.y + 66

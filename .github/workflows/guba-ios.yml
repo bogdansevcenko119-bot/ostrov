@@ -103,13 +103,35 @@ jobs:
           im.save(a + '/OnyxImage01@3x.png'); im.resize((1748, 804), Image.LANCZOS).save(a + '/OnyxImage01@2x.png'); im.resize((874, 402), Image.LANCZOS).save(a + '/OnyxImage01.png')
           print('::notice::launch files patched: %d; %s' % (n, [os.path.relpath(x, a) for x in glob.glob(a + '/**/*.storyboardc/*', recursive=True)]))
           P
+          # значок и название на экране айфона
+          python3 - "$A" src/guba-ios/icon.png <<'P'
+          import sys, os, glob, plistlib, re
+          from PIL import Image
+          a, src = sys.argv[1:3]; N = 'ONYX RP'; im = Image.open(src).convert('RGB'); f = a + '/Info.plist'; d = plistlib.load(open(f, 'rb'))
+          print('old', d.get('CFBundleDisplayName'), d.get('CFBundleName'), d.get('CFBundleIcons'), d.get('CFBundleIcons~ipad'))
+          for n, z in (('OnyxIcon20x20@2x', 40), ('OnyxIcon20x20@3x', 60), ('OnyxIcon29x29@2x', 58), ('OnyxIcon29x29@3x', 87), ('OnyxIcon40x40@2x', 80), ('OnyxIcon40x40@3x', 120), ('OnyxIcon60x60@2x', 120), ('OnyxIcon60x60@3x', 180), ('OnyxIcon76x76@2x~ipad', 152), ('OnyxIcon83.5x83.5@2x~ipad', 167)):
+              im.resize((z, z), Image.LANCZOS).save('%s/%s.png' % (a, n))
+          P = ['OnyxIcon20x20', 'OnyxIcon29x29', 'OnyxIcon40x40', 'OnyxIcon60x60']
+          d['CFBundleIcons'] = {'CFBundlePrimaryIcon': {'CFBundleIconFiles': P}}
+          d['CFBundleIcons~ipad'] = {'CFBundlePrimaryIcon': {'CFBundleIconFiles': P + ['OnyxIcon76x76', 'OnyxIcon83.5x83.5']}}
+          for k in ('CFBundleIconName', 'CFBundleIconFile', 'CFBundleIconFiles'): d.pop(k, None)
+          d['CFBundleDisplayName'] = N; plistlib.dump(d, open(f, 'wb'), fmt=plistlib.FMT_BINARY); c = []
+          for q in glob.glob(a + '/*.lproj/InfoPlist.strings'):
+              b = open(q, 'rb').read()
+              try:
+                  e = plistlib.loads(b); had = e.pop('CFBundleDisplayName', None); plistlib.dump(e, open(q, 'wb'), fmt=plistlib.FMT_BINARY)
+              except Exception:
+                  enc = 'utf-16' if b[:2] in (b'\xff\xfe', b'\xfe\xff') else 'utf-8'; s = b.decode(enc); had = re.search(r'CFBundleDisplayName.*', s); open(q, 'wb').write(re.sub(r'"?CFBundleDisplayName"?\s*=\s*"[^"]*"\s*;', '', s).encode(enc))
+              c.append((os.path.relpath(q, a), str(had)))
+          print('::notice::name %s id %s ver %s icons %s strings %s' % (d['CFBundleDisplayName'], d['CFBundleIdentifier'], d['CFBundleShortVersionString'], len(glob.glob(a + '/OnyxIcon*')), c))
+          P
           file "$A/$(basename "$A" .app)"
           rm -rf "$A/_CodeSignature"
-          cd out && zip -qry ../GUBA-GEN.ipa Payload && ls -la ../GUBA-GEN.ipa
+          cd out && zip -qry ../ONYX-RP.ipa Payload && ls -la ../ONYX-RP.ipa
       - uses: actions/upload-artifact@v4
         with:
-          name: GUBA-GEN-iPhone
-          path: GUBA-GEN.ipa
+          name: ONYX-RP-iPhone
+          path: ONYX-RP.ipa
           compression-level: 0
           retention-days: 30
   ipa:
