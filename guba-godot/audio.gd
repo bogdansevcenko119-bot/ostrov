@@ -27,7 +27,7 @@ func setup(m):
 	for i in 14: var p := AudioStreamPlayer.new(); p.bus = "Fx"; add_child(p); pool.append(p)
 	for q in [["r1", "e_r6", "Lo"], ["r2", "e_r6", "Hi"], ["id", "l_eng", "Car"], ["sn", "t_snow", "Snow"], ["as", "t_asph", "Asph"], ["sk", "t_asph", "Skid"], ["wi", "l_wind", "Air"], ["hum", "l_hum", "Amb"], ["wind", "l_wind", "Amb"], ["gust", "l_gust", "Amb"], ["howl", "l_howl", "Amb"], ["ski", "t_snow", "Fx"]]:
 		var p := AudioStreamPlayer.new(); p.stream = stream(q[1], true); p.bus = q[2]; p.volume_db = -80; add_child(p); L[q[0]] = {"p": p, "v": 0.0}
-	for x in [[79, 735], [180, 735], [262, 760], [-215, 712], [-40, 735], [-987, 1115], [-1030, 1114], [-590, 1470], [-1400, 1450]]: loop3("l_wave" if x[0] % 2 else "l_wave2", x[0], x[1], 95, 0.42)
+	for x in [[79, 735], [180, 735], [262, 760], [-215, 712], [-40, 735], [-987, 1115], [-1030, 1114], [-500, 1470], [-1320, 1170], [-1060, 1780], [-1240, 1765], [-640, 1735]]: loop3("l_wave" if x[0] % 2 else "l_wave2", x[0], x[1], 95, 0.42)
 	seq(["cbell"], -15.5, 417, 330, 0.62, 130, 220, 5, 2.1)
 	for x in [[-360, 300], [-300, 620], [-400, 70], [170, 285], [-150, 130]]: seq(["dog0", "dog1"], x[0], x[1], 140, 0.34, 24, 70)
 	for x in [[-3, 380], [-375, -19], [0, 205], [180, 690]]: seq(["crow0", "crow1"], x[0], x[1], 120, 0.22, 20, 60)

@@ -86,7 +86,7 @@ func floor_at(x, z) -> float:
 	if ext != null and z > 734.0 and x < 340.0:
 		var q = ext.deck_floor(x, z)
 		if q != null: return q
-	if z > 900.0 and x < 440.0: return 0.18
+	if z > 900.0 and x < 440.0: return ist.fl(x, z) if ist != null else 0.18
 	return fl[idx(x, z)] / 50.0 - 0.5 if x < 440.0 else buk_floor(x, z)
 func road(x, z) -> bool:
 	if z > 900.0 and x < 440.0: return ist != null and ist.road(x, z)
@@ -120,11 +120,14 @@ func push(p: Vector2, R: float, over := false) -> Array:
 		var u = p.x - o[0]; var w = p.y - o[1]; var c = o[4]; var s = o[5]; var h = box(u * c - w * s, u * s + w * c, o[2], o[3], R)
 		if h == null: continue
 		var n := Vector2(h.x * c + h.y * s, -h.x * s + h.y * c); p += n * h.z; hit = Vector3(n.x, n.y, h.z)
+	if p.y > 900.0 and p.x < 440.0 and ist != null:
+		var c = ist.cpush(p, R)
+		if c != null: p = c[0]; hit = c[1]
 	return [p, hit]
 func shore(p: Vector2, m: float) -> Array:
 	if p.x > 480.0 or room != null: return [p, null]
 	if p.y > 900.0:
-		var k = ist.keep(p, m) if ist != null else null
+		var k = ist.keep(p, m) if ist != null and not ist.tower else null
 		return k if k != null else [p, null]
 	var best = 1e9; var q = null
 	for e in bank:
@@ -140,6 +143,7 @@ func solid(x, y, z) -> bool:
 		for q in room.get("walls", room.r):
 			if X > q[0] and X < q[1] and Z > q[2] and Z < q[3] and y < room.y + 3.2: return true
 		return false
+	if z > 900.0 and x < 440.0 and ist != null and ist.csolid(x, y, z): return true
 	for b in at(gb, x, z):
 		if y > b[6] and y < b[7]:
 			var u = x - b[0]; var w = z - b[1]

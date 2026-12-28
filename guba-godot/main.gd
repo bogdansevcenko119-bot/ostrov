@@ -36,7 +36,7 @@ func lamps(): # пятна света под каждым фонарём и ор
 	var mt := ShaderMaterial.new(); mt.shader = s; mt.render_priority = 1; var q := QuadMesh.new(); q.material = mt; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = q; mm.instance_count = w.C.lamps.size() * 2
 	for i in w.C.lamps.size():
 		var p = w.C.lamps[i]; var y = w.floor_at(p[0], p[1]); var ax = w.floor_at(p[0] + 3, p[1]) - w.floor_at(p[0] - 3, p[1]); var az = w.floor_at(p[0], p[1] + 3) - w.floor_at(p[0], p[1] - 3); var n = Vector3(-ax / 6, 1, -az / 6).normalized(); var x = Vector3(1, 0, 0); x = (x - n * x.dot(n)).normalized(); var z = x.cross(n)
-		mm.set_instance_transform(i * 2, Transform3D(Basis(x * 20, z * 20, n * 20), Vector3(p[0], y + 0.09, p[1]))); mm.set_instance_custom_data(i * 2, Color(0, 0, 0)); mm.set_instance_transform(i * 2 + 1, Transform3D(Basis().scaled(Vector3.ONE * 2.6), Vector3(p[0], y + 6.6, p[1]))); mm.set_instance_custom_data(i * 2 + 1, Color(1, 0, 0))
+		var cr = p.size() > 3; mm.set_instance_transform(i * 2, Transform3D(Basis(x * 20, z * 20, n * 20) if not cr else Basis().scaled(Vector3.ONE * 0.001), Vector3(p[0], y + 0.09, p[1]))); mm.set_instance_custom_data(i * 2, Color(0, 0, 0)); mm.set_instance_transform(i * 2 + 1, Transform3D(Basis().scaled(Vector3.ONE * 2.6), Vector3(p[0], p[2] if p.size() > 2 else y + 6.6, p[1]))); mm.set_instance_custom_data(i * 2 + 1, Color(1, 0, 0))
 	pools = MultiMeshInstance3D.new(); pools.multimesh = mm; pools.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(pools)
 func arrive(): # имя, место старта, музыка лаунчера стихает
 	var r = get_tree().root.get_node_or_null("Mus_"); if r != null: var tw = create_tween(); tw.tween_property(r, "volume_db", -60.0, 3.0); tw.tween_callback(r.queue_free)
@@ -49,6 +49,7 @@ func mood(k):
 func amb():
 	var k = night; var g = bk; sun.light_energy = lerpf(lerpf(1.25, 1.12, g), 0.44, k); sun.light_color = Color("#ffe6c4").lerp(Color("#9db4e8"), k); env.tonemap_exposure = lerpf(0.86, 1.62, k)
 	var c = Color("#c9d7e6").lerp(Color("#cfdce9"), g).lerp(Color("#39435f").lerp(Color("#2c3a60"), g), k); env.fog_light_color = c; env.fog_light_energy = lerpf(1.35, 0.42, k); env.fog_depth_begin = lerpf(lerpf(110, 260, g), lerpf(80, 180, g), k); env.fog_depth_end = lerpf(lerpf(360, 2600, g), lerpf(230, 1500, g), k); 
+	if isb > 0: env.fog_depth_begin = lerpf(env.fog_depth_begin, lerpf(260, 150, k), isb); env.fog_depth_end = lerpf(env.fog_depth_end, lerpf(1050, 620, k), isb); env.fog_light_color = c.lerp(Color("#c4dcec").lerp(Color("#33405e"), k), isb); sun.light_energy *= 1.0 + 0.22 * isb * (1 - k); sun.light_color = sun.light_color.lerp(Color("#ffe9c8"), isb * 0.5 * (1 - k))
 	if sm > 0: env.fog_depth_begin = lerpf(env.fog_depth_begin, 14, sqrt(sm)); env.fog_depth_end = env.fog_depth_end * pow((130.0 if k > 0.5 else 190.0) / env.fog_depth_end, sm); sun.light_energy *= 1 - 0.75 * sm
 	if w and w.room != null: env.tonemap_exposure = 1.0; env.fog_depth_begin = 500; env.fog_depth_end = 900
 	env.fog_sky_affect = sm; skym.set_shader_parameter("mixb", g); ring.visible = g > 0.01; ring.material_override.set_shader_parameter("amt", g)
@@ -81,7 +82,7 @@ func carfx():
 		c.gs = 0.12; c.low = S.d.get("clo", {}).get(str(cars.find(c)), 0.0); c.gw = 0.0; c.ga = 0.0; c.snow = S.d.get("csn", {}).get(str(cars.find(c)), 0.0); c.dirt = S.d.get("cdt", {}).get(str(cars.find(c)), 0.12); c.ms = c.N.Root.find_children("*", "MeshInstance3D"); if c.N.Root is MeshInstance3D: c.ms.append(c.N.Root)
 		paint_(c)
 func paint_(c): for o in c.ms: o.set_instance_shader_parameter("i_snow", c.snow); o.set_instance_shader_parameter("i_dirt", c.dirt); o.set_instance_shader_parameter("i_low", c.low); o.set_instance_shader_parameter("i_y", c.o.position.y)
-var bliz: MultiMeshInstance3D; var drift: MultiMeshInstance3D; var gt_ := 0.0; var lp_ := Vector3.ZERO; var rv_ := Vector3.ZERO
+var isb := 0.0; var bliz: MultiMeshInstance3D; var drift: MultiMeshInstance3D; var gt_ := 0.0; var lp_ := Vector3.ZERO; var rv_ := Vector3.ZERO
 const WIND := Vector3(11.5, -3.4, 4.2)
 func blizzard(): # метель: косые полосы снега и позёмка, всё считает видеочип
 	var sh := Shader.new(); sh.code = """shader_type spatial;
@@ -167,7 +168,7 @@ func acts() -> Array:
 	if mode == "foot" and w.room == null and near() >= 0: a.push_front(["Сесть: " + cars[near()].K.n, enter, 1])
 	if mode == "drive" and absf(cars[ci].vf) < 2.5: a.append(["Выйти", leave, 1])
 	if not buk.room: a.append_array(ext.acts())
-	a.append_array(fun.acts()); a.append_array(fix.acts()); a.append_array(touch.acts()); a.append_array(hd.acts()); a.append_array(peds.acts())
+	a.append_array(fun.acts()); a.append_array(fix.acts()); a.append_array(touch.acts()); a.append_array(hd.acts()); a.append_array(peds.acts()); a.append_array(ist.acts())
 	return a
 func jump():
 	if mode in ["ski", "tube"]: buk.hop(); return
@@ -281,7 +282,7 @@ func foot(dt):
 			hero.position.y = f; air = false; hero.ph = 0.02; step_snd(-4); shake = maxf(shake, 0.02); hero.land = 0.42
 			if jq > 0: jump()
 	else: hero.position.y += (f - hero.position.y) * (1 - exp(-dt * 18))
-func step_snd(db): var k = "st_wood%d" if w.room != null or ext.V["in"] else "st_conc%d" if w.road(hero.position.x, hero.position.z) else "st_gras%d" if hero.position.z > 900 and hero.position.x < 440 else "st_snow%d"; play(k % (randi() % 5), db, randf_range(0.94, 1.07))
+func step_snd(db): var k = "st_wood%d" if w.room != null or ext.V["in"] else "st_conc%d" if w.road(hero.position.x, hero.position.z) else "st_conc%d" if hero.position.z > 900 and hero.position.x < 440 and ist.hard(hero.position.x, hero.position.z) else "st_gras%d" if hero.position.z > 900 and hero.position.x < 440 else "st_snow%d"; play(k % (randi() % 5), db, randf_range(0.94, 1.07))
 func gy(c, dt):
 	var q = c.o.position; var n = sin(c.o.rotation.y); var k = cos(c.o.rotation.y); var a = w.floor_at(q.x + n * 1.45, q.z + k * 1.45); var b = w.floor_at(q.x - n * 1.45, q.z - k * 1.45); var l = w.floor_at(q.x + k * 0.8, q.z - n * 0.8); var r = w.floor_at(q.x - k * 0.8, q.z + n * 0.8); var e = 1.0 if dt < 0 else 1 - exp(-dt * 13)
 	if dt > 0: c.gy += clampf((a - b) / 2.9, -0.6, 0.6) * c.vf * dt
@@ -361,7 +362,7 @@ func step(dt):
 			var an = c.K.open[k] * ease_(o.x)
 			if k == "Hood" or k == "Trunk" and not c.K.side: c.N[k].rotation.x = an
 			else: c.N[k].rotation.y = an
-	buk.step(dt); izm.step(dt); ext.step(dt); fun.step(dt); fix.step(dt); scr.step(dt); weather(dt); cab.step(dt); life.step(dt); urb.step(dt); peds.step(dt); nav.step(dt); aud.step(dt); var hm = {"ski": "foot", "tube": "drive", "sled": "drive", "busy": "foot", "drone": "foot"}.get(mode, mode)
+	buk.step(dt); izm.step(dt); ext.step(dt); ist.step(dt); fun.step(dt); fix.step(dt); scr.step(dt); weather(dt); cab.step(dt); life.step(dt); urb.step(dt); peds.step(dt); nav.step(dt); aud.step(dt); var hm = {"ski": "foot", "tube": "drive", "sled": "drive", "busy": "foot", "drone": "foot"}.get(mode, mode)
 	if fun.on != "": hm = "drive"
 	if mode == "busy" and buk.busy and buk.busy.t in ["lift", "slide"]: hm = "drive"
 	hero.tick(dt, hm, sp if mode in ["foot", "seq"] else 0.0, air and mode == "foot", leap, cars[ci].wheel if mode == "drive" else 0.0); buk.pose(); ext.pose(); fun.pose(); izm.pose(); hd.pose(); gun.pose(); cab.pose(); if hero.stepped and mode in ["foot", "seq"]: step_snd(-13)
@@ -396,6 +397,8 @@ func camera(dt):
 	var fv = 62.0 if inside else 50.0 + (clampf(absf(vf) * 0.3, 0, 10) if mode == "drive" else clampf((sp - 4) / 2.6, 0, 1) * 8); if gun.aim and mode == "foot": fv = 36.0
 	cam.fov += (fv - cam.fov) * (1.0 if inside else 0.12); cam.near = 0.03 if inside else 0.1
 	if cam.position.distance_squared_to(L) > 1e-4: cam.look_at(L)
+	var g3 = smoothstep(900.0, 1060.0, cam.position.z) * (1.0 - smoothstep(300.0, 440.0, cam.position.x))
+	if absf(g3 - isb) > 0.01 or g3 != isb and (g3 == 0.0 or g3 == 1.0): isb = g3; amb()
 	var g2 = smoothstep(842.0, 1792.0, cam.position.x)
 	if absf(g2 - bk) > 0.004 or g2 != bk and (g2 == 0.0 or g2 == 1.0): bk = g2; amb()
 	flakes.position = cam.position + Vector3(0, 1, 0); flakes.visible = not inside and not (cam.position.z > 900 and cam.position.x < 440)
@@ -410,12 +413,12 @@ func camera(dt):
 		for q in w.C.lamps:
 			var d = absf(q[0] - c.x) + absf(q[1] - c.z); if d < 85: A.append([d, q])
 		A.sort_custom(func(a, b): return a[0] < b[0])
-		for i in 6: spots[i].visible = i < A.size(); if i < A.size(): spots[i].position = Vector3(A[i][1][0], 6.6, A[i][1][1])
+		for i in 6: spots[i].visible = i < A.size(); if i < A.size(): spots[i].set_meta("c", A[i][1].size() > 3); spots[i].position = Vector3(A[i][1][0], A[i][1][2] if A[i][1].size() > 2 else 6.6, A[i][1][1])
 	if life.aul > 0.0 or aur_ > 0.0: # сияние подсвечивает снег
 		aur_ = life.aul; sun.light_color = Color("#9db4e8").lerp(Color("#7fe0b4"), 0.55 * aur_)
 	pools.visible = night > 0.02
 	if tag != null: tag.visible = opt("tag", true) and mode == "foot" and gun.k < 0.3 and w.room == null
-	for s in spots: s.light_energy = 8.5 * night
+	for s in spots: s.light_energy = night * (0.9 if s.has_meta("c") and s.get_meta("c") else 8.5)
 	beam.visible = mode == "drive" and night > 0.3
 	if beam.visible:
 		var t = K.N.cab.global_transform; beam.global_position = t * Vector3(0, 0.75, 2.6); beam.look_at(t * Vector3(0, 0.1, 14)); beam.light_energy = 9.0
