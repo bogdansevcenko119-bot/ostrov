@@ -54,6 +54,11 @@ jobs:
     env:
       BASE: '52199790045'
     steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: guba-godot/export_presets.cfg
+          sparse-checkout-cone-mode: false
+          path: src
       - uses: actions/download-artifact@v4
         with:
           name: xcode-project
@@ -75,17 +80,11 @@ jobs:
           echo "PCK header old/new"; head -c 24 "$A/GUBAGEN.pck" | xxd; head -c 24 w/GUBAGEN.pck | xxd
           cmp <(head -c 20 "$A/GUBAGEN.pck") <(head -c 20 w/GUBAGEN.pck)
           cp w/GUBAGEN.pck "$A/GUBAGEN.pck"
-          python3 - "$A/Info.plist" w <<'P'
-          import plistlib, sys, glob, re
-          f = sys.argv[1]; d = plistlib.load(open(f, 'rb'))
-          t = ''.join(open(x, errors='ignore').read() for x in glob.glob(sys.argv[2] + '/*.xcodeproj/project.pbxproj'))
-          q = plistlib.load(open(glob.glob(sys.argv[2] + '/**/*Info.plist', recursive=True)[0], 'rb'))
-          def val(k, b):
-              v = str(q.get(k, '')); m = re.search(b + r' = "?([^";]+)', t)
-              return m.group(1) if v.startswith('$') and m else v
-          for k, b in (('CFBundleShortVersionString', 'MARKETING_VERSION'), ('CFBundleVersion', 'CURRENT_PROJECT_VERSION')):
-              print(k, d.get(k), '->', val(k, b)); d[k] = val(k, b) or d[k]
-          print(d['CFBundleIdentifier'], d['CFBundleExecutable'], d.get('MinimumOSVersion'))
+          python3 - "$A/Info.plist" src/guba-godot/export_presets.cfg <<'P'
+          import plistlib, sys, re
+          f = sys.argv[1]; d = plistlib.load(open(f, 'rb')); t = open(sys.argv[2]).read()
+          for k, b in (('CFBundleShortVersionString', 'short_version'), ('CFBundleVersion', 'version')):
+              v = re.search(r'^application/' + b + r'="([^"]+)"', t, re.M).group(1); print(k, d.get(k), '->', v); d[k] = v
           plistlib.dump(d, open(f, 'wb'), fmt=plistlib.FMT_BINARY)
           P
           file "$A/$(basename "$A" .app)"
