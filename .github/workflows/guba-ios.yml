@@ -7,13 +7,9 @@ on:
 permissions:
   contents: read
 jobs:
-  ipa:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-26, macos-15, macos-15-intel]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+  project:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
     env:
       V: 4.8-stable
       T: 4.8.stable
@@ -23,36 +19,62 @@ jobs:
           sparse-checkout: guba-godot
       - name: Godot
         run: |
-          curl -sSL -o g.zip "https://github.com/godotengine/godot/releases/download/$V/Godot_v${V}_macos.universal.zip"
-          curl -sSL -o t.tpz "https://github.com/godotengine/godot/releases/download/$V/Godot_v${V}_export_templates.tpz"
+          B="https://github.com/godotengine/godot/releases/download/$V"
+          curl -fsSL -o g.zip "$B/Godot_v${V}_linux.x86_64.zip"
+          curl -fsSL -o t.tpz "$B/Godot_v${V}_export_templates.tpz"
           unzip -q g.zip
-          D="$HOME/Library/Application Support/Godot/export_templates/$T"
+          mv "Godot_v${V}_linux.x86_64" gd
+          D="$HOME/.local/share/godot/export_templates/$T"
           mkdir -p "$D"
-          unzip -qj t.tpz 'templates/ios.zip' 'templates/version.txt' -d "$D"
-          ls -la "$D"
-          xcodebuild -version
-      - name: Xcode
-        run: |
-          ls -d /Applications/Xcode*
-          X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
-          [ -n "$X" ] && sudo xcode-select -s "$X"
-          xcodebuild -version
+          unzip -qj t.tpz templates/ios.zip templates/version.txt -d "$D"
+          rm g.zip t.tpz
       - name: Import
-        run: Godot.app/Contents/MacOS/Godot --headless --path guba-godot --import 2>&1 | tail -20
+        run: ./gd --headless --path guba-godot --import 2>&1 | tail -20
       - name: Xcode project
         run: |
           mkdir -p guba-godot/build
-          Godot.app/Contents/MacOS/Godot --headless --path guba-godot --export-release iOS build/GUBAGEN.ipa 2>&1 | grep -v savepack | tail -60 || true
-          ls -la guba-godot/build
-          test -d guba-godot/build/GUBAGEN.xcodeproj
+          ./gd --headless --path guba-godot --export-release iOS build/GUBAGEN.ipa 2>&1 | grep -v "savepack\|READ:\|ADDING:" | tail -40 || true
+          cd guba-godot/build
+          ls -la
+          test -d GUBAGEN.xcodeproj
+          test "$(stat -c %s GUBAGEN.pck)" -gt 100000000
+          tar czf ../../project.tgz .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xcode-project
+          path: project.tgz
+          compression-level: 0
+          retention-days: 14
+  ipa:
+    needs: project
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: xcode-project
       - name: App
         run: |
-          cd guba-godot/build
+          ls -d /Applications/Xcode*
+          X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -n "$X" ]; then sudo xcode-select -s "$X"; fi
+          xcodebuild -version
+          mkdir -p w out/Payload
+          tar xzf project.tgz -C w
+          cd w
+          xcodebuild -list -project GUBAGEN.xcodeproj
           xcodebuild -project GUBAGEN.xcodeproj -scheme GUBAGEN -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath dd CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" build > x.log 2>&1 || { grep -n "error" x.log | head -40; tail -40 x.log; exit 1; }
-          A=$(find dd/Build/Products -name '*.app' -maxdepth 3 | head -1)
-          ls -la "$A"; plutil -p "$A/Info.plist" | head -60
-          mkdir -p ../../out/Payload; cp -R "$A" ../../out/Payload/
-          cd ../../out; zip -qry GUBA-GEN.ipa Payload; ls -la
+          A=$(find dd/Build/Products -maxdepth 3 -name '*.app' | head -1)
+          ls -la "$A"
+          plutil -p "$A/Info.plist" | head -60
+          cp -R "$A" ../out/Payload/
+          cd ../out
+          zip -qry GUBA-GEN.ipa Payload
+          ls -la
       - uses: actions/upload-artifact@v4
         with:
           name: GUBA-GEN-iPhone-${{ matrix.os }}
