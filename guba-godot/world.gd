@@ -3,6 +3,9 @@ extends RefCounted
 const GS := 24.0
 var C; var fl: PackedByteArray; var x0; var z0; var W; var H
 var gs := {}; var gb := {}; var gd := {}; var bank := []
+const OX := 2742.0
+const OZ := 39.5
+var hg := []; var B; var rp := {}
 func _init():
 	C = JSON.parse_string(FileAccess.get_file_as_string("res://data/col.json")); fl = FileAccess.get_file_as_bytes("res://data/floor.bin")
 	x0 = float(C.floor.x0); z0 = float(C.floor.z0); W = int(C.floor.w); H = int(C.floor.h)
@@ -12,6 +15,49 @@ func _init():
 	for q in C.discs: ad(gd, q[0] - q[2], q[0] + q[2], q[1] - q[2], q[1] + q[2], 2.6, PackedFloat32Array([q[0], q[1], q[2], 0.0, 1.0]))
 	for q in C.lamps: ad(gd, q[0], q[0], q[1], q[1], 2.6, PackedFloat32Array([q[0], q[1], 0.16, 0.0, 1.0]))
 	for q in C.bank: bank.append(PackedFloat32Array(q))
+	var q2 = JSON.parse_string(FileAccess.get_file_as_string("res://data/colb.json"))
+	for q in q2.s:
+		var r := PackedFloat32Array([q[0], q[1], q[2], q[3], q[4], q[5], q[6]]); ob(gs, r, 2.6)
+		if q[6] > 0.5 and q[2] > 0.8 and q[3] > 0.8: var h = -1.0; hb.append([r, h])
+	for q in q2.d: ad(gd, q[0] - q[2], q[0] + q[2], q[1] - q[2], q[1] + q[2], 2.6, PackedFloat32Array([q[0], q[1], q[2], 0.0, 1.0]))
+	for q in q2.lamps: ad(gd, q[0], q[0], q[1], q[1], 2.6, PackedFloat32Array([q[0], q[1], 0.16, 0.0, 1.0])); C.lamps.append(q)
+	for i in 3:
+		var f = q2.floor[i]; hg.append([float(f[0]), float(f[1]), int(f[2]), int(f[3]), float(f[4]), FileAccess.get_file_as_bytes("res://data/h%d.bin" % i)])
+	hg.reverse()
+	for e in hb: var y = floor_at(e[0][0], e[0][1]); ob(gb, PackedFloat32Array([e[0][0], e[0][1], e[0][2], e[0][3], e[0][4], e[0][5], y - 3.0, y + 7.0]), 0.5)
+	B = JSON.parse_string(FileAccess.get_file_as_string("res://data/buk.json"))
+	for k in B.PT.size():
+		var P = B.PT[k]
+		for i in int(P.n):
+			var c := Vector2i(floori((P.X[i] + OX) / 16.0), floori((P.Z[i] + OZ) / 16.0))
+			if not rp.has(c): rp[c] = []
+			rp[c].append(Vector4(P.X[i] + OX, P.Z[i] + OZ, k, i))
+var hb := []
+# ближайшая точка трассы: [расстояние, дорога, номер точки]
+func near_road(x, z):
+	var b := 1e9; var r = null; var ci := floori(x / 16.0); var cj := floori(z / 16.0)
+	for i in range(ci - 1, ci + 2):
+		for j in range(cj - 1, cj + 2):
+			for q in rp.get(Vector2i(i, j), []):
+				var d = (q.x - x) * (q.x - x) + (q.y - z) * (q.y - z)
+				if d < b: b = d; r = q
+	return [sqrt(b), int(r.z), int(r.w)] if r != null else null
+func buk_floor(x, z) -> float:
+	var X = x - OX; var Z = z - OZ
+	for g in hg:
+		var u = (X - g[0]) / g[4]; var v = (Z - g[1]) / g[4]
+		if u < 0 or v < 0 or u >= g[2] - 1 or v >= g[3] - 1: continue
+		var i := int(u); var j := int(v); var a = u - i; var b = v - j; var d: PackedByteArray = g[5]; var o = (j * g[2] + i) * 2; var p = o + g[2] * 2
+		return lerpf(lerpf(d.decode_u16(o), d.decode_u16(o + 2), a), lerpf(d.decode_u16(p), d.decode_u16(p + 2), a), b) / 100.0 - 20.0
+	return 0.0
+func bound(x, z) -> Vector2:
+	if room != null: return Vector2(x, z)
+	if x < 441.0: return Vector2(maxf(x, -590), clampf(z, -245, 734.6))
+	var X = x - OX; var Z = z - OZ
+	if absf(Z - 16.5) < 170: X = minf(X, 372)
+	else: X = minf(X, 372) if X < -400 else clampf(X, -372, 372)
+	Z = clampf(Z, -372, 330) if X < -372 else clampf(Z, -900, 604)
+	return Vector2(X + OX, Z + OZ)
 func ob(g, r, m):
 	var ex = absf(r[2] * r[4]) + absf(r[3] * r[5]); var ez = absf(r[2] * r[5]) + absf(r[3] * r[4]); ad(g, r[0] - ex, r[0] + ex, r[1] - ez, r[1] + ez, m, r)
 func ad(g, a, b, c, d, m, r):
@@ -23,8 +69,22 @@ func ad(g, a, b, c, d, m, r):
 func at(g, x, z) -> Array: return g.get(Vector2i(floori(x / GS), floori(z / GS)), [])
 func idx(x, z) -> int:
 	var i = clampi(roundi((x - x0) * 2.0), 0, W - 1); var j = clampi(roundi((z - z0) * 2.0), 0, H - 1); return (j * W + i) * 2
-func floor_at(x, z) -> float: return fl[idx(x, z)] / 50.0 - 0.5
-func road(x, z) -> bool: return fl[idx(x, z) + 1] > 0
+var room = null; var gate := 0.0
+func room_y(x, z) -> float:
+	if room.has("grid"):
+		var G = room.grid; var i = clampi(roundi((x - G.x0) / G.st), 0, int(G.w) - 1); var j = clampi(roundi((z - G.z0) / G.st), 0, int(G.h) - 1); return G.f[j * int(G.w) + i]
+	if room.has("st"):
+		var X = x - room.c.x; var Z = z - room.c.z
+		if X > 5.7 and Z <= -1.2 and Z > -10.1 and absf(X) < 7.9: return room.y + 3.98 * clampf((-1.2 - Z) / 8.9, 0, 1)
+		if room.get("hi", false): return room.y + 3.98
+	return room.y
+func floor_at(x, z) -> float:
+	if room != null: return room_y(x, z)
+	return fl[idx(x, z)] / 50.0 - 0.5 if x < 440.0 else buk_floor(x, z)
+func road(x, z) -> bool:
+	if x < 440.0: return fl[idx(x, z) + 1] > 0
+	var r = near_road(x, z)
+	return r != null and r[0] < 6.6 or x > 2457.0 and z > 35.0 and z < 111.0 and x < 3042.0
 # прямоугольник: ближайшая точка и толчок наружу
 func box(lx, lz, hx, hz, R):
 	var x = clampf(lx, -hx, hx); var z = clampf(lz, -hz, hz); var dx = lx - x; var dz = lz - z; var l = sqrt(dx * dx + dz * dz)
@@ -35,6 +95,11 @@ func box(lx, lz, hx, hz, R):
 # p — Vector2(x,z); возвращает [новая точка, удар]
 func push(p: Vector2, R: float, over := false) -> Array:
 	var hit = null
+	if room != null:
+		for q in (room.up if room.get("hi", false) else room.r):
+			var cx = (q[0] + q[1]) / 2 + room.c.x; var cz = (q[2] + q[3]) / 2 + room.c.z; var h = box(p.x - cx, p.y - cz, (q[1] - q[0]) / 2, (q[3] - q[2]) / 2, R)
+			if h != null: p += Vector2(h.x, h.y) * h.z; hit = h
+		return [p, hit]
 	for q in at(gd, p.x, p.y):
 		if q[4] > 0.5:
 			var d := Vector2(p.x - q[0], p.y - q[1]); var l := d.length(); var r = q[2] + R
@@ -49,6 +114,7 @@ func push(p: Vector2, R: float, over := false) -> Array:
 		var n := Vector2(h.x * c + h.y * s, -h.x * s + h.y * c); p += n * h.z; hit = Vector3(n.x, n.y, h.z)
 	return [p, hit]
 func shore(p: Vector2, m: float) -> Array:
+	if p.x > 480.0 or room != null: return [p, null]
 	var best = 1e9; var q = null
 	for e in bank:
 		var a = e[2] - e[0]; var b = e[3] - e[1]; var L = a * a + b * b; var t = clampf(((p.x - e[0]) * a + (p.y - e[1]) * b) / (L if L else 1.0), 0, 1); var X = e[0] + a * t; var Z = e[1] + b * t; var d = (p.x - X) ** 2 + (p.y - Z) ** 2
@@ -57,6 +123,12 @@ func shore(p: Vector2, m: float) -> Array:
 	if s < m: return [p + n * (m - s), Vector3(n.x, n.y, m - s)]
 	return [p, null]
 func solid(x, y, z) -> bool:
+	if room != null:
+		var X = x - room.c.x; var Z = z - room.c.z
+		if y > room.y + room.get("h", 4.0): return true
+		for q in room.get("walls", room.r):
+			if X > q[0] and X < q[1] and Z > q[2] and Z < q[3] and y < room.y + 3.2: return true
+		return false
 	for b in at(gb, x, z):
 		if y > b[6] and y < b[7]:
 			var u = x - b[0]; var w = z - b[1]

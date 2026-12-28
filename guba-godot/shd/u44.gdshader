@@ -1,4 +1,7 @@
 shader_type spatial;
-render_mode cull_disabled,depth_draw_never;
-#define BLEND
+render_mode cull_back;
+#define GSNOW
+#define LMAP
+#define PISTE
+#define VC
 #include "res://shd/uber.gdshaderinc"

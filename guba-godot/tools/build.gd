@@ -1,5 +1,6 @@
 extends SceneTree
 # собирает город, машины и лес из gen/ в готовые сцены Godot
+var CARM := {}
 var S; var G: PackedByteArray; var M := []; var SH := {}
 func fl(o): return G.slice(o[0], o[0] + o[1]).to_float32_array()
 func v3(o):
@@ -53,7 +54,13 @@ func mat(i):
 	if d.has("MAP") and q.em < 0 and q.e[0] + q.e[1] + q.e[2] > 0: d.append("MAPEM")
 	var scr = q.n in ["CarScreen", "CarCenter", "CarCluster", "CarRear"] and q.map < 0 and q.em < 0
 	if scr: q.c = [0.004, 0.006, 0.01]; q.e = [0.012, 0.03, 0.06]; q.e2 = q.e; q.ei = 1.0; q.ei2 = 1.0
+	if CARM.has(int(i)):
+		d.append("CAR"); P.t_noise = nt("noise"); P.t_snow = nt("n_snow"); P.isgl = 1.0 if q.tr else 0.0
+	if q.get("lm", 0): d.append("LMAP"); P.t_lm = nt("lm")
+	if q.get("pt", 0): d.append("PISTE")
+	if d.has("PISTE") and not d.has("VC"): d.append("VC")
 	if nat != "": P.t_snow = nt("n_snow"); P.t_noise = nt("noise"); P.t_cit = nt("cit")
+	if q.n == "" and q.t == "MeshBasicMaterial" and q.vc and int(i) >= int(S.M0) and int(i) < int(S.M1) and q.map < 0: md += ",fog_disabled"
 	if q.tr: d.append("BLEND"); md += ",depth_draw_never" if not q.dw or q.po else ",depth_draw_opaque"
 	elif q.at > 0: d.append("CUT"); P.cut = q.at
 	if q.bl == 2: md += ",blend_add"
@@ -75,6 +82,7 @@ func mesh(L: Array, lod := true) -> ArrayMesh:
 				var n = A[Mesh.ARRAY_NORMAL][i / 4]; var u = n.cross(Vector3.UP if absf(n.y) < 0.9 else Vector3.RIGHT).normalized(); t[i] = u.x; t[i + 1] = u.y; t[i + 2] = u.z; t[i + 3] = 1.0
 			A[Mesh.ARRAY_TANGENT] = t
 		im.add_surface(Mesh.PRIMITIVE_TRIANGLES, A, [], {}, e[1], "", fmt)
+	if im.get_surface_count() == 0: return ArrayMesh.new()
 	if lod: im.generate_lods(60.0, 25.0, [])
 	return im.get_mesh()
 func mm(me, x, n):
@@ -86,17 +94,21 @@ func save(r, p):
 func _init():
 	DirAccess.make_dir_recursive_absolute("res://gen/m"); DirAccess.make_dir_recursive_absolute("res://scn")
 	S = JSON.parse_string(FileAccess.get_file_as_string("res://gen/scene.json")); G = FileAccess.get_file_as_bytes("res://gen/geo.bin"); M.resize(S.mats.size())
+	for c in S.cars:
+		for m in c.mesh: CARM[int(m.m)] = true
 	var has_nm = func(i): var q = S.mats[int(i)]; return q.nm >= 0 and not q.nat.begins_with("nat")
 	# город: клетки по 80 м
 	var R := Node3D.new(); R.name = "City"
 	for e in S.city:
 		var o := MeshInstance3D.new(); o.mesh = mesh([[arr(e, has_nm.call(e.m)), mat(e.m)]]); o.position = v(e.o)
 		o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if e.sh else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if o.mesh.get_surface_count() == 0: o.free(); continue
 		var r = o.mesh.get_aabb().size.length() / 2.0
 		if r < 90.0: o.visibility_range_end = r + (120.0 if r < 3.0 else 200.0 if r < 9.0 else 380.0)
 		R.add_child(o)
 	for e in S.inst:
 		var me = mesh([[arr(e, has_nm.call(e.m)), mat(e.m)]]); var r = me.get_aabb().size.length()
+		if me.get_surface_count() == 0: continue
 		for k in e.k:
 			var o := MultiMeshInstance3D.new(); o.multimesh = mm(me, k.x, k.n); o.position = v(k.o); o.visibility_range_end = 60.0 + (70.0 if r < 1.5 else 160.0 if r < 5.0 else 280.0)
 			o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if e.sh and r > 0.8 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; R.add_child(o)
@@ -117,6 +129,37 @@ func _init():
 	for t in S.grassK:
 		var o := MultiMeshInstance3D.new(); o.multimesh = mm(gm, t.x, t.n); o.position = v(t.o); o.custom_aabb = AABB(Vector3(-8, 0, -8), Vector3(16, 1, 16)); o.visibility_range_end = 34.0; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; R.add_child(o)
 	save(R, "res://scn/nature.scn")
+	# трасса, Межигорье, Буковель
+	R = Node3D.new(); R.name = "Buk"; var BU = S.bu
+	for e in BU.city:
+		var o := MeshInstance3D.new(); var ter = e.get("top", 0) == 900; o.mesh = mesh([[arr(e, has_nm.call(e.m)), mat(e.m)]], not ter); o.position = v(e.o)
+		o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if e.sh else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if o.mesh.get_surface_count() == 0: o.free(); continue
+		var r = o.mesh.get_aabb().size.length() / 2.0
+		if r < 140.0 and not ter: o.visibility_range_end = r + (160.0 if r < 3.0 else 300.0 if r < 9.0 else 900.0)
+		R.add_child(o)
+	for e in BU.inst:
+		var me = mesh([[arr(e, has_nm.call(e.m)), mat(e.m)]]); var r = me.get_aabb().size.length()
+		if me.get_surface_count() == 0: continue
+		for k in e.k:
+			var o := MultiMeshInstance3D.new(); o.multimesh = mm(me, k.x, k.n); o.position = v(k.o); o.visibility_range_end = 70.0 + (90.0 if r < 1.5 else 260.0 if r < 5.0 else 900.0)
+			o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if e.sh and r > 0.8 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; R.add_child(o)
+	for t in BU.trees:
+		for w in 2:
+			var o := MultiMeshInstance3D.new(); o.multimesh = mm(far[int(t.s)] if w else near[int(t.s)], t.x, t.n); o.position = v(t.o)
+			o.custom_aabb = AABB(Vector3(-34, -1 - t.h, -34), Vector3(68, 19 + 2 * t.h, 68))
+			if w: o.visibility_range_begin = 75.0; o.visibility_range_end = 1500.0; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			else: o.visibility_range_end = 75.0
+			R.add_child(o)
+	save(R, "res://scn/buk.scn")
+	for n in BU.prop:
+		var L := []
+		for m in BU.prop[n].mesh: L.append([arr(m, has_nm.call(m.m)), mat(m.m)])
+		ResourceSaver.save(mesh(L, n != "Ring"), "res://scn/p_%s.res" % n, ResourceSaver.FLAG_COMPRESS)
+	for n in S.iz.prop:
+		var L := []
+		for m in S.iz.prop[n].mesh: L.append([arr(m, has_nm.call(m.m)), mat(m.m)])
+		ResourceSaver.save(mesh(L), "res://scn/p_%s.res" % n, ResourceSaver.FLAG_COMPRESS)
 	var fm := ShaderMaterial.new(); fm.shader = shader(["VC", "FAR"], "cull_disabled")
 	for ci in S.cars.size():
 		var c = S.cars[ci]; R = Node3D.new(); R.name = "Car%d" % ci; var N := []; var by := {}

@@ -3,6 +3,9 @@ global uniform float night;
 uniform sampler2D s_day : source_color, filter_linear, repeat_enable;
 uniform sampler2D s_night : source_color, filter_linear, repeat_enable;
 uniform sampler2D s_env : filter_linear, repeat_enable;
+uniform sampler2D s_day2 : source_color, filter_linear, repeat_enable;
+uniform sampler2D s_night2 : source_color, filter_linear, repeat_enable;
+uniform float mixb = 0.0;
 uniform float g_day = 1.6;
 uniform float g_night = 0.7;
 uniform float g_env = 1.0;
@@ -17,6 +20,6 @@ void sky() {
 		vec3 n = y > 0.0 ? vec3(0.045 + 0.10 * h, 0.055 + 0.085 * h, 0.11 + 0.09 * h) : vec3(0.06, 0.055, 0.06);
 		COLOR = mix(d * g_env, n * g_envn, night);
 	} else {
-		COLOR = mix(texture(s_day, uv).rgb * g_day, texture(s_night, uv).rgb * g_night, night);
+		COLOR = mix(mix(texture(s_day, uv).rgb, texture(s_day2, uv).rgb, mixb) * g_day, mix(texture(s_night, uv).rgb, texture(s_night2, uv).rgb, mixb) * g_night, night);
 	}
 }

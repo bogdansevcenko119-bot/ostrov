@@ -1,4 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled,depth_draw_never;
-#define BLEND
+render_mode cull_back;
+#define GASPH
+#define LMAP
 #include "res://shd/uber.gdshaderinc"

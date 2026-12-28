@@ -22,14 +22,21 @@ uniform float cut = 0.3;
 #endif
 #if defined(WALL) || defined(GSNOW) || defined(GASPH)
 #define WORLD
+#endif
+#if defined(WORLD) || defined(LMAP)
+varying vec3 nW;
+#endif
+#ifdef LMAP
+uniform sampler2D t_lm : filter_linear, repeat_disable;
+#endif
+#ifdef WORLD
 uniform sampler2D t_snow : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D t_noise : filter_linear_mipmap, repeat_enable;
 uniform sampler2D t_cit : filter_linear, repeat_disable;
-varying vec3 nW;
 varying vec3 nN;
 float vn(vec2 p) { return texture(t_noise, p / 64.0).r; }
-vec3 cS(vec2 p) { return texture(t_cit, (p - vec2(-700.0, -300.0)) / vec2(1180.0, 1060.0)).rgb; }
 float cI(vec2 p) { return step(-697.0, p.x) * step(p.x, 440.0) * step(-297.0, p.y) * step(p.y, 757.0); }
+vec3 cS(vec2 p) { return mix(vec3(1.0), texture(t_cit, (p - vec2(-700.0, -300.0)) / vec2(1180.0, 1060.0)).rgb, cI(p)); }
 #endif
 #if defined(GSNOW) || defined(GASPH)
 uniform sampler2D t_a : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -40,9 +47,28 @@ uniform sampler2D t_e : source_color, filter_linear_mipmap_anisotropic, repeat_e
 uniform sampler2D t_l : source_color, filter_linear_mipmap, repeat_enable;
 #endif
 
+#ifdef CAR
+uniform sampler2D t_noise : filter_linear_mipmap, repeat_enable;
+uniform sampler2D t_snow : source_color, filter_linear_mipmap, repeat_enable;
+uniform float isgl = 0.0;
+instance uniform float i_snow = 0.0;
+instance uniform float i_dirt = 0.0;
+instance uniform float i_y = 0.0;
+varying vec3 lP;
+varying vec3 wN;
+varying float hY;
+#endif
+
 void vertex() {
-#ifdef WORLD
+#ifdef CAR
+	lP = VERTEX;
+	wN = normalize(mat3(MODEL_MATRIX) * NORMAL);
+	hY = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y - i_y;
+#endif
+#if defined(WORLD) || defined(LMAP)
 	nW = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+#endif
+#ifdef WORLD
 	nN = normalize(mat3(MODEL_MATRIX) * NORMAL);
 #endif
 #ifdef GRASS
@@ -59,7 +85,7 @@ void fragment() {
 	vec4 c = col;
 	float ro = rough;
 	float me = metal;
-#ifdef VC
+#if defined(VC) && !defined(PISTE)
 	c.rgb *= COLOR.rgb;
 #endif
 #ifdef FAR
@@ -86,6 +112,35 @@ void fragment() {
 	float dt = smoothstep(3.2, 0.2, dR + (vn(w * 1.1) - 0.5) * 3.0);
 	sn *= mix(vec3(1.0), vec3(0.66, 0.62, 0.58), dt * (0.45 + 0.4 * vn(w * 2.7)));
 	vec3 ea = mix(texture(t_e, w / 3.1).rgb * 1.05, texture(t_l, w / 2.6).rgb * vec3(0.50, 0.43, 0.36), smoothstep(0.35, 0.65, vn(w * 0.6 + 3.0)));
+#ifdef PISTE
+	{
+		float vg = COLOR.r;
+		nM *= 1.0 - min(1.0, vg * 1.4);
+		float pw = clamp(COLOR.g, 0.0, 1.0) * vg;
+		if (pw > 0.02) {
+			float l = UV.x;
+			float q = UV.y;
+			float fl = max(fwidth(l), 0.0005);
+			float worn = smoothstep(0.38, 0.72, vn(vec2(l * 0.33 + 2.0, q * 0.045)) * 0.65 + vn(vec2(l * 0.9, q * 0.13)) * 0.35);
+			float seam = smoothstep(0.95, 1.0, abs(fract(l / 5.2) - 0.5) * 2.0) * smoothstep(1.2, 0.2, fl);
+			sn = mix(sn, vec3(0.86, 0.89, 0.94) * (0.92 + 0.12 * a2), 0.6 * pw);
+			sn *= 1.0 - 0.10 * seam * pw;
+			float co = mix(0.5, sin(l * 44.0) * 0.5 + 0.5, smoothstep(0.09, 0.025, fl));
+			sn *= 1.0 - 0.17 * (1.0 - worn) * (1.0 - co) * pw;
+			sn *= 1.0 - 0.035 * step(0.5, fract(l / 10.4)) * pw;
+			sn = mix(sn, sn * vec3(0.86, 0.92, 1.0), worn * 0.55 * pw);
+			float tr = 0.0;
+			float wl = max(0.035, fl * 1.1);
+			float am = min(1.0, 0.05 / wl);
+			for (int i = 0; i < 6; i++) {
+				float f = float(i);
+				float c0 = sin(q * (0.050 + 0.0065 * mod(f * 3.0, 8.0)) + f * 2.1) * (1.6 + f * 0.95) + sin(q * 0.017 + f) * 2.0;
+				tr = max(tr, smoothstep(wl * 1.8, wl * 0.5, abs(l - c0)) * am);
+			}
+			sn *= mix(vec3(1.0), vec3(0.66, 0.75, 0.87), tr * pw);
+		}
+	}
+#endif
 	c.rgb = mix(sn, ea * 1.15, nM) * mix(0.45, 1.0, cm.r);
 	ro = mix(0.86, 0.97, nM);
 	if (dc < 45.0) {
@@ -152,6 +207,24 @@ void fragment() {
 	}
 #endif
 #endif
+#ifdef CAR
+	if (i_snow + i_dirt > 0.002) {
+		float q1 = texture(t_noise, lP.xz * 1.9 / 64.0 + lP.y * 0.02).r * 0.55 + texture(t_noise, (lP.xz + lP.yx) * 6.3 / 64.0).r * 0.45;
+		float q2 = texture(t_noise, vec2(lP.z, lP.y) * 3.1 / 64.0).r * 0.6 + texture(t_noise, vec2(lP.z + lP.x, lP.y) * 13.0 / 64.0).r * 0.4;
+		float dk = i_dirt * smoothstep(1.05, 0.10, hY + (q2 - 0.5) * 0.7) * smoothstep(0.9, 0.2, wN.y) * (0.55 + 0.6 * q2);
+		dk = clamp(dk, 0.0, 0.92) * (1.0 - isgl * 0.6);
+		c.rgb = mix(c.rgb, vec3(0.115, 0.095, 0.075) * (0.7 + 0.6 * q2), dk);
+		float up = smoothstep(0.25, 0.75, wN.y + (q1 - 0.5) * 0.35);
+		float sd = smoothstep(0.55, 0.95, q2 + i_snow * 0.25) * 0.55 * step(-0.3, wN.y);
+		float sw = clamp(max(up, sd) * smoothstep(1.02 - i_snow * 1.05, 1.18 - i_snow * 1.05, q1 + 0.12), 0.0, 1.0) * step(0.002, i_snow);
+		sw *= mix(1.0, 0.72, isgl);
+		vec3 sc = texture(t_snow, lP.xz * 1.6 + lP.y).rgb * vec3(0.86, 0.875, 0.90);
+		c.rgb = mix(c.rgb, sc, sw);
+		c.a = mix(c.a, 1.0, max(sw, dk * 0.7));
+		ro = mix(ro, 0.95, max(sw, dk));
+		me *= 1.0 - max(sw, dk);
+	}
+#endif
 #ifdef NM
 	NORMAL_MAP = texture(t_nm, UV).xyz;
 	NORMAL_MAP_DEPTH = nscale;
@@ -176,6 +249,12 @@ void fragment() {
 	METALLIC = me;
 	SPECULAR = spec;
 	EMISSION = em;
+#ifdef LMAP
+	if (night > 0.01) {
+		vec2 l2 = texture(t_lm, (nW.xz - vec2(2342.0, -890.5)) / vec2(800.0, 1550.0)).rg;
+		EMISSION += c.rgb * (vec3(1.0, 0.60, 0.28) * l2.r * 1.1 + vec3(0.66, 0.80, 1.0) * l2.g * 0.8) * night;
+	}
+#endif
 #endif
 #if defined(LEAF) || defined(GRASS)
 	if (!FRONT_FACING) { NORMAL = -NORMAL; }
