@@ -43,7 +43,7 @@ func draw_():
 	for q in pills: R.draw_style_box(psb[1 if q[1][2] else 0], q[0]); R.draw_string(B.f, q[0].position + Vector2(17, 25), q[1][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE)
 	if g.fun.otxt != "":
 		var os = B.f.get_string_size(g.fun.otxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 16); var op = Vector2(safe().position.x + 160, safe().position.y + 14 + ([0, 118, 160][g.fun.ms])); R.draw_style_box(psb[0], Rect2(op, Vector2(os.x + 32, 34))); R.draw_string(B.f, op + Vector2(16, 23), g.fun.otxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("#ffe08a"))
-	if g.fun.ms:
+	if g.fun.ms == 1 or g.fun.ms == 2 and not g.scr.has.has(g.ci):
 		var mw = Vector2(300, 107) if g.fun.ms == 1 else Vector2(420, 150); var mp = Vector2(R.size.x / 2 - mw.x / 2, 8); R.draw_rect(Rect2(mp - Vector2(4, 4), mw + Vector2(8, 8)), Color(0.05, 0.06, 0.08, 0.95)); R.draw_set_transform(Vector2(mp.x + mw.x, mp.y), 0, Vector2(-1, 1)); R.draw_texture_rect(g.fun.sv.get_texture(), Rect2(Vector2.ZERO, mw), false); R.draw_set_transform(Vector2.ZERO)
 	if hint.modulate.a > 0.01: psb[0].bg_color.a = 0.0; var hs := StyleBoxFlat.new(); hs.set_corner_radius_all(14); hs.bg_color = Color(0.05, 0.08, 0.13, 0.5 * hint.modulate.a); R.draw_style_box(hs, Rect2(hint.position - Vector2(16, 7), hint.size + Vector2(32, 14))); psb[0].bg_color.a = 0.18
 	var c = j0 if joy >= 0 else Vector2(safe().position.x + 118, R.size.y - 112); glass(c, 62, false); glass(c + g.inp * 46, 27, joy >= 0)

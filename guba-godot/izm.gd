@@ -25,6 +25,18 @@ func dress(q): # гирлянда, шары и звезда на ёлке
 		sp.material = mt; mm.mesh = sp; var n = 26 if k == "ball" else 90; mm.instance_count = n; var pal = [Color("#d42a2a"), Color("#e8b23a"), Color("#2f6fd6"), Color("#c9d2dc"), Color("#1f9a55")] if k == "ball" else [Color("#ffd27a"), Color("#ff5a4a"), Color("#6ab8ff"), Color("#7dff8a")]
 		for i in n: var t = float(i) / n; var y = 0.35 + 1.45 * t; var a = i * 2.4 if k == "ball" else t * TAU * 5.5; var r = 0.72 * (1 - (y - 0.25) / 1.75) + 0.02; mm.set_instance_transform(i, Transform3D(Basis(), Vector3(sin(a) * r, y, cos(a) * r))); mm.set_instance_color(i, pal[i % pal.size()])
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; q.o.add_child(mi)
+var tro: Node3D; var trn := -1
+func trolley():
+	if tro == null: tro = Node3D.new(); var o := MeshInstance3D.new(); o.mesh = mesh("Cart"); tro.add_child(o); tro.position = Vector3(0, 0, 0.92); g.hero.add_child(tro)
+	tro.visible = room == 2 and cart.size() > 0
+	if trn == cart.size(): return
+	trn = cart.size()
+	for c in tro.get_children().slice(1): c.queue_free()
+	for i in mini(cart.size(), 9):
+		var t = D.KT[cart[i]]; var M := MeshInstance3D.new(); M.mesh = mesh("K_" + t.m) if t.has("m") else mesh("K_Gift"); var b = M.mesh.get_aabb(); var k = 0.34 / maxf(b.size.x, maxf(b.size.y * 0.6, b.size.z)); M.scale = Vector3.ONE * k; M.position = Vector3(-0.13 + 0.26 * (i % 2), 0.48 + 0.16 * (i / 6) - b.position.y * k, -0.22 + 0.24 * (i / 2 % 3)); M.rotation.y = i * 1.3; tro.add_child(M)
+func pose():
+	if tro == null or not tro.visible: return
+	for k in [["L", 1], ["R", -1]]: g.hero.ik("upperArm" + k[0], "foreArm" + k[0], "hand" + k[0], Vector3(k[1] * 0.2, 1.04, 0.44), Vector3(k[1], -1, -0.3))
 func store():
 	var L = []
 	for q in deco: var c = q.duplicate(); c.erase("o"); L.append(c)
@@ -52,11 +64,12 @@ func acts() -> Array:
 	if room == 2:
 		var b = ""; var bd := 1.95
 		for k in D.ORD.size(): var d = Vector2(p.x - D.SX[k % 3], p.z - D.SZ[k / 3]).length(); if d < bd: bd = d; b = D.ORD[k]
-		if b != "": a.append(["В корзину: %s, %s" % [D.KT[b].n, S.money(D.KT[b].c)], func(): cart.append(b); g.play("soft0", -10); g.hint("В корзине %d, к оплате %s" % [cart.size(), S.money(total())]), 1])
+		if b != "": a.append(["В тележку: %s, %s" % [D.KT[b].n, S.money(D.KT[b].c)], func(): cart.append(b); g.play("soft0", -10); g.hint("В тележке %d, к оплате %s" % [cart.size(), S.money(total())]), 1])
 		if cart.size() and p.z > -9.8 and p.z < -3.9 and p.x > 7 and p.x < 23: a.append(["Оплатить " + S.money(total()), pay_all, 1])
 		if cart.size() and b != "": a.append(["Убрать последнее", func(): cart.pop_back(); g.hint("К оплате " + S.money(total())), 0])
 		return a
-	if room == 3 or room == 4: return a
+	if room == 4: return g.fun.kino()
+	if room == 3: return a
 	var t: Variant = near_tree()
 	if t != null:
 		for q in [["gir", "Повесить гирлянду"], ["ball", "Повесить шары"], ["star", "Поставить звезду"]]:
@@ -80,7 +93,7 @@ func go(v, to):
 		for i in marks.size(): marks[i].visible = int(D.PORT[i].i) == v
 		g.izm_in = Vector2(to[0], to[1]); g.hero.position = Vector3(to[0], w.floor_at(to[0], to[1]), to[1]); g.hero.rotation = Vector3(0, to[2], 0); g.yaw = to[2] + PI; g.sp = 0; g.first = true; g.play("softh0", -8); g.flakes.emitting = v == 0; g.amb())
 func step(dt):
-	T += dt; var c := 9.0; var p = g.hero.position
+	trolley(); T += dt; var c := 9.0; var p = g.hero.position
 	if g.mode != "foot" or p.x > 460 or g.buk.room: return
 	for i in D.PORT.size():
 		var q = D.PORT[i]; if int(q.i) != room: continue

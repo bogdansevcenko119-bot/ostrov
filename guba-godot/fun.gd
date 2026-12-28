@@ -126,6 +126,7 @@ func fire():
 func acts() -> Array:
 	var a = []
 	if on == "swing": return [["Спрыгнуть", swing_off, 1], ["Слезть", func(): on = ""; g.mode = "foot"; sw *= 0.3; g.sp = 0; g.hero.position = O + Vector3(SWG.x, PY + 0.05, SWG.y + 1.6); g.hero.rotation = Vector3(0, PI, 0), 0]]
+	if on == "kino": return [["Встать", func(): on = ""; g.mode = "foot"; g.hero.position = Vector3(-265.2, 0, 142.5 - st.y); g.hero.position.y = w.floor_at(g.hero.position.x, g.hero.position.z); g.sp = 0; g.first = true, 1]]
 	if on == "chan": return [["Вылезти из чана", func(): g.fade(func(): on = ""; g.mode = "foot"; g.sp = 0; g.hero.position = O + Vector3(CHN[ci][0], PY + 0.05, CHN[ci][1] - 4.0); g.hero.rotation = Vector3(0, PI, 0); g.yaw = 0; g.first = true; g.play("splash", -8)), 1]]
 	if g.mode == "drive" and rc == null and absf(g.cars[g.ci].vf) < 8 and g.focus().x > 2742:
 		var P = w.B.PT[3]; var c = g.focus(); var q = road_near(P, Vector2(c.x - O.x, c.z - O.z)); if q[1] < 12 and q[0] > P.n * 2 - 190: a.append(["Спуск на время", func(): rc = {"t": 0.0, "n": -1, "off": 0.0}; g.play("coin", -6); g.hint("Вниз, до главной улицы. Время пошло"), 1])
@@ -144,10 +145,24 @@ func acts() -> Array:
 		for q in sheep: q.go = true; q.t = 9.0; q.tx = FLD.x - 2.2 + randf_range(-1.4, 1.4); q.tz = FLD.y - 0.7
 		g.play("sheep0", -4); g.hint("Овцы идут к кормушке"), 1])
 	return a
+const ROWS := [-15.2, -16.35, -17.5, -18.65, -19.8, -20.95, -22.1, -23.25]
+var st = null; var s0 := 0.0
+func chair() -> Variant: # ближайшее свободное кресло
+	var a = -265.5 - g.hero.position.x; var b = 142.5 - g.hero.position.z; var q = null; var m = 1.3
+	for z in ROWS:
+		for k in 16:
+			var x = -8.3 + k * 0.98 + (1.1 if k > 7 else 0.0); var d = Vector2(a - x, b - z).length()
+			if d < m: m = d; q = Vector2(x, z)
+	return q
 func kino() -> Array:
-	if not S.d.get("kt", 0):
-		return [["Купить билет, 120 ₴", func(): if g.buk.pay(120, "Билет твой. Проходи в зал"): S.d.kt = 1; S.save(), 1]]
-	return []
+	var p = g.hero.position; var a = -265.5 - p.x; var b = 142.5 - p.z; var L = []
+	if b > -11.4:
+		if not S.d.get("kt", 0): L.append(["Купить билет, 120 ₴", func(): if g.buk.pay(120, "Билет твой. Зал прямо, места любые"): S.d.kt = 1; S.save(), 1])
+		if Vector2(a - 9, b + 6.8).length() < 2.8: L.append(["Попкорн, 60 ₴", g.buk.eat.bind("Попкорн", 60), 0])
+	elif S.d.get("kt", 0):
+		var q = chair()
+		if q != null: L.append(["Сесть и смотреть", func(): st = q; on = "kino"; g.mode = "busy"; g.buk.busy = null; s0 = g.scr.film; g.hero.one = null; g.sp = 0; g.yaw = PI; g.pit = 0.02; g.dist = 2.2; g.first = true; g.hint("Приятного просмотра"), 1])
+	return L
 # ---------- задания
 var L = []; var cur = null; var goal = null; var otxt := ""; var jumps := 0; var tricks := 0
 func bk(x, z, r) -> Array: return [x + O.x, z + O.z, r]
@@ -161,7 +176,7 @@ func missions():
 	L = [
 		{"id": "warm", "n": "Разминка", "r": 1000, "d": "Освой бег и прыжок", "s": [["Добеги до жёлтого столба", [-3, 19, 3], null], ["Подпрыгни три раза", null, func(b): return jumps - b.j >= 3], ["Спринт к гостинице «Измаил»", [85, 71, 4], null]]},
 		{"id": "cour", "n": "Срочная доставка", "r": 3500, "time": 240, "d": "Порт, дворец культуры и назад за 4 минуты", "s": [["Сядь в машину", null, dr_], ["Отвези посылку на морвокзал", [85, 665, 12], null], ["Забери документы у дворца", [49, 581, 9], null], ["Вернись к «ТАВРИИ В»", [-9, 56, 9], null]]},
-		{"id": "kino", "n": "Вечер в кино", "r": 2000, "d": "Кинотеатр на площади", "s": [["Приходи к кинотеатру и зайди", [-264.75, 140.65, 0], func(_b): return g.izm.room == 4], ["Купи билет", null, func(_b): return S.d.get("kt", 0) == 1], ["Пройди в зал", null, func(_b): return g.izm.room == 4 and hall()]]},
+		{"id": "kino", "n": "Вечер в кино", "r": 2000, "d": "Кинотеатр на площади", "s": [["Приходи к кинотеатру и зайди", [-264.75, 140.65, 0], func(_b): return g.izm.room == 4], ["Купи билет", null, func(_b): return S.d.get("kt", 0) == 1], ["Сядь в зале и посмотри начало фильма", null, func(_b): return on == "kino" and g.scr.film - s0 > 20]]},
 		{"id": "kupol", "n": "Гость особняка", "r": 3000, "d": "Дом с красным куполом", "s": [["Подъезжай к воротам особняка", [-314.7, 556, 9], null], ["Поднимись на крыльцо и войди", [-322, 508, 0], func(_b): return g.izm.room == 3], ["Поднимись в башню к большому окну", null, func(_b): return g.izm.room == 3 and g.hero.position.y > 2.5]]},
 		{"id": "tree", "n": "Ёлка для отеля", "r": 5000, "d": "Купить ёлку и поставить у «Премьера»", "s": [["Зайди в «ТАВРИЮ В»", [18, 4, 0], func(_b): return g.izm.room == 2], ["Купи ёлку и оплати", null, func(_b): return S.d.inv.get("tree", 0) > 0], ["Поставь ёлку у отеля", [-105.3, 510.2, 26], func(b): return trees() > b.t]]},
 		{"id": "tour", "n": "Весь Измаил", "r": 4000, "d": "Объехать пять районов", "s": [["Железнодорожный вокзал", [-460, 89, 14], null], ["Парк Памяти", [-346, -14, 12], null], ["Рынок", [179, 484, 12], null], ["Грузовой порт", [-146, 652, 11], null], ["Набережная", [-28, 722, 9], null]]},
@@ -173,7 +188,6 @@ func missions():
 		{"id": "spin", "n": "Фристайл", "r": 3000, "d": "Вращение 360° в прыжке", "s": [["Разгонись, прыгни и сделай полный оборот", null, func(b): return tricks > b.k]]},
 		{"id": "sled", "n": "Обед на вершине", "r": 3500, "d": "Доставка на снегоходе", "s": [["Арендуй снегоход", bk(-91.5, 1, 0), func(_b): return S.d.sled], ["Сядь на снегоход", null, func(_b): return g.mode == "sled"], ["Довези продукты до «Панорамы»", bk(14, -816, 18), func(_b): return g.mode == "sled"]]},
 		{"id": "snow", "n": "Расчистить дорогу", "r": 1500, "d": "Убрать два сугроба лопатой или отвалом", "s": [["Убери два сугроба на дорогах", null, func(b): return e.cleared - b.c >= 2]]}]
-func hall() -> bool: return g.hero.position.z > 155.5
 func base() -> Dictionary: return {"j": jumps, "t": trees(), "r": S.d.runs, "k": tricks, "c": g.ext.cleared}
 func begin(m):
 	cur = {"m": m, "i": 0, "t": float(m.get("time", 0)), "b": base()}
@@ -200,9 +214,11 @@ func quest(dt):
 # ---------- зеркало
 var ms := 0
 func mirror():
-	var v = g.mode == "drive" and g.view == 1 and g.opt("mir", true); ms = 0 if not v else 2 if g.cars[g.ci].vf < -0.3 else 1; mk += 1
-	if v and mk % 2 == 0: var c = g.cars[g.ci].o; mc.global_transform = c.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, 1.25 if ms == 1 else 1.0, -2.75)); mc.rotate_object_local(Vector3.RIGHT, -0.02 if ms == 1 else -0.25); mc.fov = 30.0 if ms == 1 else 46.0; sv.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var v = g.mode == "drive" and g.view == 1 and g.opt("mir", true); ms = 0 if not v and not (g.mode == "drive" and g.view == 1) else 2 if g.cars[g.ci].vf < -0.3 else 1 if v else 0; v = ms > 0; var sz = Vector2i(640, 360) if ms == 2 else Vector2i(420, 150); if v and sv.size != sz: sv.size = sz
+	mk += 1
+	if v and mk % 2 == 0: var c = g.cars[g.ci].o; mc.global_transform = c.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, 1.25 if ms == 1 else 0.85, -2.75)); mc.rotate_object_local(Vector3.RIGHT, -0.02 if ms == 1 else -0.34); mc.fov = 30.0 if ms == 1 else 80.0; sv.render_target_update_mode = SubViewport.UPDATE_ONCE
 func step(dt):
+	if on == "kino": g.hero.position = Vector3(-265.5 - st.x, w.floor_at(-265.5 - st.x, 142.5 - st.y - 0.35) + 0.10, 142.5 - st.y - 0.02); g.hero.rotation = Vector3.ZERO
 	pol(dt); race(dt); quest(dt); mirror()
 	if fw > 0:
 		ft -= dt
@@ -223,7 +239,7 @@ func pose():
 		for i in 2:
 			var q = h.pos("foot" + sd[i][0])
 			bl[i].position = Vector3(q.x, q.y - 0.135, q.z + 0.05)
-	if on == "": return
+	if on == "" or on == "kino": return
 	h.low(0.42 if on == "swing" else 0.02)
 	for k in sd:
 		h.ik("thigh" + k[0], "shin" + k[0], "foot" + k[0], Vector3(k[1] * 0.14, 0.12, 0.5), Vector3(0, 0.4, 1))
