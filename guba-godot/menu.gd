@@ -3,8 +3,8 @@ extends CanvasLayer
 const AM := Color("#ffb648"); const INK := Color("#0c1018"); const BG := Color("#11151d")
 const M0 := Vector2(-640, -890); const MS := Vector2(3770, 1660)
 const PLACES := [["ТАВРИЯ В", 18, 4], ["Кинотеатр", -264, 141], ["Отель Премьер", -105, 515], ["Порт", 120, 700], ["Особняк", -322, 508], ["Межигорье", 1042, -200], ["Буковель", 2742, 50], ["Прокат", 2650, 40], ["Подъёмник", 2696, 0], ["«Полонина»", 2932, 465], ["Панорама бар", 2756, -780]]
-const APP := [["map", "Карта", "34c759", "0d8f3c"], ["job", "Задания", "ff6b5e", "e02d20"], ["taxi", "Такси", "ffd60a", "f0a500"], ["garage", "Гараж", "4aa8ff", "0a66e0"], ["drone", "Дрон", "8e7bff", "5138d6"], ["food", "Еда", "ff9f40", "f0640a"], ["bag", "Сумка", "c9a06a", "8a5f2c"], ["act", "Действия", "40d3e0", "0c93a8"], ["gift", "Награды", "ff5fa8", "d81b70"], ["cam", "Фото", "8e95a3", "565c68"], ["moon", "Время", "5b74d8", "27347e"], ["set", "Настройки", "a4a9b3", "6b707b"]]
-var g; var root: Control; var frame: Panel; var body: Control; var tab := "home"; var tex: Texture2D; var mapv: Control; var zoom := 0.62; var ctr := Vector2.ZERO; var way = null; var bg: TextureRect; var f1: Font; var f2: Font; var chip: Label; var go_: Button; var poi := {}; var pick = null
+const APP := [["map", "Карта", "34c759", "0d8f3c"], ["job", "Задания", "ff6b5e", "e02d20"], ["taxi", "Такси", "ffd60a", "f0a500"], ["garage", "Гараж", "4aa8ff", "0a66e0"], ["drone", "Дрон", "8e7bff", "5138d6"], ["food", "Еда", "ff9f40", "f0640a"], ["bag", "Сумка", "c9a06a", "8a5f2c"], ["act", "Действия", "40d3e0", "0c93a8"], ["gift", "Награды", "ff5fa8", "d81b70"], ["cam", "Фото", "8e95a3", "565c68"], ["moon", "Время", "5b74d8", "27347e"], ["donate", "Донат", "b06bff", "6a22d6"], ["set", "Настройки", "a4a9b3", "6b707b"]]
+var g; var root: Control; var frame: Panel; var body: Control; var tab := "home"; var tex: Texture2D; var mapv: Control; var zoom := 0.62; var ctr := Vector2.ZERO; var way = null; var bg: TextureRect; var f1: Font; var f2: Font; var chip: Label; var go_: Button; var poi := {}; var tx2: Texture2D; var pick = null
 func st(c, r := 16, b := 0.0, px := 16, py := 9) -> StyleBoxFlat: var s := StyleBoxFlat.new(); s.bg_color = c; s.set_corner_radius_all(r); s.corner_detail = 12; s.set_border_width_all(1 if b > 0 else 0); s.border_color = Color(1, 1, 1, b); s.content_margin_left = px; s.content_margin_right = px; s.content_margin_top = py; s.content_margin_bottom = py; return s
 func btn(t, f, on := false) -> Button:
 	var b := Button.new(); b.text = t; b.focus_mode = Control.FOCUS_NONE; b.mouse_filter = Control.MOUSE_FILTER_PASS; b.add_theme_font_override("font", f1); b.add_theme_font_size_override("font_size", 16); b.size_flags_vertical = Control.SIZE_SHRINK_CENTER; b.custom_minimum_size.y = 42
@@ -13,7 +13,7 @@ func btn(t, f, on := false) -> Button:
 	b.pressed.connect(func(): g.play("ui", -10); f.call()); return b
 func lab(t, s := 16, a := 1.0) -> Label: var l := Label.new(); l.text = t; l.add_theme_font_override("font", f1 if a >= 1 else f2); l.add_theme_font_size_override("font_size", s); l.modulate.a = a; return l
 func _ready():
-	layer = 5; f1 = load("res://data/Inter-SemiBold.otf"); f2 = load("res://data/Inter-Medium.otf"); tex = load("res://tex/gmap.png"); poi = JSON.parse_string(FileAccess.get_file_as_string("res://data/poi.json")); root = Control.new(); root.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(root); root.visible = false
+	layer = 5; f1 = load("res://data/Inter-SemiBold.otf"); f2 = load("res://data/Inter-Medium.otf"); tex = load("res://tex/gmap.png"); tx2 = load("res://tex/gm2.png"); poi = JSON.parse_string(FileAccess.get_file_as_string("res://data/poi.json")); root = Control.new(); root.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(root); root.visible = false
 	bg = TextureRect.new(); bg.set_anchors_preset(Control.PRESET_FULL_RECT); bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; bg.stretch_mode = TextureRect.STRETCH_SCALE; bg.modulate = Color(0.45, 0.48, 0.55); bg.gui_input.connect(func(e): if e is InputEventMouseButton and not e.pressed: close()); root.add_child(bg)
 	frame = Panel.new(); var s := st(BG, 34, 0.18); s.shadow_color = Color(0, 0, 0, 0.45); s.shadow_size = 26; frame.add_theme_stylebox_override("panel", s); root.add_child(frame); body = VBoxContainer.new(); body.add_theme_constant_override("separation", 10); frame.add_child(body)
 func open(t := "home"):
@@ -80,7 +80,7 @@ func p_home():
 	for q in [["Здоровье", g.S.d.hp, "5fd98a"], ["Сытость", g.S.d.food, "ffb648"]]:
 		var b := VBoxContainer.new(); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.add_theme_constant_override("separation", 5); top.add_child(b); b.add_child(lab("%s %d%%" % [q[0], roundi(q[1])], 13, 0.75)); var p := ProgressBar.new(); p.show_percentage = false; p.value = q[1]; p.custom_minimum_size.y = 8; p.add_theme_stylebox_override("background", st(Color(1, 1, 1, 0.12), 4, 0, 0, 0)); p.add_theme_stylebox_override("fill", st(Color(q[2]), 4, 0, 0, 0)); b.add_child(p)
 	if g.fun.cur != null: row(body, g.fun.cur.m.n, g.fun.otxt, [["К заданию", func(): tab = "job"; build(), true]])
-	var c := CenterContainer.new(); c.size_flags_vertical = Control.SIZE_EXPAND_FILL; body.add_child(c); var gr := GridContainer.new(); gr.columns = 6; var small = g.fun.cur != null; gr.add_theme_constant_override("h_separation", 34); gr.add_theme_constant_override("v_separation", 6 if small else 20); c.add_child(gr); var z = 78 if small else 92
+	var c := CenterContainer.new(); c.size_flags_vertical = Control.SIZE_EXPAND_FILL; body.add_child(c); var gr := GridContainer.new(); gr.columns = 7; var small = g.fun.cur != null; gr.add_theme_constant_override("h_separation", 14); gr.add_theme_constant_override("v_separation", 6 if small else 20); c.add_child(gr); var z = 78 if small else 92
 	for a in APP:
 		var b := VBoxContainer.new(); b.custom_minimum_size.x = 112; b.add_theme_constant_override("separation", 5); gr.add_child(b); var k := Button.new(); k.focus_mode = Control.FOCUS_NONE; k.custom_minimum_size = Vector2(z, z); k.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; k.icon = load("res://ui/%s.svg" % a[0]); k.expand_icon = true; k.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		for s in ["normal", "hover", "pressed"]: k.add_theme_stylebox_override(s, st(Color(a[2]).lerp(Color(a[3]), 0.45 if s == "normal" else 0.1), 24, 0.0, 20, 20))
@@ -130,7 +130,7 @@ func ico(k):
 func outl(p, s, z, c, a := 0.0): # подпись с белой обводкой, как на обычной карте
 	var w = f1.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x; mapv.draw_set_transform(p, a); mapv.draw_string_outline(f1, Vector2(-w / 2, z * 0.36), s, HORIZONTAL_ALIGNMENT_LEFT, -1, z, 5, Color(1, 1, 1, 0.94)); mapv.draw_string(f1, Vector2(-w / 2, z * 0.36), s, HORIZONTAL_ALIGNMENT_LEFT, -1, z, c); mapv.draw_set_transform(Vector2.ZERO)
 func draw_map():
-	var R = Rect2(Vector2.ZERO, mapv.size); mapv.draw_rect(R, Color("#f3f1ea")); mapv.draw_texture_rect(tex, Rect2(w2s(M0.x, M0.y), MS * zoom), false)
+	var R = Rect2(Vector2.ZERO, mapv.size); mapv.draw_rect(R, Color("#f3f1ea")); mapv.draw_rect(Rect2(w2s(-1640, 770), Vector2(5410, 2400) * zoom), Color("#93d6ec")); mapv.draw_texture_rect(tex, Rect2(w2s(M0.x, M0.y), MS * zoom), false); mapv.draw_texture_rect(tx2, Rect2(w2s(-1640, 770), Vector2(2200, 1100) * zoom), false)
 	if zoom > 0.62:
 		for q in poi.n:
 			var p = w2s(q[1], q[2])
@@ -198,9 +198,9 @@ func p_food():
 		row(v, q[0], "Сытость +%d" % q[2], [[g.S.money(q[1]), func(): food(q), true]])
 func food(q):
 	if g.life.pay(q[1]):
-		g.life.eat(q[2])
-		g.hint(q[0] + ". Приятного аппетита!")
-		build()
+		g.life.eat(q[2]); g.hint(q[0] + ". Приятного аппетита!")
+		if g.mode == "foot" and g.gun.eq == "": close(); g.hd.eat(g.life.FOOD.find(q))
+		else: build()
 func p_bag():
 	var v = page(); var S = g.S; var n := 0
 	for q in [["ski", "Лыжи", "Прокат"], ["board", "Сноуборд", "Прокат"], ["sled", "Снегоход", "Прокат, ждёт в Буковеле"], ["pass", "Скипас", "На все подъёмники"], ["sk", "Коньки", "Надень их у льда"], ["sh", "Лопата", "Для сугробов на дороге"]]:
@@ -223,6 +223,21 @@ func p_act():
 	
 	for q in [["Помахать", "Привет прохожим", "Wave"], ["Присесть", "Осмотреть следы на снегу", "Crouch"], ["Показать рукой", "Указать направление", "Reach"]]:
 		row(v, q[0], q[1], [["Сделать", func(): close(); if g.mode == "foot": g.hero.shot(q[2]), true]])
+const PACK := [[100, 10], [500, 60], [2000, 300], [10000, 2000]]
+func p_donate(): # магазин: всё бесплатно и без ограничений, настоящих платежей нет
+	var v = page(); var d = g.S.d; row(v, "Кристаллы: %d" % int(d.cry), "Всё бесплатно и сколько угодно раз. Настоящие деньги не списываются")
+	var gr := GridContainer.new(); gr.columns = 2; gr.add_theme_constant_override("h_separation", 8); gr.add_theme_constant_override("v_separation", 8); v.add_child(gr)
+	for q in PACK: var c := VBoxContainer.new(); c.size_flags_horizontal = Control.SIZE_EXPAND_FILL; gr.add_child(c); row(c, "%d кристаллов" % q[0], "и ещё %d в подарок" % q[1], [["0 ₴", func(): d.cry += q[0] + q[1]; g.S.save(); g.play("coin", -6); build(), true]])
+	v.add_child(lab("Оружие", 15, 0.7))
+	for n in g.gun.G: var q = g.gun.G[n]; var h = d.guns.has(n); row(v, q.n, "%d патронов в магазине%s" % [q.mag, ", стреляет очередью" if q.auto else ""], [["В руки", func(): close(); g.gun.equip(n), true]] if h else [["%d кристаллов" % q.c, func(): buy(q.c, func(): d.guns[n] = 1; g.gun.equip(n)), true]])
+	row(v, "Патроны, 300 штук", "Сейчас %d" % int(d.amo), [["20 кристаллов", func(): buy(20, func(): d.amo += 300), true]])
+	v.add_child(lab("Деньги", 15, 0.7))
+	for q in [[50000, 50], [500000, 300]]:
+		row(v, g.S.money(q[0]), "На билеты, прокат и магазины", [["%d кристаллов" % q[1], func(): buy(q[1], func(): d.m += q[0]), true]])
+	v.add_child(lab("Инструменты и вещи", 15, 0.7)); row(v, "Полный набор", "Чемодан с инструментами, домкрат, лопата, скипас", [["150 кристаллов", func(): buy(150, func(): d.tl.kit = 1; d.tl.jack = 1; d.sh = 1; d["pass"] = 1; for i in g.cars.size(): g.touch.load_(i)), true]])
+func buy(c, f):
+	if g.S.d.cry < c: g.play("ui", -6, 0.7); g.hint("Нужно %d кристаллов. Возьми их выше, это бесплатно" % c); build(); return
+	g.S.d.cry -= c; f.call(); g.S.save(); g.play("done", -6); build()
 func p_gift():
 	var v = page(); var d = g.S.d; var day = Time.get_date_string_from_system(); var can = d.day != day; var k = int(d.dn) % 7
 	row(v, "Награда за сегодня" if can else "Сегодня уже получено", "День %d из 7" % (k + 1) if can else "Заходи завтра", [["Забрать " + g.S.money(300 + k * 200), func(): d.day = day; d.dn += 1; get_(300 + k * 200), true]] if can else [])
@@ -236,6 +251,6 @@ func slider(p, t, k, a, b, d):
 	var h = row(p, t, ""); var s := HSlider.new(); s.min_value = a; s.max_value = b; s.step = 0.05; s.value = g.S.d.set.get(k, d); s.custom_minimum_size = Vector2(300, 40); s.size_flags_vertical = Control.SIZE_SHRINK_CENTER; s.add_theme_stylebox_override("slider", st(Color(1, 1, 1, 0.16), 4, 0, 0, 4)); s.add_theme_stylebox_override("grabber_area", st(AM, 4, 0, 0, 4)); s.add_theme_stylebox_override("grabber_area_highlight", st(AM, 4, 0, 0, 4)); h.add_child(s); var v = lab("%d%%" % roundi(s.value * 100)); v.custom_minimum_size.x = 56; v.size_flags_vertical = Control.SIZE_SHRINK_CENTER; v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; h.add_child(v); s.value_changed.connect(func(x): v.text = "%d%%" % roundi(x * 100); g.S.d.set[k] = x; g.apply())
 func tog(p, t, s, k, d): var on = g.S.d.set.get(k, d); row(p, t, s, [["Вкл" if on else "Выкл", func(): g.S.d.set[k] = not on; g.apply(); build(), on]])
 func p_set():
-	var v = page(); slider(v, "Быстрота руля", "sr", 0.4, 1.8, 1.0); slider(v, "Угол поворота", "sa", 0.6, 1.4, 1.0); slider(v, "Разгон машин", "acc", 0.4, 1.4, 1.0); slider(v, "Громкость", "vol", 0.0, 1.0, 0.8); slider(v, "Чёткость картинки", "res", 0.5, 1.0, 0.85)
+	var v = page(); row(v, "Лаунчер ONYX", "Имя, сервер, герой и место старта. Прогресс сохранится", [["Выйти", func(): g.S.save(); g.save_cars(); get_tree().change_scene_to_file("res://lau.tscn")]]); tog(v, "Имя над героем", String(g.S.d.get("nick", "")), "tag", true); row(v, "Расстановка кнопок", "Перетащи кнопки ходьбы, стрельбы и машины, поменяй размер", [["Настроить", func(): close(); g.ui.edit(), true]]); slider(v, "Быстрота руля", "sr", 0.4, 1.8, 1.0); slider(v, "Угол поворота", "sa", 0.6, 1.4, 1.0); slider(v, "Разгон машин", "acc", 0.4, 1.4, 1.0); slider(v, "Громкость", "vol", 0.0, 1.0, 0.8); slider(v, "Чёткость картинки", "res", 0.5, 1.0, 0.85)
 	tog(v, "Тени", "Без них FPS выше", "shad", true); tog(v, "Машины на дорогах", "Встречные и попутные", "npc", true); tog(v, "Прохожие", "Люди на тротуарах и в Буковеле", "ped", true); tog(v, "Сугробы", "Лопата, отвал или разгон", "drift", true); tog(v, "Поломки", "Двигатель и колёса от сильных ударов", "dmg", true); tog(v, "Карта на экране машины", "Или заставка с часами. Можно нажать на сам экран в салоне", "cmap", true); tog(v, "Счётчик FPS", "", "fps", true); tog(v, "Предел 60 FPS", "Меньше греется и дольше держит заряд", "f60", false)
 	var l = lab("Звуки: Kenney, SFX Kit by Wyzowl, Freesound (CC0). M5: JUST GAME, Sketchfab, CC BY 4.0, изменена. Текстуры Poly Haven (CC0). Руки: WebXR Input Profiles (MIT). Шрифт Inter (OFL). Движок Godot (MIT).", 12, 0.6); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(l)

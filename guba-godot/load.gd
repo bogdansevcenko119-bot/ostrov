@@ -1,6 +1,6 @@
 extends Control
 # экран загрузки: сначала графика по одному шейдеру (первый запуск на айфоне), потом сцены в фоне
-const L := ["res://scn/city.scn", "res://scn/nature.scn", "res://scn/buk.scn", "res://scn/car0.scn", "res://scn/car1.scn", "res://scn/car2.scn", "res://scn/car3.scn", "res://scn/car4.scn", "res://scn/car5.scn", "res://hero.glb", "res://tex/gmap.png", "res://tex/gmapd.png", "res://tex/urb.png", "res://ped/ped0.glb", "res://ped/ped1.glb", "res://ped/ped2.glb", "res://ped/ped3.glb", "res://shd/ped.gdshader", "res://shd/aurora.gdshader"]
+const L := ["res://scn/city.scn", "res://scn/nature.scn", "res://scn/buk.scn", "res://scn/car0.scn", "res://scn/car1.scn", "res://scn/car2.scn", "res://scn/car3.scn", "res://scn/car4.scn", "res://scn/car5.scn", "res://hero.glb", "res://tex/gmap.png", "res://tex/gmapd.png", "res://tex/gm2.png", "res://tex/gm2d.png", "res://gun/ak.glb", "res://gun/pistol.glb", "res://gun/shot.glb", "res://tex/urb.png", "res://ped/ped0.glb", "res://ped/ped1.glb", "res://ped/ped2.glb", "res://ped/ped3.glb", "res://shd/ped.gdshader", "res://shd/aurora.gdshader"]
 var p := 0.0; var keep := []; var n := 0; var done := false; var ms := []; var mi := 0; var W := []; var wi := 0; var fr := 0; var st := "Запуск"; var f; var vp: SubViewport; var qm: MeshInstance3D; var seen := {}; var told := false
 func _ready():
 	set_anchors_preset(PRESET_FULL_RECT); f = load("res://data/Inter-SemiBold.otf")
@@ -27,8 +27,16 @@ func _process(_dt):
 		done = true; p = 0.97; st = "Собираю мир, ещё немного"; vp.queue_free(); for i in 4: await get_tree().process_frame
 		get_tree().change_scene_to_file("res://main.tscn")
 func mid(s, y, z, c): var w = f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x; draw_string(f, get_viewport_rect().size / 2 + Vector2(-w / 2, y), s, HORIZONTAL_ALIGNMENT_LEFT, -1, z, c)
+const TIPS := ["Из Измаила в Буковель можно доехать самому: на восток, за морвокзал", "Гараж в планшете пригонит любую машину к тебе", "Нажми на место на карте, и навигатор построит маршрут", "Паром «Измаил-Стамбул» отходит из порта, билет в кассе", "Дважды коснись джойстика, чтобы присесть", "Оружие бесплатно: планшет, раздел «Донат»", "Кнопки можно расставить под себя в настройках"]
+var art = load("res://lau/onyx-load.webp"); var ti := randi() % 7; var t1 := Time.get_ticks_msec()
 func _draw():
-	var v = get_viewport_rect().size; var c = v / 2; draw_rect(Rect2(Vector2.ZERO, v), Color(0.055, 0.075, 0.11)); mid("ГУБА GEN", -10, 58, Color.WHITE)
-	draw_style_box(bar(Color(1, 1, 1, 0.14)), Rect2(c + Vector2(-170, 30), Vector2(340, 8))); draw_style_box(bar(Color(0.25, 0.58, 1)), Rect2(c + Vector2(-170, 30), Vector2(maxf(8, 340 * p), 8)))
-	mid(st, 70, 15, Color(1, 1, 1, 0.75)); mid("Первый запуск может занять несколько минут. Не закрывай игру", 98, 13, Color(1, 1, 1, 0.5))
-func bar(c): var s := StyleBoxFlat.new(); s.bg_color = c; s.set_corner_radius_all(4); return s
+	var v = get_viewport_rect().size; var s = art.get_size(); var k = maxf(v.x / s.x, v.y / s.y); draw_rect(Rect2(Vector2.ZERO, v), Color("#0a0618")); draw_texture_rect(art, Rect2((v - s * k) * Vector2(0.5, 0.08), s * k), false)
+	for i in 14: draw_rect(Rect2(0, v.y - 210 + i * 15, v.x, 15.5), Color(0.04, 0.024, 0.094, 0.88 * smoothstep(0.0, 10.0, float(i))))
+	var y = v.y - 76; var bw = minf(660, v.x * 0.6); var x = v.x / 2 - bw / 2
+	draw_style_box(bar(Color(0.05, 0.03, 0.15, 0.9), 11, Color("#cdbcff")), Rect2(x, y, bw, 22)); draw_style_box(bar(Color("#a23fff"), 6), Rect2(x + 5, y + 5, maxf(12, (bw - 10) * p), 12)); draw_string(f, Vector2(x + bw + 14, y + 18), "%d%%" % roundi(p * 100), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color.WHITE)
+	if Time.get_ticks_msec() - t1 > 5500: t1 = Time.get_ticks_msec(); ti = (ti + 1) % TIPS.size()
+	mid(st, v.y / 2 - 88, 17, Color.WHITE); mid(TIPS[ti] if p < 0.96 else "Первый запуск может занять несколько минут. Не закрывай игру", v.y / 2 - 22, 16, Color("#dcd2f5"))
+func bar(c, r := 4, b = null):
+	var s := StyleBoxFlat.new(); s.bg_color = c; s.set_corner_radius_all(r)
+	if b != null: s.set_border_width_all(2); s.border_color = b
+	return s

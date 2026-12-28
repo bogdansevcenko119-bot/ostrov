@@ -52,7 +52,7 @@ func take(q):
 	inv(q.t, 1)
 	for z in ["gir", "ball", "star"]:
 		if q.get(z): inv(z, 1)
-	deco.erase(q); q.o.queue_free(); store(); g.play("soft0", -8)
+	deco.erase(q); g.hero.shot("Pick"); g.hd.later(0.42, func(): q.o.queue_free()); store(); g.play("soft0", -8)
 func near_tree() -> Variant:
 	for q in deco: if q.t == "tree" and Vector2(q.x - g.hero.position.x, q.z - g.hero.position.z).length() < 1.9 and absf(q.y - g.hero.position.y) < 2: return q
 	return null
@@ -64,7 +64,7 @@ func acts() -> Array:
 	if room == 2:
 		var b = ""; var bd := 1.95
 		for k in D.ORD.size(): var d = Vector2(p.x - D.SX[k % 3], p.z - D.SZ[k / 3]).length(); if d < bd: bd = d; b = D.ORD[k]
-		if b != "": a.append(["В тележку: %s, %s" % [D.KT[b].n, S.money(D.KT[b].c)], func(): cart.append(b); g.play("soft0", -10); g.hint("В тележке %d, к оплате %s" % [cart.size(), S.money(total())]), 1])
+		if b != "": a.append(["В тележку: %s, %s" % [D.KT[b].n, S.money(D.KT[b].c)], func(): cart.append(b); g.hd.grab("R", g, Vector3(D.SX[D.ORD.find(b) % 3], 0.75, D.SZ[D.ORD.find(b) / 3]), 0.3, 0.15, 0.3); g.play("soft0", -10); g.hint("В тележке %d, к оплате %s" % [cart.size(), S.money(total())]), 1])
 		if cart.size() and p.z > -9.8 and p.z < -3.9 and p.x > 7 and p.x < 23: a.append(["Оплатить " + S.money(total()), pay_all, 1])
 		if cart.size() and b != "": a.append(["Убрать последнее", func(): cart.pop_back(); g.hint("К оплате " + S.money(total())), 0])
 		return a
@@ -77,7 +77,7 @@ func acts() -> Array:
 	if p.x < 445 or true:
 		for k in S.d.inv:
 			if k in ["gir", "ball", "star"] or not D.KT.has(k): continue
-			a.append(["Поставить: %s ×%d" % [D.KT[k].n, S.d.inv[k]], func(): var f = p + Vector3(sin(g.hero.rotation.y), 0, cos(g.hero.rotation.y)) * 1.3; put({"t": k, "x": f.x, "y": w.floor_at(f.x, f.z), "z": f.z, "a": g.hero.rotation.y + PI}); inv(k, -1); store(); g.hero.shot("Lift"); g.play("soft0", -6), 0])
+			a.append(["Поставить: %s ×%d" % [D.KT[k].n, S.d.inv[k]], func(): var f = p + Vector3(sin(g.hero.rotation.y), 0, cos(g.hero.rotation.y)) * 1.3; put({"t": k, "x": f.x, "y": w.floor_at(f.x, f.z), "z": f.z, "a": g.hero.rotation.y + PI}); inv(k, -1); store(); g.hero.shot("Pick"); g.play("soft0", -6), 0])
 		for q in deco:
 			if Vector2(q.x - p.x, q.z - p.z).length() < 1.6: a.append(["Забрать: " + D.KT[q.t].n, take.bind(q), 0]); break
 	return a

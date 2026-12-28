@@ -17,13 +17,15 @@ func setup():
 	for o in m.find_children("*", "MeshInstance3D"): o.extra_cull_margin = 2.0
 	for n in ap.get_animation_list():
 		if not n in ["PunchR", "PunchL", "JumpUp", "Jump", "Land", "Walk", "Run", "Sprint"]: put(n, ap.get_animation(n))
-	for n in ["Walk", "Run", "Sprint", "JumpF", "JumpS", "Fight", "Jab", "Cross", "Three", "Hook", "Kick", "HitA", "HitB", "HitC", "Fall", "GetUp"]: put(n, MO.anim(n, sk))
+	for n in ["Walk", "Run", "Sprint", "JumpF", "JumpS", "Fight", "Jab", "Cross", "Three", "Hook", "Kick", "HitA", "HitB", "HitC", "Fall", "GetUp", "Roll", "Pick"]: put(n, MO.anim(n, sk))
 	np = sk.get_bone_count(); P.resize(np); Q.resize(np)
 func shot(n, dur := 0.0, back := false, hold := false): one = {"n": n, "t": 0.0, "dur": dur if dur > 0 else A[n].len, "back": back, "hold": hold}
+var legs := 0.0; var rev := false; var drop := 0.0; var isair := false
+func air_() -> bool: return isair
 func snap(n): for k in U: U[k] = 1.0 if k == n else 0.0
 func tick(dt, mode, sp, air, leap, wheel):
 	for n in U: W[n] = 0.0
-	stepped = false
+	stepped = false; isair = air and mode == "foot"
 	if mode == "drive":
 		var k = clampf(wheel, -1, 1); W["Drive"] = 1 - absf(k); W["DriveR" if k > 0 else "DriveL"] = absf(k)
 	elif air and mode == "foot":
@@ -40,10 +42,10 @@ func tick(dt, mode, sp, air, leap, wheel):
 		land -= dt; var m = MO.info(jn); A[jn].t = lerpf(m.land, 0.98, 1 - land / 0.42) * A[jn].len; W[jn] = 1.0
 	else:
 		var w = clampf(sp / 1.25, 0, 1); var q = smoothstep(1.7, 3.3, sp); var z = smoothstep(4.0, 5.9, sp); var o = ph; land = 0.0
-		var i = "Fight" if guard > 0 and mode == "foot" else "Idle"; W[i] = 1 - w; W["Walk"] = w * (1 - q); W["Run"] = w * q * (1 - z); W["Sprint"] = w * q * z
-		ph = fmod(ph + dt * sp / lerpf(lerpf(1.52 * lerpf(0.62, 1.0, w), 2.70, q), 3.56, z), 1.0)
+		var i = "Fight" if (guard > 0 or drop > 0.02 or g != null and g.gun.k > 0.05) and mode == "foot" else "Idle"; W[i] = 1 - w; W["Walk"] = w * (1 - q); W["Run"] = w * q * (1 - z); W["Sprint"] = w * q * z
+		ph = fposmod(ph + (-dt if rev else dt) * sp / lerpf(lerpf(1.52 * lerpf(0.62, 1.0, w), 2.70, q), 3.56, z), 1.0)
 		for n in ["Walk", "Run", "Sprint"]: A[n].t = ph * A[n].len
-		stepped = sp > 0.6 and (ph < o or (o < 0.5 and ph >= 0.5))
+		stepped = sp > 0.6 and (absf(ph - o) > 0.5 or (o < 0.5) != (ph < 0.5))
 	for n in ["Idle", "Drive", "Fight"]: A[n].t = fmod(A[n].t + dt, A[n].len)
 	var r = 1 - exp(-dt * ((24.0 if air or one and one.get("q", 0) or pre > 0 else 11.0) if mode == "foot" else 16.0)); var S = 0.0; var first := true
 	for n in U:
@@ -66,15 +68,20 @@ func tick(dt, mode, sp, air, leap, wheel):
 	if mode == "foot" and not air and g != null: body_(dt, sp)
 # наклон при разгоне и повороте головы, ступни ложатся на склон и бордюр
 func body_(dt, sp):
+	drop = g.gun.cr * 0.36
+	if absf(legs) > 0.01: # ноги идут вбок, корпус смотрит в прицел
+		bend("hips", Vector3.UP, legs); bend("spine", Vector3.UP, -legs * 0.6); bend("chest", Vector3.UP, -legs * 0.4)
+	if one != null and one.n in ["Roll", "Pick"]: return
 	lean += (clampf(acc * 0.022, -0.13, 0.17) - lean) * (1 - exp(-dt * 7)); hd += (clampf(wrapf(g.yaw + PI - rotation.y, -PI, PI), -0.9, 0.9) * (0.45 if one == null and guard <= 0 else 0.0) - hd) * (1 - exp(-dt * 4))
 	if absf(lean) > 0.004: bend("spine", Vector3.RIGHT, lean)
 	if absf(hd) > 0.01: bend("neck", Vector3.UP, hd * 0.5); bend("head", Vector3.UP, hd * 0.5)
-	if g.w.room != null or one != null and one.n in ["Fall", "GetUp"] or g.fun.on != "": return
+	if g.w.room != null and drop < 0.01 or one != null and one.n in ["Fall", "GetUp"] or g.fun.on != "": return
 	var F := []; var lo := 0.0
 	for i in 2:
 		var s = "L" if i == 0 else "R"; var p = pos("foot" + s); var t = pos("toe" + s); var q = global_transform * ((p + t) / 2); var d = clampf(g.w.floor_at(q.x, q.z) - global_position.y, -0.34, 0.34); fy[i] += (d - fy[i]) * (1 - exp(-dt * 20)); F.append(p); lo = minf(lo, fy[i])
-	if absf(fy[0]) < 0.012 and absf(fy[1]) < 0.012: return
-	var R := [rot("footL"), rot("footR")]; low(-lo)
+	if absf(fy[0]) < 0.012 and absf(fy[1]) < 0.012 and drop < 0.004: return
+	var R := [rot("footL"), rot("footR")]; low(-lo + drop, drop * 0.25)
+	if drop > 0.004: bend("spine", Vector3.RIGHT, drop * 0.75); bend("chest", Vector3.RIGHT, drop * 0.35); bend("neck", Vector3.RIGHT, -drop * 0.6); bend("head", Vector3.RIGHT, -drop * 0.4)
 	for i in 2: var s = "L" if i == 0 else "R"; ik("thigh" + s, "shin" + s, "foot" + s, F[i] + Vector3(0, fy[i], 0), Vector3(0, 0.1, 1)); keep("foot" + s, R[i])
 # руки и ноги тянутся к точке (координаты героя)
 func bn(n): return sk.find_bone(n)

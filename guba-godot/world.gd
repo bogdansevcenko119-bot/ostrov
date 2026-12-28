@@ -53,6 +53,7 @@ func buk_floor(x, z) -> float:
 func bound(x, z) -> Vector2:
 	if room != null: return Vector2(x, z)
 	if ext != null and z > 734.0 and x < 340.0 and ext.deck_floor(x, z) != null: return Vector2(x, z)
+	if z > 900.0 and x < 441.0: return Vector2(x, z)
 	if x < 441.0: return Vector2(maxf(x, -590), clampf(z, -245, 734.6))
 	var X = x - OX; var Z = z - OZ
 	if absf(Z - 16.5) < 170: X = minf(X, 372)
@@ -70,7 +71,7 @@ func ad(g, a, b, c, d, m, r):
 func at(g, x, z) -> Array: return g.get(Vector2i(floori(x / GS), floori(z / GS)), [])
 func idx(x, z) -> int:
 	var i = clampi(roundi((x - x0) * 2.0), 0, W - 1); var j = clampi(roundi((z - z0) * 2.0), 0, H - 1); return (j * W + i) * 2
-var ext = null; var van = null; var room = null; var gate := 0.0
+var ist = null; var ext = null; var van = null; var room = null; var gate := 0.0
 func room_y(x, z) -> float:
 	if room.has("grid"):
 		var G = room.grid; var i = clampi(roundi((x - G.x0) / G.st), 0, int(G.w) - 1); var j = clampi(roundi((z - G.z0) / G.st), 0, int(G.h) - 1); return G.f[j * int(G.w) + i]
@@ -85,8 +86,10 @@ func floor_at(x, z) -> float:
 	if ext != null and z > 734.0 and x < 340.0:
 		var q = ext.deck_floor(x, z)
 		if q != null: return q
+	if z > 900.0 and x < 440.0: return 0.18
 	return fl[idx(x, z)] / 50.0 - 0.5 if x < 440.0 else buk_floor(x, z)
 func road(x, z) -> bool:
+	if z > 900.0 and x < 440.0: return ist != null and ist.road(x, z)
 	if x < 440.0: return fl[idx(x, z) + 1] > 0
 	var r = near_road(x, z)
 	return r != null and r[0] < 6.6 or x > 2457.0 and z > 35.0 and z < 111.0 and x < 3042.0
@@ -120,6 +123,9 @@ func push(p: Vector2, R: float, over := false) -> Array:
 	return [p, hit]
 func shore(p: Vector2, m: float) -> Array:
 	if p.x > 480.0 or room != null: return [p, null]
+	if p.y > 900.0:
+		var k = ist.keep(p, m) if ist != null else null
+		return k if k != null else [p, null]
 	var best = 1e9; var q = null
 	for e in bank:
 		var a = e[2] - e[0]; var b = e[3] - e[1]; var L = a * a + b * b; var t = clampf(((p.x - e[0]) * a + (p.y - e[1]) * b) / (L if L else 1.0), 0, 1); var X = e[0] + a * t; var Z = e[1] + b * t; var d = (p.x - X) ** 2 + (p.y - Z) ** 2

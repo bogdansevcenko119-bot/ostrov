@@ -46,7 +46,7 @@ func old(i): # прежние неподвижные дворники убран
 	elif i == 2 and c is MeshInstance3D: c.mesh = strip(c.mesh, func(v): return v.y > 1.305 and v.y < 1.356 and v.z > 0.775 and v.z < 0.83 and absf(v.x) < 0.56)
 	var f = N.Far
 	if f is MeshInstance3D and f.mesh != null and f.mesh.get_aabb().position.z < -3.6: f.mesh = strip(f.mesh, func(v): return v.z < -3.6)
-func strip(M, bad: Callable) -> ArrayMesh: # сетка без лишних треугольников
+static func strip(M, bad: Callable) -> ArrayMesh: # сетка без лишних треугольников
 	var R := ArrayMesh.new()
 	for s in M.get_surface_count():
 		var A = M.surface_get_arrays(s); var V = A[0]; var I = A[Mesh.ARRAY_INDEX]; var F := PackedByteArray(); F.resize(V.size()); var n = 0

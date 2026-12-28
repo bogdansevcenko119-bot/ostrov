@@ -17,6 +17,8 @@ func stream(k, lp := false) -> AudioStream:
 		else: s.loop = true
 	st[id] = s; return s
 func setup(m):
+	while AudioServer.bus_count > 1: AudioServer.remove_bus(1)
+	while AudioServer.get_bus_effect_count(0): AudioServer.remove_bus_effect(0, 0)
 	g = m; var lim := AudioEffectHardLimiter.new(); lim.ceiling_db = -0.6; lim.pre_gain_db = 5.0; AudioServer.add_bus_effect(0, lim)
 	for q in ["cab", "lo", "sn", "wi", "amb"]: var f := AudioEffectLowPassFilter.new(); f.cutoff_hz = 16000; fx[q] = f
 	for q in ["hi", "as", "sk"]: var f := AudioEffectBandPassFilter.new(); f.cutoff_hz = 1500; f.resonance = 0.4; fx[q] = f
@@ -25,7 +27,7 @@ func setup(m):
 	for i in 14: var p := AudioStreamPlayer.new(); p.bus = "Fx"; add_child(p); pool.append(p)
 	for q in [["r1", "e_r6", "Lo"], ["r2", "e_r6", "Hi"], ["id", "l_eng", "Car"], ["sn", "t_snow", "Snow"], ["as", "t_asph", "Asph"], ["sk", "t_asph", "Skid"], ["wi", "l_wind", "Air"], ["hum", "l_hum", "Amb"], ["wind", "l_wind", "Amb"], ["gust", "l_gust", "Amb"], ["howl", "l_howl", "Amb"], ["ski", "t_snow", "Fx"]]:
 		var p := AudioStreamPlayer.new(); p.stream = stream(q[1], true); p.bus = q[2]; p.volume_db = -80; add_child(p); L[q[0]] = {"p": p, "v": 0.0}
-	for x in [[79, 735], [180, 735], [262, 760], [-215, 712], [-40, 735]]: loop3("l_wave" if x[0] % 2 else "l_wave2", x[0], x[1], 95, 0.42)
+	for x in [[79, 735], [180, 735], [262, 760], [-215, 712], [-40, 735], [-987, 1115], [-1030, 1114], [-590, 1470], [-1400, 1450]]: loop3("l_wave" if x[0] % 2 else "l_wave2", x[0], x[1], 95, 0.42)
 	seq(["cbell"], -15.5, 417, 330, 0.62, 130, 220, 5, 2.1)
 	for x in [[-360, 300], [-300, 620], [-400, 70], [170, 285], [-150, 130]]: seq(["dog0", "dog1"], x[0], x[1], 140, 0.34, 24, 70)
 	for x in [[-3, 380], [-375, -19], [0, 205], [180, 690]]: seq(["crow0", "crow1"], x[0], x[1], 120, 0.22, 20, 60)
@@ -92,7 +94,7 @@ func car(dt):
 	rpm += (t - rpm) * (1 - exp(-dt * (22.0 if sh > 0 else 9.0))); var k = rpm / red; var rt = rpm / 3000 * TN[i]; var ld = 0.25 if sh > 0 else gas; var inn = g.view == 1 and not sled; fx.cab.cutoff_hz = lerpf(fx.cab.cutoff_hz, 1900.0 if inn else 16000.0, 1 - exp(-dt * 10))
 	lv("r1", (0.16 + 0.30 * ld + 0.20 * k) * (0.72 if inn else 0.85), dt, 16, rt); fx.lo.cutoff_hz = 260 + k * 1700 + ld * 1000; lv("r2", (0.03 + 0.16 * ld * k + 0.06 * k) * (0.6 if inn else 1.0), dt, 16, rt); fx.hi.cutoff_hz = 900 + k * 2300
 	lv("id", (0.12 + 0.42 * clampf(1 - (rpm - 900) / 2600, 0, 1)) * (0.65 if inn else 0.9), dt, 10, 0.8 + rpm / 1500 * 0.42)
-	var p = g.focus(); var road = 1.0 if g.w.road(p.x, p.z) and not sled else 0.0; var snow = road < 0.5 or p.x > 1600; var w = clampf(v / 22, 0, 1); lv("sn", (0.10 + 0.42 * pow(w, 0.7)) * (1.1 if road < 0.5 else 0.6) if snow and v > 0.25 else 0.0, dt, 10, 0.55 + w * 0.75); fx.sn.cutoff_hz = 600 + v * 95
+	var p = g.focus(); var road = 1.0 if g.w.road(p.x, p.z) and not sled else 0.0; var snow = (road < 0.5 or p.x > 1600) and not (p.z > 900 and p.x < 440); var w = clampf(v / 22, 0, 1); lv("sn", (0.10 + 0.42 * pow(w, 0.7)) * (1.1 if road < 0.5 else 0.6) if snow and v > 0.25 else 0.0, dt, 10, 0.55 + w * 0.75); fx.sn.cutoff_hz = 600 + v * 95
 	lv("as", 0.40 * w * w + 0.07 * w if road > 0.5 else 0.03 * w, dt, 10, 0.8 + w * 0.5); fx.as.cutoff_hz = 420 + v * 32; lv("wi", pow(clampf((v - 7) / 38, 0, 1), 1.6) * 0.6, dt, 8); fx.wi.cutoff_hz = 320 + v * 26; lv("sk", clampf((absf(c.vl) - 1.1) / 5, 0, 0.36) * (1.0 if not snow else 0.45) if not sled else 0.0, dt, 14, 1.3); fx.sk.cutoff_hz = 800 + v * 9 if not snow else 400
 var T := 0.0
 func ss(a, b, x) -> float: return smoothstep(a, b, x)

@@ -141,6 +141,9 @@ func strike(at: Vector2, f: Vector2, r, k, n) -> bool:
 		if p.hp <= 0 or n == "Kick" and randf() < 0.45: fall(p, f, 2.2)
 		else: p.hit = ["HitA", "HitB", "HitC"][2 if n == "Kick" else 0 if n in ["Jab", "Three", "Hook"] else 1]; p.s = "fight" if p.brave or p.s == "fight" else "hit"; p.cd = randf_range(0.7, 1.2); p.t = 0.45; anim(p, p.hit, 1.15, 0.05, true)
 	return ok
+func boom(at: Vector2): # выстрел: все рядом разбегаются
+	for p in ps:
+		if not p.gone and p.s in ["walk", "idle", "wait", "hit", "fight"] and Vector2(p.o.position.x, p.o.position.z).distance_to(at) < 45: p.s = "walk"; scare(p, at, randf_range(7, 12))
 func push(p: Vector2, r) -> Variant:
 	var o = null
 	for q in ps:

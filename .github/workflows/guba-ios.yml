@@ -56,7 +56,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: guba-godot/export_presets.cfg
+          sparse-checkout: |
+            guba-godot/export_presets.cfg
+            guba-ios
           sparse-checkout-cone-mode: false
           path: src
       - uses: actions/download-artifact@v4
@@ -86,6 +88,20 @@ jobs:
           for k, b in (('CFBundleShortVersionString', 'short_version'), ('CFBundleVersion', 'version')):
               v = re.search(r'^application/' + b + r'="([^"]+)"', t, re.M).group(1); print(k, d.get(k), '->', v); d[k] = v
           plistlib.dump(d, open(f, 'wb'), fmt=plistlib.FMT_BINARY)
+          P
+          # стартовый экран iOS: своя картинка вместо заставки движка
+          pip install --quiet pillow --break-system-packages || pip install --quiet pillow
+          python3 - "$A" src/guba-ios/launch3.jpg <<'P'
+          import sys, os, glob
+          from PIL import Image
+          a = sys.argv[1]; n = 0; im = Image.open(sys.argv[2]).convert('RGB')
+          for f in glob.glob(a + '/**/*.nib', recursive=True) + glob.glob(a + '/**/*.storyboardc/*', recursive=True):
+              if not os.path.isfile(f): continue
+              b = open(f, 'rb').read(); c = b
+              for e in ('ascii', 'utf-16-be', 'utf-16-le'): c = c.replace('SplashImage'.encode(e), 'OnyxImage01'.encode(e))
+              if c != b: open(f, 'wb').write(c); n += 1
+          im.save(a + '/OnyxImage01@3x.png'); im.resize((1748, 804), Image.LANCZOS).save(a + '/OnyxImage01@2x.png'); im.resize((874, 402), Image.LANCZOS).save(a + '/OnyxImage01.png')
+          print('::notice::launch files patched: %d; %s' % (n, [os.path.relpath(x, a) for x in glob.glob(a + '/**/*.storyboardc/*', recursive=True)]))
           P
           file "$A/$(basename "$A" .app)"
           rm -rf "$A/_CodeSignature"
