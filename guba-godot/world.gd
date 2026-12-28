@@ -52,6 +52,7 @@ func buk_floor(x, z) -> float:
 	return 0.0
 func bound(x, z) -> Vector2:
 	if room != null: return Vector2(x, z)
+	if ext != null and z > 734.0 and x < 340.0 and ext.deck_floor(x, z) != null: return Vector2(x, z)
 	if x < 441.0: return Vector2(maxf(x, -590), clampf(z, -245, 734.6))
 	var X = x - OX; var Z = z - OZ
 	if absf(Z - 16.5) < 170: X = minf(X, 372)
@@ -69,7 +70,7 @@ func ad(g, a, b, c, d, m, r):
 func at(g, x, z) -> Array: return g.get(Vector2i(floori(x / GS), floori(z / GS)), [])
 func idx(x, z) -> int:
 	var i = clampi(roundi((x - x0) * 2.0), 0, W - 1); var j = clampi(roundi((z - z0) * 2.0), 0, H - 1); return (j * W + i) * 2
-var room = null; var gate := 0.0
+var ext = null; var van = null; var room = null; var gate := 0.0
 func room_y(x, z) -> float:
 	if room.has("grid"):
 		var G = room.grid; var i = clampi(roundi((x - G.x0) / G.st), 0, int(G.w) - 1); var j = clampi(roundi((z - G.z0) / G.st), 0, int(G.h) - 1); return G.f[j * int(G.w) + i]
@@ -80,6 +81,10 @@ func room_y(x, z) -> float:
 	return room.y
 func floor_at(x, z) -> float:
 	if room != null: return room_y(x, z)
+	if van != null: return van.y + 0.62
+	if ext != null and z > 734.0 and x < 340.0:
+		var q = ext.deck_floor(x, z)
+		if q != null: return q
 	return fl[idx(x, z)] / 50.0 - 0.5 if x < 440.0 else buk_floor(x, z)
 func road(x, z) -> bool:
 	if x < 440.0: return fl[idx(x, z) + 1] > 0

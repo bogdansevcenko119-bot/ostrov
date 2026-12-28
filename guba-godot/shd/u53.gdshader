@@ -1,7 +1,6 @@
 shader_type spatial;
-render_mode cull_back,depth_draw_opaque;
+render_mode cull_back;
 #define MAP
-#define NM
 #define VC
-#define BLEND
+#define MAPEM
 #include "res://shd/uber.gdshaderinc"

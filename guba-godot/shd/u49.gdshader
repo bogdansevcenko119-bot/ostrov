@@ -1,6 +1,6 @@
 shader_type spatial;
-render_mode cull_back;
+render_mode cull_disabled;
 #define MAP
-#define VC
-#define MAPEM
+#define NM
+#define LMAP
 #include "res://shd/uber.gdshaderinc"

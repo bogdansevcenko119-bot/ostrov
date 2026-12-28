@@ -17,9 +17,10 @@ func close(): root.visible = false; g.S.save()
 func build():
 	for c in box.get_children(): c.queue_free()
 	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8); box.add_child(h)
-	for q in [["map", "Карта"], ["set", "Настройки"], ["inv", "Вещи"]]: h.add_child(btn(q[1], func(): tab = q[0]; build(), tab == q[0]))
+	for q in [["map", "Карта"], ["job", "Задания"], ["set", "Настройки"], ["inv", "Вещи"]]: h.add_child(btn(q[1], func(): tab = q[0]; build(), tab == q[0]))
 	var sp := Control.new(); sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(sp); h.add_child(btn("Закрыть", close))
 	if tab == "map": map_tab()
+	elif tab == "job": job_tab()
 	elif tab == "set": set_tab()
 	else: inv_tab()
 func map_tab():
@@ -49,7 +50,7 @@ func tog(p, t, k, d): p.add_child(btn(t + (": да" if g.S.d.set.get(k, d) else 
 func set_tab():
 	var sc := ScrollContainer.new(); sc.size_flags_vertical = Control.SIZE_EXPAND_FILL; box.add_child(sc); var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 6); sc.add_child(v)
 	slider(v, "Быстрота руля", "sr", 0.4, 1.8, 1.0); slider(v, "Угол поворота", "sa", 0.6, 1.4, 1.0); slider(v, "Разгон машин", "acc", 0.4, 1.4, 1.0); slider(v, "Громкость", "vol", 0.0, 1.0, 0.8); slider(v, "Чёткость картинки (ниже — больше FPS)", "res", 0.5, 1.0, 0.85)
-	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8); v.add_child(h); tog(h, "Тени", "shad", true); tog(h, "Метель в горах", "storm", true); tog(h, "Счётчик FPS", "fps", true); tog(h, "Предел 60 FPS", "f60", false)
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8); v.add_child(h); tog(h, "Тени", "shad", true); tog(h, "Метель в горах", "storm", true); tog(h, "Зеркало в салоне", "mir", true); tog(h, "Сугробы", "drift", true); tog(h, "Счётчик FPS", "fps", true); tog(h, "Предел 60 FPS", "f60", false)
 	v.add_child(lab("Звуки: Kenney, SFX Kit by Wyzowl, Freesound (CC0). M5: JUST GAME, Sketchfab, CC BY 4.0, изменена.\nТекстуры Poly Haven (CC0). Шрифт Inter (OFL). Движок Godot (MIT).", 12))
 func inv_tab():
 	var S = g.S; var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 6); box.add_child(v); v.add_child(lab("Деньги: " + S.money(S.d.m), 22)); var n := 0
@@ -57,3 +58,10 @@ func inv_tab():
 	for k in S.d.inv: if g.izm.D.KT.has(k): v.add_child(lab("• %s × %d" % [g.izm.D.KT[k].n, S.d.inv[k]])); n += 1
 	if not n: v.add_child(lab("Пока пусто. Украшения продаются в «ТАВРИИ В», лыжи — в прокате Буковеля."))
 	for k in S.d.best: v.add_child(lab("Рекорд, %s: %d:%02d" % [g.w.B.data.ln[k], int(S.d.best[k]) / 60, int(S.d.best[k]) % 60]))
+
+func job_tab():
+	var F = g.fun; var sc := ScrollContainer.new(); sc.size_flags_vertical = Control.SIZE_EXPAND_FILL; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; box.add_child(sc); var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 7); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sc.add_child(v)
+	for m in F.L:
+		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 12); v.add_child(h); var on = F.cur != null and F.cur.m == m; var t := VBoxContainer.new(); t.add_theme_constant_override("separation", 0); t.size_flags_horizontal = Control.SIZE_EXPAND_FILL; t.add_child(lab(("✓ " if g.S.d.done.get(m.id, 0) else "") + m.n + "  ·  " + g.S.money(m.r), 17)); var l = lab(m.d, 13); l.modulate.a = 0.7; t.add_child(l); h.add_child(t)
+		h.add_child(btn("Отменить" if on else "Начать", func(): if on: F.cur = null; build()
+		else: F.begin(m); close(), not on))

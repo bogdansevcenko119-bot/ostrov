@@ -1,6 +1,6 @@
 extends RefCounted
 # деньги, вещи и сохранение
-var d := {"m": 3000, "ski": 0, "board": 0, "sled": 0, "pass": 0, "tk": 0, "best": {}, "runs": 0, "jk": 0, "hat": 0, "inv": {}, "set": {}}
+var d := {"m": 3000, "ski": 0, "board": 0, "sled": 0, "pass": 0, "tk": 0, "best": {}, "runs": 0, "jk": 0, "hat": 0, "inv": {}, "set": {}, "done": {}}
 const P := "user://save.json"
 func _init():
 	if FileAccess.file_exists(P):

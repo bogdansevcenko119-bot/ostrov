@@ -138,7 +138,7 @@ func acts() -> Array:
 	if (p.z < -25 or p.y > 3) and p.x > -400 and room == 0:
 		if S.d.ski: a.append(["Надеть лыжи", do_ski.bind("ski"), 1])
 		if S.d.board: a.append(["Встать на сноуборд", do_ski.bind("board"), 1])
-		if g.near() < 0: a.append(["Сесть на тюб", tube_on, 0])
+		if g.near() < 0 and (absf(p.x - 190) > 60 or absf(p.z - 426) > 50): a.append(["Сесть на тюб", tube_on, 0])
 	return a
 func eat(n, c): if pay(c, n + ". Приятного аппетита!"): food = {"t": 0.0}; g.play("gls0" if c < 80 else "plate0", -10)
 func enter(k):
@@ -229,7 +229,7 @@ func ski(dt):
 	if air:
 		vy -= 9.81 * dt; p.y += vy * dt; p.x += vel.x * dt; p.z += vel.z * dt; airT += dt; var n = fl(p.x, p.z)
 		if p.y <= n:
-			p.y = n; air = 0; g.play("soft0", -6); var tr = roundi(absf(spin) / PI) * 180; spin = 0
+			p.y = n; air = 0; g.play("soft0", -6); var tr = roundi(absf(spin) / PI) * 180; spin = 0; g.fun.tricks += 1 if tr >= 360 else 0
 			if airT > 0.55: var b = roundi(airT * 60) + tr / 3; earn(b); g.hint(("Вращение %d°. " % tr if tr >= 180 else "") + "Прыжок %.1f с: +%s" % [airT, S.money(b)])
 			vy = 0
 	else:

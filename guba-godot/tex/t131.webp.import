@@ -2,7 +2,7 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ba2xsjedsbws6"
+uid="uid://ck7scf85hbalv"
 path.bptc="res://.godot/imported/t131.webp-74133189916a0e81c1c92b2bb15552e7.bptc.ctex"
 path.astc="res://.godot/imported/t131.webp-74133189916a0e81c1c92b2bb15552e7.astc.ctex"
 metadata={
@@ -24,7 +24,7 @@ compress/lossy_quality=0.8
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=2
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
