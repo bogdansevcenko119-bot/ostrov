@@ -1,6 +1,7 @@
 extends SceneTree
 # собирает город, машины и лес из gen/ в готовые сцены Godot
 var CARM := {}
+var OUTM = RegEx.create_from_string("^Car(Paint|Black|Plast|Flare|Skid|StepBar|Rack|Mesh|Grille\\d?|LampBlack|LampTx|DRL|TailLight|TailGlass|Lens|Exhaust|Plate|Carbon|Accent|Red|Badge|Metal|Glass|GlassDark|Tyre|RimS?|Disc)$|^Kt_")
 var S; var G: PackedByteArray; var M := []; var SH := {}
 func fl(o): return G.slice(o[0], o[0] + o[1]).to_float32_array()
 func v3(o):
@@ -54,7 +55,7 @@ func mat(i):
 	if d.has("MAP") and q.em < 0 and q.e[0] + q.e[1] + q.e[2] > 0: d.append("MAPEM")
 	var scr = q.n in ["CarScreen", "CarCenter", "CarCluster", "CarRear"] and q.map < 0 and q.em < 0
 	if scr: q.c = [0.004, 0.006, 0.01]; q.e = [0.012, 0.03, 0.06]; q.e2 = q.e; q.ei = 1.0; q.ei2 = 1.0
-	if CARM.has(int(i)):
+	if CARM.has(int(i)) and OUTM.search(q.n):
 		d.append("CAR"); P.t_noise = nt("noise"); P.t_snow = nt("n_snow"); P.isgl = 1.0 if q.tr else 0.0
 	if q.get("lm", 0): d.append("LMAP"); P.t_lm = nt("lm")
 	if q.get("pt", 0): d.append("PISTE")

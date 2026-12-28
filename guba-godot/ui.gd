@@ -1,70 +1,82 @@
 extends CanvasLayer
-# кнопки в стиле матового стекла и джойстик
-var g; var R: Control; var B := {}; var fps: Label; var spd: Label; var hint: Label; var joy := -1; var j0 := Vector2.ZERO; var jr: Control; var cams := {}; var pinch := 0.0; var ft := 0.0
+# экран игры: тёмное стекло, тонкие значки, янтарный цвет для главного действия
+const AM := Color("#ffb648"); const INK := Color("#0c1018")
+var g; var R: Control; var B := {}; var hint: Label; var joy := -1; var j0 := Vector2.ZERO; var cams := {}; var taps := {}; var pinch := 0.0; var ft := 0.0; var mini: ColorRect; var mk: Control; var tt := 0.0; var at := 0.0; var list := []; var pills := []; var fd: ColorRect; var sb := {}; var ic := {}; var f: Font; var fm: Font; var photo := 0.0; var jk := 0.0
+func style(c, r, bw := 1.0, bc := Color(1, 1, 1, 0.16)) -> StyleBoxFlat: var s := StyleBoxFlat.new(); s.bg_color = c; s.set_corner_radius_all(int(r)); s.corner_detail = 12; s.set_border_width_all(int(bw)); s.border_color = bc; s.anti_aliasing = true; return s
 func _ready():
-	R = Control.new(); R.set_anchors_preset(Control.PRESET_FULL_RECT); R.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(R); R.draw.connect(draw_)
-	var f = load("res://data/Inter-SemiBold.otf")
-	for q in [["jump", "Прыжок", 46], ["run", "Бег", 40], ["cam", "Камера", 26], ["night", "Ночь", 26], ["hb", "Ручник", 34], ["horn", "Сигнал", 26], ["menu", "Меню", 26]]: B[q[0]] = {"t": q[1], "r": float(q[2]), "p": Vector2.ZERO, "on": -1, "v": true}
-	fps = lab(f, 15); spd = lab(f, 38); hint = lab(f, 17); purse = lab(f, 20); B.f = f; hint.modulate.a = 0
-	mini = Control.new(); mini.custom_minimum_size = Vector2(128, 128); mini.size = Vector2(128, 128); mini.clip_contents = true; mini.mouse_filter = Control.MOUSE_FILTER_IGNORE; R.add_child(mini); mini.draw.connect(draw_mini)
+	R = Control.new(); R.set_anchors_preset(Control.PRESET_FULL_RECT); R.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(R); R.draw.connect(draw_); f = load("res://data/Inter-SemiBold.otf"); fm = load("res://data/Inter-Medium.otf")
+	for q in [["jump", "jump", 88], ["run", "run", 70], ["fist", "fist", 52], ["hb", "hb", 58], ["horn", "horn", 48], ["wip", "wip", 48], ["phone", "phone", 48], ["cam", "eye", 48]]: B[q[0]] = {"i": q[1], "s": float(q[2]), "p": Vector2.ZERO, "on": -1, "v": true, "k": 0.0}
+	for k in ["jump", "run", "fist", "hb", "horn", "wip", "phone", "eye", "gas", "brake", "up", "dn", "x", "back"]: ic[k] = load("res://ui/%s.svg" % k)
+	mini = ColorRect.new(); mini.size = Vector2(124, 124); mini.mouse_filter = Control.MOUSE_FILTER_IGNORE; var m := ShaderMaterial.new(); m.shader = load("res://shd/mini.gdshader"); m.set_shader_parameter("map", load("res://tex/map.webp")); mini.material = m; R.add_child(mini); mk = Control.new(); mk.size = mini.size; mk.mouse_filter = Control.MOUSE_FILTER_IGNORE; mini.add_child(mk); mk.draw.connect(marks); mk.material = null; mk.use_parent_material = false
+	hint = Label.new(); hint.add_theme_font_override("font", f); hint.add_theme_font_size_override("font_size", 16); hint.modulate.a = 0; hint.visible = false; R.add_child(hint)
 	fd = ColorRect.new(); fd.color = Color(0, 0, 0, 0); fd.set_anchors_preset(Control.PRESET_FULL_RECT); fd.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(fd)
-	for k in 2:
-		var s := StyleBoxFlat.new(); s.set_corner_radius_all(19); s.bg_color = Color(0.92, 0.96, 1.0, 0.18) if k == 0 else Color(0.20, 0.52, 1.0, 0.78); s.set_border_width_all(1); s.border_color = Color(1, 1, 1, 0.38); s.shadow_color = Color(0, 0, 0, 0.18); s.shadow_size = 3; s.anti_aliasing = true; psb[k] = s
-func lab(f, s):
-	var l := Label.new(); l.add_theme_font_override("font", f); l.add_theme_font_size_override("font_size", s); l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.5)); l.add_theme_constant_override("shadow_offset_y", 1); R.add_child(l); return l
+	sb.a = style(AM, 26, 0); sb.d = style(Color(0.04, 0.06, 0.10, 0.52), 24); sb.h = style(Color(0.04, 0.06, 0.10, 0.72), 18, 0)
 func safe():
-	var s = R.size; var w = Vector2(DisplayServer.window_get_size()); var a = DisplayServer.get_display_safe_area(); var k = s.x / maxf(w.x, 1); if OS.get_name() != "iOS": return Rect2(Vector2.ZERO, s)
-	return Rect2(Vector2(a.position) * k, Vector2(a.size) * k)
+	var s = R.size; if OS.get_name() != "iOS": return Rect2(Vector2.ZERO, s)
+	var w = Vector2(DisplayServer.window_get_size()); var a = DisplayServer.get_display_safe_area(); var k = s.x / maxf(w.x, 1); return Rect2(Vector2(a.position) * k, Vector2(a.size) * k)
 func _process(dt):
-	ft = lerpf(ft, dt, 0.05) if ft > 0 else dt; var A = safe(); var dv = g.mode == "drive"; var e = A.end
-	B.jump.p = e - Vector2(84, 92); B.run.p = e - Vector2(190, 66); B.hb.p = e - Vector2(284, 58); B.cam.p = Vector2(e.x - 44, A.position.y + 44); B.night.p = B.cam.p - Vector2(66, 0); B.menu.p = B.cam.p - Vector2(132, 0); B.horn.p = B.cam.p - Vector2(198, 0)
-	var sl = g.mode in ["ski", "tube", "sled"]; var dn = g.mode == "drone"; B.jump.t = "Выше" if dn else "Газ" if dv or g.mode == "sled" else "Прыжок"; B.run.t = "Ниже" if dn else "Тормоз" if dv or sl else "Бег"; B.night.t = "День" if g.nt > 0.5 else "Ночь"
-	B.hb.v = dv; B.horn.v = dv; var s = not g.mode in ["seq", "busy"]; B.jump.v = s; B.run.v = s
+	ft = lerpf(ft, dt, 0.05) if ft > 0 else dt; var A = safe(); var e = Vector2(minf(A.end.x, R.size.x - 16), R.size.y - 8); var tl = Vector2(maxf(A.position.x, 14), 10); var dv = g.mode == "drive"; var dn = g.mode == "drone"; var sl = g.mode in ["ski", "tube", "sled"]
+	var mo = g.menu != null and g.menu.root.visible; photo = maxf(0, photo - dt); R.visible = not mo and photo <= 0
+	B.jump.p = e - Vector2(70, 72); B.run.p = e - Vector2(162, 54); B.hb.p = e - Vector2(238, 48); B.fist.p = e - Vector2(236, 46); B.cam.p = Vector2(e.x - 38, tl.y + 28); B.phone.p = B.cam.p - Vector2(60, 0); B.horn.p = B.phone.p - Vector2(60, 0); B.wip.p = B.horn.p - Vector2(60, 0)
+	B.jump.i = "up" if dn else "gas" if dv or g.mode == "sled" else "jump"; B.run.i = "dn" if dn else "brake" if dv or sl else "run"; var s = not g.mode in ["seq", "busy"]; B.jump.v = s; B.run.v = s; B.hb.v = dv; B.horn.v = dv; B.wip.v = dv; B.fist.v = g.mode == "foot" and not g.fun.skt
 	g.gas = 1.0 if (dv or dn or g.mode == "sled") and B.jump.on >= 0 else 0.0; g.brake = 1.0 if (dv or dn or sl) and B.run.on >= 0 else 0.0; g.hb = dv and B.hb.on >= 0; g.run = g.mode == "foot" and B.run.on >= 0
-	fps.position = A.position + Vector2(18, 40); fps.text = "%d FPS" % roundi(1.0 / maxf(ft, 1e-4)); var v = absf(g.cars[g.ci].vf) if dv else g.sp; spd.visible = dv or sl; spd.text = "%d км/ч" % roundi(v * 3.6); spd.position = Vector2(R.size.x / 2 - spd.size.x / 2, e.y - 64)
-	purse.text = g.S.money(g.S.d.m) + (" · скипас" if g.S.d["pass"] else " · билеты: %d" % g.S.d.tk if g.S.d.tk > 0 else ""); purse.position = A.position + Vector2(18, 10)
-	tt -= dt; hint.modulate.a = clampf(tt * 2, 0, 1); hint.size.x = 0; hint.position = Vector2(R.size.x / 2 - hint.size.x / 2, A.position.y + (210 if g.fun.ms else 60))
-	at -= dt
+	for k in B: B[k].k = move_toward(B[k].k, 1.0 if B[k].on >= 0 else 0.0, dt * 9)
+	jk = move_toward(jk, 1.0 if joy >= 0 else 0.0, dt * 6); tt -= dt; hint.modulate.a = clampf(tt * 3, 0, 1); at -= dt
 	if at <= 0: at = 0.15; list = g.acts() if g.mode != "seq" else []
-	fps.visible = g.opt("fps", true); mini.queue_redraw(); mini.position = A.position + Vector2(18, 68); mini.visible = g.w.room == null; pills.clear(); var y = e.y - 170
-	for i in list.size():
-		var q = list[i]; var ww = B.f.get_string_size(q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 34; var c = i / 5; pills.append([Rect2(e.x - 24 - ww - c * 250, y - (i % 5) * 46, ww, 38), q])
-	R.queue_redraw()
-	fd.color.a = 0.0 if g.fadeq == null else clampf(g.fadeq.t / 0.3, 0, 1) if g.fadeq.t < 0.45 else clampf((0.9 - g.fadeq.t) / 0.4, 0, 1)
-var mini: Control; var purse: Label; var tt := 0.0; var at := 0.0; var list := []; var pills := []; var fd: ColorRect; var psb := {}
+	pills.clear(); var y = e.y - 158; var L = list.filter(func(q): return q[2]) + list.filter(func(q): return not q[2])
+	for i in L.size(): var q = L[i]; var w = f.get_string_size(q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 38; pills.append([Rect2(e.x - 20 - w - (i / 4) * 268, y - (i % 4) * 50, w, 42), q])
+	mini.visible = g.w.room == null; mini.position = tl
+	if mini.visible: var p = g.focus(); var m = mini.material; var z = 98.0 if not dv else 150.0; m.set_shader_parameter("c", (Vector2(p.x, p.z) - g.menu.M0) / g.menu.MS); m.set_shader_parameter("sc", Vector2(z, z) / g.menu.MS); m.set_shader_parameter("a", -g.yaw); m.set_shader_parameter("hp", g.S.d.hp / 100.0); m.set_shader_parameter("fd", g.S.d.food / 100.0); mk.queue_redraw()
+	R.queue_redraw(); fd.color.a = 0.0 if g.fadeq == null else clampf(g.fadeq.t / 0.3, 0, 1) if g.fadeq.t < 0.45 else clampf((0.9 - g.fadeq.t) / 0.4, 0, 1)
 func toast(t): hint.text = t; tt = clampf(t.length() * 0.075, 2.5, 7)
-func glass(p, r, on):
-	R.draw_circle(p + Vector2(0, 2), r + 1, Color(0, 0, 0, 0.16), true, -1, true); R.draw_circle(p, r, Color(0.92, 0.96, 1.0, 0.42 if on else 0.17), true, -1, true); R.draw_arc(p, r - 0.8, 0, TAU, 64, Color(1, 1, 1, 0.34), 1.4, true); R.draw_arc(p, r - 2.2, PI * 1.08, PI * 1.62, 24, Color(1, 1, 1, 0.5), 1.6, true)
+func txt(s, p, z, c := Color.WHITE, al := 0, ft_ = null): var q = f if ft_ == null else ft_; var w = q.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x; p.x -= w * al * 0.5; R.draw_string(q, p + Vector2(0, 1), s, HORIZONTAL_ALIGNMENT_LEFT, -1, z, Color(0, 0, 0, 0.45 * c.a)); R.draw_string(q, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, z, c); return w
 func draw_():
+	var A = safe(); var x0 = maxf(A.position.x, 14) + (138 if mini.visible else 4); var y0 = 32.0
+	txt(g.S.money(g.S.d.m), Vector2(x0, y0), 22); y0 += 20
+	var ex = "Скипас" if g.S.d["pass"] else "Билеты: %d" % g.S.d.tk if g.S.d.tk > 0 else ""; if g.opt("fps", true): ex = "%d FPS" % roundi(1.0 / maxf(ft, 1e-4)) + ("   " + ex if ex != "" else "")
+	if ex != "": txt(ex, Vector2(x0, y0), 13, Color(1, 1, 1, 0.75), 0, fm); y0 += 12
+	if g.fun.otxt != "": var w = f.get_string_size(g.fun.otxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x; R.draw_style_box(sb.h, Rect2(x0 - 4, y0, w + 40, 34)); R.draw_circle(Vector2(x0 + 12, y0 + 17), 5, AM, true, -1, true); R.draw_string(f, Vector2(x0 + 26, y0 + 22), g.fun.otxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color.WHITE)
 	for k in B:
-		if k == "f": continue
 		var b = B[k]; if not b.v: continue
-		glass(b.p, b.r, b.on >= 0); var z = 15 if b.r > 30 else 11; var s = B.f.get_string_size(b.t, HORIZONTAL_ALIGNMENT_LEFT, -1, z); R.draw_string(B.f, b.p + Vector2(-s.x / 2, z * 0.36), b.t, HORIZONTAL_ALIGNMENT_LEFT, -1, z, Color.WHITE)
-	for q in pills: R.draw_style_box(psb[1 if q[1][2] else 0], q[0]); R.draw_string(B.f, q[0].position + Vector2(17, 25), q[1][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE)
-	if g.fun.otxt != "":
-		var os = B.f.get_string_size(g.fun.otxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 16); var op = Vector2(safe().position.x + 160, safe().position.y + 14 + ([0, 118, 160][g.fun.ms])); R.draw_style_box(psb[0], Rect2(op, Vector2(os.x + 32, 34))); R.draw_string(B.f, op + Vector2(16, 23), g.fun.otxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("#ffe08a"))
-	if g.fun.ms == 1 or g.fun.ms == 2 and not g.scr.has.has(g.ci):
-		var mw = Vector2(300, 107) if g.fun.ms == 1 else Vector2(420, 150); var mp = Vector2(R.size.x / 2 - mw.x / 2, 8); R.draw_rect(Rect2(mp - Vector2(4, 4), mw + Vector2(8, 8)), Color(0.05, 0.06, 0.08, 0.95)); R.draw_set_transform(Vector2(mp.x + mw.x, mp.y), 0, Vector2(-1, 1)); R.draw_texture_rect(g.fun.sv.get_texture(), Rect2(Vector2.ZERO, mw), false); R.draw_set_transform(Vector2.ZERO)
-	if hint.modulate.a > 0.01: psb[0].bg_color.a = 0.0; var hs := StyleBoxFlat.new(); hs.set_corner_radius_all(14); hs.bg_color = Color(0.05, 0.08, 0.13, 0.5 * hint.modulate.a); R.draw_style_box(hs, Rect2(hint.position - Vector2(16, 7), hint.size + Vector2(32, 14))); psb[0].bg_color.a = 0.18
-	var c = j0 if joy >= 0 else Vector2(safe().position.x + 118, R.size.y - 112); glass(c, 62, false); glass(c + g.inp * 46, 27, joy >= 0)
+		var s = b.s * (1 - 0.07 * b.k); var act = k == "jump"; var q = Rect2(b.p - Vector2(s, s) / 2, Vector2(s, s)); var st = style(AM.lerp(Color.WHITE, 0.25 * b.k) if act else Color(0.04, 0.06, 0.10, 0.50).lerp(Color(1, 1, 1, 0.85), b.k), s * 0.36, 0 if act else 1); if act: st.bg_color.a = 0.92
+		if k == "wip" and g.cab.working(): st.border_color = AM; st.border_width_left = 2; st.border_width_right = 2; st.border_width_top = 2; st.border_width_bottom = 2
+		R.draw_style_box(st, q); var z = s * (0.50 if act else 0.52); R.draw_texture_rect(ic[b.i], Rect2(b.p - Vector2(z, z) / 2, Vector2(z, z)), false, INK if act else Color.WHITE.lerp(INK, b.k))
+		if k == "phone" and g.life.due(): R.draw_circle(b.p + Vector2(17, -17), 6, Color("#ff5a4d"), true, -1, true)
+	for q in pills: R.draw_style_box(sb.a if q[1][2] else sb.d, q[0]); R.draw_string(f, q[0].position + Vector2(19, 27), q[1][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, INK if q[1][2] else Color.WHITE)
+	if g.mode == "drive" and not (g.view == 1 and g.scr.has.has(g.ci)) or g.mode in ["ski", "tube", "sled"]: dial()
+	if g.fun.ms == 2 and not g.scr.has.has(g.ci): var mw = Vector2(384, 216); var mp = Vector2(R.size.x / 2 - mw.x / 2, 10); R.draw_style_box(style(INK, 14, 0), Rect2(mp - Vector2(5, 5), mw + Vector2(10, 10))); R.draw_set_transform(Vector2(mp.x + mw.x, mp.y), 0, Vector2(-1, 1)); R.draw_texture_rect(g.fun.sv.get_texture(), Rect2(Vector2.ZERO, mw), false); R.draw_set_transform(Vector2.ZERO)
+	if hint.modulate.a > 0.01: var w = f.get_string_size(hint.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x; var o = Vector2(R.size.x / 2, 96 if g.fun.ms != 2 or g.scr.has.has(g.ci) else 250); sb.h.bg_color.a = 0.78 * hint.modulate.a; R.draw_style_box(sb.h, Rect2(o.x - w / 2 - 22, o.y - 24, w + 44, 38)); sb.h.bg_color.a = 0.72; R.draw_string(f, Vector2(o.x - w / 2, o.y + 1), hint.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1, hint.modulate.a))
+	if g.mode in ["seq", "busy"] and g.fun.on != "swing": return
+	var c = j0 if joy >= 0 else Vector2(maxf(A.position.x, 14) + 104, R.size.y - 100); R.draw_arc(c, 58, 0, TAU, 72, Color(1, 1, 1, 0.16 + 0.22 * jk), 2.0, true); R.draw_circle(c, 57, Color(0.04, 0.06, 0.10, 0.22), true, -1, true); var k = c + g.inp * 44; R.draw_circle(k, 25, Color(1, 1, 1, 0.80 if joy >= 0 else 0.42), true, -1, true)
+	if g.inp.length() > 0.3: var d = g.inp.normalized(); var a = d.angle(); R.draw_arc(c, 58, a - 0.45, a + 0.45, 24, AM, 4.0, true)
+func dial(): # спидометр дугой внизу
+	var v = absf(g.cars[g.ci].vf) if g.mode == "drive" else g.sp if g.mode != "sled" else absf(g.buk.SL.v); var top = (g.cars[g.ci].K.top if g.mode == "drive" else 28.0); var c = Vector2(R.size.x / 2, R.size.y - 34); var r = 66.0; var k = clampf(v / top, 0, 1)
+	R.draw_arc(c, r, PI * 1.02, PI * 1.98, 64, Color(0.04, 0.06, 0.10, 0.45), 9, true); R.draw_arc(c, r, PI * 1.02, PI * 1.98, 64, Color(1, 1, 1, 0.20), 4, true); if k > 0.005: R.draw_arc(c, r, PI * 1.02, PI * (1.02 + 0.96 * k), 64, AM if k < 0.82 else Color("#ff5a4d"), 5, true)
+	txt(str(roundi(v * 3.6)), c + Vector2(0, 0), 40, Color.WHITE, 1); txt("км/ч", c + Vector2(0, 18), 13, Color(1, 1, 1, 0.75), 1, fm)
+func pt(d: Vector2, z) -> Vector2: var y = g.yaw; var fw = Vector2(-sin(y), -cos(y)); var rt = Vector2(-fw.y, fw.x); return Vector2(d.dot(rt), -d.dot(fw)) * z
+func marks():
+	var p = g.focus(); var o = Vector2(p.x, p.z); var z = 53.0 / (98.0 if g.mode != "drive" else 150.0); var c = mk.size / 2
+	for t in g.life.npc: if t.o.visible: var q = pt(t.p - o, z); if q.length() < 50: mk.draw_circle(c + q, 2, Color(1, 1, 1, 0.75), true, -1, true)
+	for t in g.cars: var q = pt(Vector2(t.o.position.x, t.o.position.z) - o, z); if q.length() < 50: mk.draw_circle(c + q, 3.4, AM, true, -1, true)
+	for w in [[g.menu.way, "#ff5a4d"], [g.fun.goal, "#ffb648"]]: if w[0] != null: var q = c + pt(w[0] - o, z).limit_length(49); mk.draw_circle(q, 6.5, INK, true, -1, true); mk.draw_circle(q, 5, Color(w[1]), true, -1, true)
+	var n = c + pt(Vector2(0, -1), 1).normalized() * 47; mk.draw_string(f, n + Vector2(-5, 5), "С", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
+	var a = pt(Vector2(sin(g.heading()), cos(g.heading())), 1).normalized(); var s = Vector2(-a.y, a.x); mk.draw_colored_polygon(PackedVector2Array([c + a * 10, c - a * 7 + s * 7, c - a * 3, c - a * 7 - s * 7]), Color.WHITE)
 func _input(e):
 	if g.menu and g.menu.root.visible: return
 	if e is InputEventScreenTouch:
 		if e.pressed:
-			for q in pills:
-				if q[0].grow(5).has_point(e.position): g.play("ui", -10); q[1][1].call(); at = 0; return
-			for k in B:
-				if k == "f": continue
-				var b = B[k]
-				if b.v and b.p.distance_to(e.position) < b.r + 8: b.on = e.index; hit(k); return
-			if e.position.x < R.size.x * 0.42 and e.position.y > R.size.y * 0.3 and joy < 0: joy = e.index; j0 = e.position; return
-			cams[e.index] = e.position
+			for q in pills: if q[0].grow(4).has_point(e.position): g.play("ui", -10); q[1][1].call(); at = 0; return
+			for k in B: if B[k].v and B[k].p.distance_to(e.position) < B[k].s * 0.5 + 9: B[k].on = e.index; hit(k); return
+			if mini.visible and e.position.distance_to(mini.position + mini.size / 2) < 62: g.play("ui", -10); g.menu.open("map"); return
+			if e.position.x < R.size.x * 0.42 and e.position.y > R.size.y * 0.32 and joy < 0: joy = e.index; j0 = e.position; taps[e.index] = [e.position, Time.get_ticks_msec()]; return
+			cams[e.index] = e.position; taps[e.index] = [e.position, Time.get_ticks_msec()]
 		else:
-			for k in B: if k != "f" and B[k].on == e.index: B[k].on = -1
+			for k in B: if B[k].on == e.index: B[k].on = -1
 			if e.index == joy: joy = -1; g.inp = Vector2.ZERO
-			cams.erase(e.index); pinch = 0.0
+			if taps.has(e.index) and taps[e.index][0].distance_to(e.position) < 14 and Time.get_ticks_msec() - taps[e.index][1] < 350: g.touch.tap(e.position)
+			taps.erase(e.index); cams.erase(e.index); pinch = 0.0
 	elif e is InputEventScreenDrag:
-		if e.index == joy: var d = (e.position - j0) / 46.0; g.inp = d.limit_length(1.0)
+		if e.index == joy: g.inp = ((e.position - j0) / 46.0).limit_length(1.0)
 		elif cams.has(e.index):
 			cams[e.index] = e.position
 			if cams.size() == 2:
@@ -77,14 +89,8 @@ func _input(e):
 func hit(k):
 	match k:
 		"jump": if g.mode in ["foot", "ski", "tube"]: g.jump()
-		"menu": g.play("ui", -10); g.menu.open()
+		"phone": g.play("ui", -10); g.menu.open("home")
 		"cam": g.play("ui", -10); g.zoom()
-		"night": g.play("ui", -10); g.nt = 1.0 - g.nt
 		"horn": g.play("horn", -8)
-
-func draw_mini():
-	var p = g.focus(); var z = 0.55; var c = Vector2(64, 64); var T = load("res://tex/map.webp"); mini.draw_texture_rect(T, Rect2((g.menu.M0 - Vector2(p.x, p.z)) * z + c, g.menu.MS * z), false); mini.draw_rect(Rect2(Vector2.ZERO, Vector2(128, 128)), Color(1, 1, 1, 0.5), false, 2.0)
-	for q in g.cars: mini.draw_circle((Vector2(q.o.position.x - p.x, q.o.position.z - p.z)) * z + c, 3, Color("#ff9d2e"), true, -1, true)
-	if g.menu.way != null: mini.draw_circle(((g.menu.way - Vector2(p.x, p.z)) * z).limit_length(60) + c, 4.5, Color("#ff3b4e"), true, -1, true)
-	if g.fun.goal != null: mini.draw_circle(((g.fun.goal - Vector2(p.x, p.z)) * z).limit_length(60) + c, 5, Color("#ffc83a"), true, -1, true)
-	var a = g.heading(); var d = Vector2(sin(a), cos(a)); var n = Vector2(-d.y, d.x); mini.draw_colored_polygon(PackedVector2Array([c + d * 9, c - d * 6 + n * 6, c - d * 3, c - d * 6 - n * 6]), Color("#0a63ff"))
+		"wip": g.cab.toggle()
+		"fist": g.touch.punch()

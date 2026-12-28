@@ -225,7 +225,7 @@ func acts() -> Array:
 		var q = vl(p.x, p.z)
 		if q.x < 0.1 and q.y > 0.45 and q.y < 1.65: a.append(["Выйти", van_go.bind(0), 1])
 		if q.y < -0.75: a.append(["Поспать", func(): g.fade(func(): g.nt = 0.0; g.mood(0.0); g.hint("Выспался. Утро")), 1])
-		if q.y > -0.8 and q.y < 1.0 and q.x > 0.02: a.append(["Приготовить поесть", func(): g.buk.food = {"t": 0.0}; g.play("plate0", -8); g.hint("Горячий чай и яичница"), 1])
+		if q.y > -0.8 and q.y < 1.0 and q.x > 0.02: a.append(["Приготовить поесть", func(): g.buk.food = {"t": 0.0}; g.life.eat(60); g.play("plate0", -8); g.hint("Горячий чай и яичница"), 1])
 		return a
 	if g.mode == "drive":
 		if on_deck(g.focus().x, g.focus().z) and F.s == 0: a.append(["Отплыть", sail, 1])
@@ -246,14 +246,11 @@ func acts() -> Array:
 	if d != null: a.append(["Хватит копать" if sh_on else "Копать", func(): sh_on = not sh_on, 1] if S.d.get("sh", 0) else ["Нужна лопата", func(): g.hint("Лопата есть в «ТАВРИИ В» за 350 ₴ или у джипа"), 0])
 	for i in g.cars.size():
 		var c = g.cars[i]; if c.o.position.distance_to(p) > 4.6: continue
-		var l = (p - c.o.position).rotated(Vector3.UP, -c.o.rotation.y); var b = ""; var bd = 1.35
-		for k in PZ: if c.K.open.has(k): var r = (Vector2(l.x, l.z) - PZ[k]).length(); if r < bd: bd = r; b = k
-		if b != "": a.append([("Закрыть " if c.op.get(b, Vector2.ZERO).y > 0.5 else "Открыть ") + RU[b], func(): var o = c.op.get(b, Vector2.ZERO); o.y = 1.0 - o.y; c.op[b] = o; g.hero.shot("Lift" if b in ["Hood", "Trunk"] else "Reach"); g.play("latch", -8), 0])
+		var l = (p - c.o.position).rotated(Vector3.UP, -c.o.rotation.y)
 		if i == 2:
 			if not S.d.get("sh", 0): a.append(["Взять лопату с джипа", func(): S.d.sh = 1; S.save(); g.play("tin0", -8); g.hint("Лопата у тебя. У сугроба нажми «Копать»"), 0])
 			if absf(l.x) < 1.6 and l.z > 1.9: a.append(["Снять отвал" if S.d.get("pl", 0) else "Поставить отвал", func(): S.d.pl = 0 if S.d.get("pl", 0) else 1; plough.visible = S.d.pl > 0; S.save(); g.play("meth0", -8); g.hint("Отвал стоит. Теперь джип сдвигает сугробы" if S.d.pl else "Отвал снят"), 0])
 		break
-	if g.near() < 0 and a.is_empty() and p.x < 9000: a.append(["Запустить дрон", drone_go, 0])
 	return a
 func sail(): F.s = 1; F.t = 0.0; F.d = 0.0; F.v = 0.0; g.play("horn", -2, 0.35); g.hint("Паром отходит. Можно выйти из машины и подняться наверх")
 func step(dt):

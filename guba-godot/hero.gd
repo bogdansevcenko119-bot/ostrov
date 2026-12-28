@@ -69,3 +69,14 @@ func keep(B: String, q: Quaternion): # стопа держит заданный 
 func rot(B: String) -> Quaternion: return xf().basis.get_rotation_quaternion() * sk.get_bone_global_pose(bn(B)).basis.get_rotation_quaternion()
 func pos(B: String) -> Vector3: return xf() * sk.get_bone_global_pose(bn(B)).origin
 func low(c, back := 0.0): var b = bn("hips"); var s = sk.global_transform.basis.get_scale().x; sk.set_bone_pose_position(b, sk.get_bone_pose_position(b) + (sk.get_bone_global_pose(sk.get_bone_parent(b)).affine_inverse().basis if sk.get_bone_parent(b) >= 0 else Basis()) * (xf().basis.inverse() * Vector3(0, -c, -back)))
+
+# второй персонаж: другая внешность на тех же костях
+var ski := 0; var alt := []
+func skin(i):
+	ski = i; var base = find_child("WinterHeroMesh", true, false)
+	if i == 1 and alt.is_empty():
+		var s = load("res://danubiy.glb").instantiate()
+		for o in s.find_children("*", "MeshInstance3D", true, false): var q := MeshInstance3D.new(); q.mesh = o.mesh; q.skin = o.skin; q.extra_cull_margin = 2.0; sk.add_child(q); q.skeleton = NodePath(".."); alt.append(q)
+		s.free()
+	base.visible = i == 0
+	for q in alt: q.visible = i == 1

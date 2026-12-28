@@ -54,6 +54,9 @@ uniform float isgl = 0.0;
 instance uniform float i_snow = 0.0;
 instance uniform float i_dirt = 0.0;
 instance uniform float i_y = 0.0;
+instance uniform float i_in = 0.0;
+instance uniform vec4 i_p = vec4(0.0);
+instance uniform vec2 i_w = vec2(0.0);
 varying vec3 lP;
 varying vec3 wN;
 varying float hY;
@@ -208,7 +211,7 @@ void fragment() {
 #endif
 #endif
 #ifdef CAR
-	if (i_snow + i_dirt > 0.002) {
+	if (i_snow + i_dirt + i_w.x + i_w.y > 0.002) {
 		float q1 = texture(t_noise, lP.xz * 1.9 / 64.0 + lP.y * 0.02).r * 0.55 + texture(t_noise, (lP.xz + lP.yx) * 6.3 / 64.0).r * 0.45;
 		float q2 = texture(t_noise, vec2(lP.z, lP.y) * 3.1 / 64.0).r * 0.6 + texture(t_noise, vec2(lP.z + lP.x, lP.y) * 13.0 / 64.0).r * 0.4;
 		float dk = i_dirt * smoothstep(1.05, 0.10, hY + (q2 - 0.5) * 0.7) * smoothstep(0.9, 0.2, wN.y) * (0.55 + 0.6 * q2);
@@ -218,6 +221,23 @@ void fragment() {
 		float sd = smoothstep(0.55, 0.95, q2 + i_snow * 0.25) * 0.55 * step(-0.3, wN.y);
 		float sw = clamp(max(up, sd) * smoothstep(1.02 - i_snow * 1.05, 1.18 - i_snow * 1.05, q1 + 0.12), 0.0, 1.0) * step(0.002, i_snow);
 		sw *= mix(1.0, 0.72, isgl);
+		// в салоне снега нет, он только на стекле и капоте
+		sw *= 1.0 - i_in * (1.0 - isgl);
+		dk *= 1.0 - i_in * (1.0 - isgl);
+		if (isgl > 0.5 && i_p.z > 0.0 && lP.z > 0.2 && lP.y > i_p.x - 0.03 && abs(lP.x) < 0.95) {
+			float sl = length(lP.yz - i_p.xy);
+			float inw = 0.0;
+			for (int i = 0; i < 2; i++) {
+				vec2 d = vec2(lP.x - (i == 0 ? i_p.w : i_p.w - i_p.z - 0.05), sl - 0.02);
+				float r = length(d);
+				float a = atan(d.y, d.x);
+				inw = max(inw, step(1.22, a) * step(a, 3.12) * smoothstep(i_p.z, i_p.z - 0.012, r));
+			}
+			float cv = mix(i_w.x, i_w.y, inw);
+			float q3 = texture(t_noise, (lP.xy + vec2(lP.z, 0.0)) * 21.0 / 64.0).r * 0.5 + texture(t_noise, lP.xy * 67.0 / 64.0 + 0.3).r * 0.5;
+			sw = smoothstep(1.0 - cv * 1.05, 1.16 - cv * 1.05, q3 + 0.10) * step(0.004, cv) * 0.94;
+			dk *= 1.0 - inw;
+		}
 		vec3 sc = texture(t_snow, lP.xz * 1.6 + lP.y).rgb * vec3(0.86, 0.875, 0.90);
 		c.rgb = mix(c.rgb, sc, sw);
 		c.a = mix(c.a, 1.0, max(sw, dk * 0.7));

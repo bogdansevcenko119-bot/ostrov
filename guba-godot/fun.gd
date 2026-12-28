@@ -212,11 +212,16 @@ func quest(dt):
 	beacon.visible = goal != null and w.room == null
 	if goal != null: beacon.position = Vector3(p[0], (w.floor_at(p[0], p[1]) if d < 400 else 0.0) + 29, p[1]); var k = clampf(d / 90, 1, 6); beacon.scale = Vector3(k, 1.0 + (k - 1) * 0.5, k)
 # ---------- зеркало
-var ms := 0
+var ms := 0; var rt := 0.0
 func mirror():
-	var v = g.mode == "drive" and g.view == 1 and g.opt("mir", true); ms = 0 if not v and not (g.mode == "drive" and g.view == 1) else 2 if g.cars[g.ci].vf < -0.3 else 1 if v else 0; v = ms > 0; var sz = Vector2i(640, 360) if ms == 2 else Vector2i(420, 150); if v and sv.size != sz: sv.size = sz
+	var c1 = g.cars[g.ci]; var v = g.mode == "drive" and g.view == 1
+	if v and c1.vf < -0.25: rt = 1.6
+	else: rt = maxf(0, rt - g.dt_)
+	if v and c1.vf > 3.0: rt = 0.0
+	v = v and rt > 0; ms = 2 if v else 0; var sz = Vector2i(640, 360)
+	if v and sv.size != sz: sv.size = sz
 	mk += 1
-	if v and mk % 2 == 0: var c = g.cars[g.ci].o; mc.global_transform = c.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, 1.25 if ms == 1 else 0.85, -2.75)); mc.rotate_object_local(Vector3.RIGHT, -0.02 if ms == 1 else -0.34); mc.fov = 30.0 if ms == 1 else 80.0; sv.render_target_update_mode = SubViewport.UPDATE_ONCE
+	if v: var c = g.cars[g.ci].o; mc.global_transform = c.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, 1.25 if ms == 1 else 0.85, -2.75)); mc.rotate_object_local(Vector3.RIGHT, -0.02 if ms == 1 else -0.34); mc.fov = 30.0 if ms == 1 else 80.0; sv.render_target_update_mode = SubViewport.UPDATE_ONCE
 func step(dt):
 	if on == "kino": g.hero.position = Vector3(-265.5 - st.x, w.floor_at(-265.5 - st.x, 142.5 - st.y - 0.35) + 0.10, 142.5 - st.y - 0.02); g.hero.rotation = Vector3.ZERO
 	pol(dt); race(dt); quest(dt); mirror()

@@ -74,7 +74,7 @@ func people(dt):
 func pay(c, t) -> bool:
 	if S.d.m < c: g.hint("Не хватает денег: нужно %s. Заработай на спусках" % S.money(c)); return false
 	S.d.m -= c; S.save(); g.play("cash", -8); g.hint(t); return true
-func earn(c): S.d.m += c; S.save(); g.play("coin", -8)
+func earn(c): S.d.m += c; S.d.xp += 5 + c / 60.0; S.save(); g.play("coin", -8)
 func by(k, R := 2.6) -> bool:
 	var D = B.data.door.get(k)
 	if D == null: return false
@@ -141,7 +141,7 @@ func acts() -> Array:
 		if S.d.board: a.append(["Встать на сноуборд", do_ski.bind("board"), 1])
 		if g.near() < 0 and (absf(p.x - 190) > 60 or absf(p.z - 426) > 50): a.append(["Сесть на тюб", tube_on, 0])
 	return a
-func eat(n, c): if pay(c, n + ". Приятного аппетита!"): food = {"t": 0.0}; g.play("gls0" if c < 80 else "plate0", -10)
+func eat(n, c): if pay(c, n + ". Приятного аппетита!"): food = {"t": 0.0}; g.life.eat(15 if c < 80 else 45); g.play("gls0" if c < 80 else "plate0", -10)
 func enter(k):
 	g.fade(func():
 		var p; var was = room; room = k; rent.visible = k == 1; minside.visible = k == 2; g.play("softh0", -8); g.flakes.emitting = k == 0
