@@ -50,11 +50,13 @@ func tog(p, t, k, d): p.add_child(btn(t + (": да" if g.S.d.set.get(k, d) else 
 func set_tab():
 	var sc := ScrollContainer.new(); sc.size_flags_vertical = Control.SIZE_EXPAND_FILL; box.add_child(sc); var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 6); sc.add_child(v)
 	slider(v, "Быстрота руля", "sr", 0.4, 1.8, 1.0); slider(v, "Угол поворота", "sa", 0.6, 1.4, 1.0); slider(v, "Разгон машин", "acc", 0.4, 1.4, 1.0); slider(v, "Громкость", "vol", 0.0, 1.0, 0.8); slider(v, "Чёткость картинки (ниже — больше FPS)", "res", 0.5, 1.0, 0.85)
-	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8); v.add_child(h); tog(h, "Тени", "shad", true); tog(h, "Метель в горах", "storm", true); tog(h, "Зеркало в салоне", "mir", true); tog(h, "Сугробы", "drift", true); tog(h, "Счётчик FPS", "fps", true); tog(h, "Предел 60 FPS", "f60", false)
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8); v.add_child(h); tog(h, "Тени", "shad", true); tog(h, "Метель в горах", "storm", true); tog(h, "Зеркало в салоне", "mir", true); tog(h, "Поломки", "dmg", true); tog(h, "Сугробы", "drift", true); tog(h, "Счётчик FPS", "fps", true); tog(h, "Предел 60 FPS", "f60", false)
 	v.add_child(lab("Звуки: Kenney, SFX Kit by Wyzowl, Freesound (CC0). M5: JUST GAME, Sketchfab, CC BY 4.0, изменена.\nТекстуры Poly Haven (CC0). Шрифт Inter (OFL). Движок Godot (MIT).", 12))
 func inv_tab():
 	var S = g.S; var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 6); box.add_child(v); v.add_child(lab("Деньги: " + S.money(S.d.m), 22)); var n := 0
 	for q in [["ski", "Лыжи (прокат)"], ["board", "Сноуборд (прокат)"], ["sled", "Снегоход (прокат)"], ["pass", "Скипас"]]: if S.d[q[0]]: v.add_child(lab("• " + q[1])); n += 1
+	for k in g.fix.SHOP: if S.d.tl.get(k[0], 0): v.add_child(lab("• " + k[1] + (" × %d" % S.d.tl[k[0]] if k[0] == "seal" else ""))); n += 1
+	if S.d.get("sh", 0): v.add_child(lab("• Лопата")); n += 1
 	for k in S.d.inv: if g.izm.D.KT.has(k): v.add_child(lab("• %s × %d" % [g.izm.D.KT[k].n, S.d.inv[k]])); n += 1
 	if not n: v.add_child(lab("Пока пусто. Украшения продаются в «ТАВРИИ В», лыжи — в прокате Буковеля."))
 	for k in S.d.best: v.add_child(lab("Рекорд, %s: %d:%02d" % [g.w.B.data.ln[k], int(S.d.best[k]) / 60, int(S.d.best[k]) % 60]))

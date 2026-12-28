@@ -48,6 +48,7 @@ func acts() -> Array:
 	var a := []; if g.mode != "foot": return a
 	var p = g.hero.position
 	if room == 2 and not S.d.get("sh", 0) and Vector2(p.x - 30, p.z + 3.4).length() < 2.4: a.append(["Лопата для снега, 350 ₴", func(): if g.buk.pay(350, "Лопата твоя. У сугроба нажми «Копать»"): S.d.sh = 1; S.save(), 1])
+	if room == 2 and Vector2(p.x - 30, p.z + 3.4).length() < 2.4: a.append_array(g.fix.shop())
 	if room == 2:
 		var b = ""; var bd := 1.95
 		for k in D.ORD.size(): var d = Vector2(p.x - D.SX[k % 3], p.z - D.SZ[k / 3]).length(); if d < bd: bd = d; b = D.ORD[k]

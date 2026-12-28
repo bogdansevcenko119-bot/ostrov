@@ -91,9 +91,19 @@ func cut(d, x, z, R, lo, k):
 		var l = Vector2((i - q.x) * ax, (j - q.y) * az).length()
 		if l < R: var e = j * (NX + 1) + i; var o = d.H[e]; d.H[e] = lerpf(o, minf(o, lo), k * (1 - 0.5 * l / R)); got += o - d.H[e]
 	return got
-func check(d):
-	var v = 0.0; for h in d.H: v += h
-	if v < d.V0 * 0.42 and not d.got: d.got = 1; d.on = false; d.t = g.T; d.m.visible = false; sh_on = false; cleared += 1; S.d.m += 200; S.save(); g.play("done", -6); g.hint("Дорога расчищена, +200 ₴")
+func pile(d, x, z, s):
+	var q = loc(d, x, z); var i = roundi(q.x); var j = roundi(q.y)
+	for b in range(-1, 2):
+		for a in range(-1, 2):
+			if i + a < 1 or j + b < 1 or i + a >= NX or j + b >= NZ: continue
+			var k = (j + b) * (NX + 1) + i + a; d.H[k] = minf(1.15, d.H[k] + s * (0.28 if a == 0 and b == 0 else 0.06 if a != 0 and b != 0 else 0.12))
+const RES := [27.0, 29.0, 10.0, 29.0, 29.0, 27.0]
+func check(d): # свободна ли полоса посередине
+	var v = 0.0; var n = 0
+	for j in range(3, NZ - 2):
+		for i in NX + 1:
+			if absf(float(i) / NX - 0.5) * d.LX < 1.6: v += d.H[j * (NX + 1) + i]; n += 1
+	if v / n < 0.13 and not d.got: d.got = 1; d.on = false; d.t = g.T; d.m.visible = false; sh_on = false; cleared += 1; S.d.m += 200; S.save(); g.play("done", -6); g.hint("Дорога расчищена, +200 ₴")
 func near_drift() -> Variant:
 	for d in DR:
 		if not d.on: continue
@@ -108,8 +118,12 @@ func slow(c, vf, dt) -> float: # сугроб держит машину и ра�
 		var jeep = g.cars.find(c) == 2; var pw = jeep and S.d.get("pl", 0) and vf > 0; var fx = sin(c.o.rotation.y); var fz = cos(c.o.rotation.y); var z0 = (2.95 if pw else 2.32) * (-1.0 if vf < 0 else 1.0); var s = 0.0
 		for a in range(-2, 3): s += hat(d, p.x + fx * z0 + fz * a * 0.44, p.z + fz * z0 - fx * a * 0.44)
 		s /= 5; if s < 0.03 or absf(vf) < 0.02: continue
-		for a in range(-2, 3): cut(d, p.x + fx * z0 + fz * a * 0.5, p.z + fz * z0 - fx * a * 0.5, 0.75, 0.0 if pw else 0.05, minf(1, dt * (6 + absf(vf) * 3)))
-		lay(d); check(d); g.buk.spray.emitting = true; var r = s * (26.0 if pw else 10.0 if jeep else 28.0) * dt * (0.25 if pw else 1.0); vf = signf(vf) * maxf(0, absf(vf) - r)
+		for a in range(-2, 3):
+			var o = a * (0.52 if pw else 0.44); var x = p.x + fx * z0 + fz * o; var z = p.z + fz * z0 - fx * o; var sg = signf(z0); var q = cut(d, x, z, 0.62, 0.015 if pw else 0.045, minf(1, dt * (6 + absf(vf) * 3)))
+			if q < 0.02: continue
+			var u = 1.0 if pw or a > 0 else -1.0; var l = 1.75 if pw else 1.35; pile(d, p.x + fx * (z0 + 0.2 * sg) + fz * u * l, p.z + fz * (z0 + 0.2 * sg) - fx * u * l, q * 0.62)
+			if not pw: pile(d, x + fx * sg * 0.6, z + fz * sg * 0.6, q * 0.30)
+		lay(d); check(d); g.buk.spray.emitting = true; vf = signf(vf) * maxf(0, absf(vf) - s * (2.6 if pw else RES[g.cars.find(c)]) * dt)
 		if absf(vf) < 0.25 and s > 0.2 and g.T - d.a > 10: d.a = g.T; g.hint("Снег не пускает: сдай назад и разгонись или " + ("поставь отвал" if jeep else "расчисти лопатой"))
 	return vf
 func drifts(dt):
@@ -136,7 +150,9 @@ func drone(dt):
 		var a = g.axis() if D.s == "fly" else Vector2.ZERO; var x = a.x; var y = -a.y; var u = (1.0 if g.gas > 0 else 0.0) - (1.0 if g.brake > 0 else 0.0); var t = Vector3((sin(D.yaw) * y - cos(D.yaw) * x) * 14, u * 4.6, (cos(D.yaw) * y + sin(D.yaw) * x) * 14); var p = dr.position
 		if D.s == "back":
 			var h = Vector2(D.home.x - p.x, D.home.z - p.z); var d = h.length(); var safe = maxf(D.home.y, w.floor_at(p.x, p.z)) + 21
-			if d > 1.2: t.y = clampf(((safe if d > 5 else p.y) - p.y) * 1.4, -3, 5); var go = minf(16, d * 1.1 + 0.4) if p.y > safe - 1.5 or d < 5 else 0.0; t.x = h.x / d * go; t.z = h.y / d * go; if d > 2: D.ty = atan2(h.x, h.y)
+			if d > 1.2:
+				t.y = clampf(((safe if d > 5 else p.y) - p.y) * 1.4, -3, 5); var go = minf(16, d * 1.1 + 0.4) if p.y > safe - 1.5 or d < 5 else 0.0; t.x = h.x / d * go; t.z = h.y / d * go
+				if d > 2: D.ty = atan2(h.x, h.y)
 			else: t = Vector3(h.x * 1.6, -clampf((p.y - D.home.y) * 0.9, 0.35, 4.5), h.y * 1.6)
 			if d <= 1.2 and p.y <= D.home.y + 0.05: D.s = "off"; D.t = 0.0
 		var k = 1 - exp(-dt * 2.3); var acc = (t - D.v) * k / maxf(dt, 0.001); D.v += (t - D.v) * k; p += D.v * dt; var f = w.floor_at(p.x, p.z) + 0.08
@@ -146,6 +162,7 @@ func drone(dt):
 		else: D.lp = p
 		dr.position = p; D.yaw += wrapf(D.ty - D.yaw, -PI, PI) * (1 - exp(-dt * 5)); D.gp += (D.tp - D.gp) * (1 - exp(-dt * 7)); var af = (acc.x * 0.55 + D.v.x * 0.32) * sin(D.yaw) + (acc.z * 0.55 + D.v.z * 0.32) * cos(D.yaw); var ar = (acc.x * 0.55 + D.v.x * 0.32) * cos(D.yaw) - (acc.z * 0.55 + D.v.z * 0.32) * sin(D.yaw); dr.rotation = Vector3(clampf(af * 0.075, -0.42, 0.42), D.yaw, clampf(-ar * 0.075, -0.42, 0.42)); D.bat = maxf(0, D.bat - dt * 0.13)
 		if D.bat < 12 and D.s == "fly": D.s = "back"
+	if D.s == "back" and D.t > 60: D.s = "off"
 	if D.s == "off" and D.t > 1.0: dr.visible = false; D.s = ""; g.mode = "foot"; g.hero.one = null; g.first = true; g.yaw = g.hero.rotation.y + PI
 func drone_cam():
 	var p = dr.position; var f = Vector3(sin(D.yaw) * cos(D.gp), sin(D.gp), cos(D.yaw) * cos(D.gp))
@@ -201,7 +218,8 @@ const PZ := {"Hood": Vector2(0, 2.7), "Trunk": Vector2(0, -2.8), "DoorFR": Vecto
 func acts() -> Array:
 	var a = []; var p = g.hero.position; var foot = g.mode == "foot"
 	if g.mode == "drone":
-		if D.s == "fly": a.append(["Вернуть дрон", func(): D.s = "back", 1]); a.append(["Вид сзади" if D.view == 0 else "Вид с камеры", func(): D.view = 1 - D.view; g.first = true, 0])
+		if D.s == "fly": a.append(["Вернуть дрон", func(): D.s = "back"; D.t = 0.0, 1]); a.append(["Вид сзади" if D.view == 0 else "Вид с камеры", func(): D.view = 1 - D.view; g.first = true, 0])
+		elif D.s == "back": a.append(["Сразу в руки", func(): D.s = "off"; D.t = 2.0, 0])
 		return a
 	if V["in"]:
 		var q = vl(p.x, p.z)

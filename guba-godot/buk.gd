@@ -119,6 +119,7 @@ func acts() -> Array:
 		return a
 	if g.hero.position.x < 700: return a
 	var M = Vector2(p.x - (B.mz.x), p.z - (B.mz.z)); if absf(M.x) < 2.6 and M.y > 0 and M.y < 6: a.append(["Войти в дом", enter.bind(2), 1])
+	if by("Silpo", 5) or by("Silpo2", 4) or by("Silpo3", 4): a.append_array(g.fix.shop())
 	if by("Rent", 3.4): a.append(["Войти в прокат", enter.bind(1), 1])
 	if by("Kasa", 4.4):
 		if S.d["pass"]: a.append(["Скипас уже есть", func(): g.hint("Проходи к подъёмнику за аркой"), 0])
