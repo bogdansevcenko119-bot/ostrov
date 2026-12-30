@@ -75,7 +75,7 @@ func car(dt):
 	if cur != i:
 		cur = i; rpm = 700; t0 = T
 		for k in ["r1", "r2"]: L[k].p.stream = stream("e_r4" if sled else VO[i], true)
-	if vf < -0.2: gear = 1
+	if vf < -0.2 or v < 0.5: gear = 1
 	else:
 		var r = v / TOP[gear]
 		if r > (0.93 if gas > 0 else 0.72) and gear < 6:

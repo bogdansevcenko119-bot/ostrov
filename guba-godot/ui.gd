@@ -5,8 +5,8 @@ var g; var R: Control; var B := {}; var hint: Label; var joy := -1; var j0 := Ve
 func style(c, r, bw := 1.0, bc := Color(1, 1, 1, 0.16)) -> StyleBoxFlat: var s := StyleBoxFlat.new(); s.bg_color = c; s.set_corner_radius_all(int(r)); s.corner_detail = 12; s.set_border_width_all(int(bw)); s.border_color = bc; s.anti_aliasing = true; return s
 func _ready():
 	R = Control.new(); R.set_anchors_preset(Control.PRESET_FULL_RECT); R.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(R); R.draw.connect(draw_); f = load("res://data/Inter-SemiBold.otf"); fm = load("res://data/Inter-Medium.otf")
-	for q in [["jump", "jump", 88], ["run", "run", 70], ["fist", "fist", 52], ["hb", "hb", 58], ["horn", "horn", 48], ["wip", "wip", 48], ["phone", "phone", 48], ["cam", "eye", 48], ["fire", "fire", 88], ["aim", "aim", 62], ["rel", "reload", 50], ["gun", "gun", 48], ["rl", "rl", 54], ["rr", "rr", 54], ["cr", "crouch", 46]]: B[q[0]] = {"i": q[1], "s": float(q[2]), "p": Vector2.ZERO, "on": -1, "v": true, "k": 0.0}
-	for k in ["jump", "run", "fist", "hb", "horn", "wip", "phone", "eye", "gas", "brake", "up", "dn", "x", "back", "fire", "aim", "reload", "gun", "rl", "rr", "crouch"]: ic[k] = load("res://ui/%s.svg" % k)
+	for q in [["jump", "jump", 88], ["run", "run", 70], ["fist", "fist", 52], ["hb", "hb", 58], ["horn", "horn", 48], ["wip", "wip", 48], ["rad", "rad", 48], ["phone", "phone", 48], ["cam", "eye", 48], ["fire", "fire", 88], ["aim", "aim", 62], ["rel", "reload", 50], ["gun", "gun", 48], ["rl", "rl", 54], ["rr", "rr", 54], ["cr", "crouch", 46]]: B[q[0]] = {"i": q[1], "s": float(q[2]), "p": Vector2.ZERO, "on": -1, "v": true, "k": 0.0}
+	for k in ["jump", "run", "fist", "hb", "horn", "wip", "rad", "phone", "eye", "gas", "brake", "up", "dn", "x", "back", "fire", "aim", "reload", "gun", "rl", "rr", "crouch"]: ic[k] = load("res://ui/%s.svg" % k)
 	mini = ColorRect.new(); mini.size = Vector2(138, 138); mini.mouse_filter = Control.MOUSE_FILTER_IGNORE; var m := ShaderMaterial.new(); m.shader = load("res://shd/mini.gdshader"); m.set_shader_parameter("map", load("res://tex/gmap.png")); m.set_shader_parameter("dark", load("res://tex/gmapd.png")); m.set_shader_parameter("map2", load("res://tex/gm2.png")); m.set_shader_parameter("dark2", load("res://tex/gm2d.png")); mini.material = m; R.add_child(mini); mk = Control.new(); mk.size = mini.size; mk.mouse_filter = Control.MOUSE_FILTER_IGNORE; mini.add_child(mk); mk.draw.connect(marks); mk.material = null; mk.use_parent_material = false
 	hint = Label.new(); hint.add_theme_font_override("font", f); hint.add_theme_font_size_override("font_size", 16); hint.modulate.a = 0; hint.visible = false; R.add_child(hint)
 	fd = ColorRect.new(); fd.color = Color(0, 0, 0, 0); fd.set_anchors_preset(Control.PRESET_FULL_RECT); fd.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(fd)
@@ -19,8 +19,8 @@ func safe():
 func _process(dt):
 	ft = lerpf(ft, dt, 0.05) if ft > 0 else dt; var A = safe(); var e = Vector2(minf(A.end.x, R.size.x - 16), R.size.y - 8); var tl = Vector2(maxf(A.position.x, 14), 10); var dv = g.mode == "drive"; var dn = g.mode == "drone"; var sl = g.mode in ["ski", "tube", "sled"]
 	var mo = g.menu != null and g.menu.root.visible; photo = maxf(0, photo - dt); R.visible = not mo and photo <= 0
-	B.jump.p = e - Vector2(70, 72); B.run.p = e - Vector2(162, 54); B.hb.p = e - Vector2(238, 48); B.fist.p = e - Vector2(236, 46); B.cam.p = Vector2(e.x - 38, tl.y + 28); B.phone.p = B.cam.p - Vector2(60, 0); B.horn.p = B.phone.p - Vector2(60, 0); B.wip.p = B.horn.p - Vector2(60, 0)
-	B.jump.i = "up" if dn else "gas" if dv or g.mode == "sled" else "jump"; B.run.i = "dn" if dn else "brake" if dv or sl else "run"; var s = not g.mode in ["seq", "busy"]; B.jump.v = s; B.run.v = s; B.hb.v = dv; B.horn.v = dv; B.wip.v = dv; B.fist.v = g.mode == "foot" and not g.fun.skt
+	B.jump.p = e - Vector2(70, 72); B.run.p = e - Vector2(162, 54); B.hb.p = e - Vector2(238, 48); B.fist.p = e - Vector2(236, 46); B.cam.p = Vector2(e.x - 38, tl.y + 28); B.phone.p = B.cam.p - Vector2(60, 0); B.horn.p = B.phone.p - Vector2(60, 0); B.wip.p = B.horn.p - Vector2(60, 0); B.rad.p = B.wip.p - Vector2(60, 0)
+	B.jump.i = "up" if dn else "gas" if dv or g.mode == "sled" else "jump"; B.run.i = "dn" if dn else "brake" if dv or sl else "run"; var s = not g.mode in ["seq", "busy"]; B.jump.v = s; B.run.v = s; B.hb.v = dv; B.horn.v = dv; B.wip.v = dv; B.rad.v = dv; B.fist.v = g.mode == "foot" and not g.fun.skt
 	var gu = g.gun.ok() and g.mode == "foot"; B.fire.v = gu; B.aim.v = gu; B.rel.v = gu; B.gun.v = g.mode == "foot" and not g.gun.has().is_empty(); B.gun.p = B.phone.p - Vector2(60, 0); var ro = g.mode == "foot" and g.gun.crouch; B.rl.v = ro; B.rr.v = ro; B.cr.v = gu
 	if gu: B.fist.v = false; B.fire.p = e - Vector2(72, 74); B.jump.p = e - Vector2(166, 46); B.run.p = e - Vector2(236, 44); B.aim.p = e - Vector2(158, 122); B.rel.p = e - Vector2(64, 158); B.cr.p = e - Vector2(300, 42)
 	B.jump.s = 62.0 if gu else 88.0; B.run.s = 60.0 if gu else 70.0; B.rl.p = e - Vector2(296, 104); B.rr.p = e - Vector2(230, 112)
@@ -62,12 +62,13 @@ func draw_():
 		var st = style(AM.lerp(Color.WHITE, 0.25 * b.k) if act else Color(0.04, 0.06, 0.10, 0.50).lerp(Color(1, 1, 1, 0.85), b.k), s * 0.36, 0 if act else 1)
 		if act:
 			st.bg_color.a = 0.92
-		if k == "wip" and g.cab.working(): st.border_color = AM; st.border_width_left = 2; st.border_width_right = 2; st.border_width_top = 2; st.border_width_bottom = 2
+		if k == "wip" and g.cab.working() or k == "rad" and g.rad.on: st.border_color = AM; st.border_width_left = 2; st.border_width_right = 2; st.border_width_top = 2; st.border_width_bottom = 2
 		R.draw_style_box(st, q); var z = s * (0.50 if act else 0.52); R.draw_texture_rect(ic[b.i], Rect2(b.p - Vector2(z, z) / 2, Vector2(z, z)), false, INK if act else Color.WHITE.lerp(INK, b.k))
 		if k == "aim" and g.gun.aim or k == "cr" and g.gun.crouch: R.draw_arc(b.p, s * 0.54, 0, TAU, 40, AM, 3, true)
 		if k == "phone" and g.life.due(): R.draw_circle(b.p + Vector2(17, -17), 6, Color("#ff5a4d"), true, -1, true)
 	for q in pills: R.draw_style_box(sb.a if q[1][2] else sb.d, q[0]); R.draw_string(f, q[0].position + Vector2(19, 27), q[1][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, INK if q[1][2] else Color.WHITE)
-	if g.mode == "drive" and not (g.view == 1 and g.scr.has.has(g.ci)) or g.mode in ["ski", "tube", "sled"]: dial()
+	g.rad.draw(self)
+	if g.mode == "drive" and not (g.view == 1 and (g.scr.has.has(g.ci) or g.scr.wd.has(g.ci))) or g.mode in ["ski", "tube", "sled"]: dial()
 	if g.fun.ms == 2 and not g.scr.has.has(g.ci): var mw = Vector2(384, 216); var mp = Vector2(R.size.x / 2 - mw.x / 2, 10); R.draw_style_box(style(INK, 14, 0), Rect2(mp - Vector2(5, 5), mw + Vector2(10, 10))); R.draw_set_transform(Vector2(mp.x + mw.x, mp.y), 0, Vector2(-1, 1)); R.draw_texture_rect(g.fun.sv.get_texture(), Rect2(Vector2.ZERO, mw), false); R.draw_set_transform(Vector2.ZERO)
 	var ah = 58.0; var aw = ah * alp.get_width() / alp.get_height(); R.draw_texture_rect(alp, Rect2(maxf(A.position.x, 6), R.size.y - ah - 2, aw, ah), false) # название сервера в углу
 	if g.gun.ok(): # патроны и прицел
@@ -142,11 +143,11 @@ func marks():
 			mk.draw_circle(q, 5, Color(w[1]), true, -1, true)
 	var n = c + pt(Vector2(0, -1), 1).normalized() * (rr - 2); mk.draw_circle(n, 8, Color(0.05, 0.07, 0.11, 0.85), true, -1, true); mk.draw_string(f, n + Vector2(-4.5, 4.5), "С", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
 	var a = pt(Vector2(sin(g.heading()), cos(g.heading())), 1).normalized(); var s = Vector2(-a.y, a.x); mk.draw_colored_polygon(PackedVector2Array([c + a * 13, c - a * 9 + s * 9.5, c - a * 4, c - a * 9 - s * 9.5]), Color.WHITE); mk.draw_colored_polygon(PackedVector2Array([c + a * 9, c - a * 6 + s * 6, c - a * 2.5, c - a * 6 - s * 6]), Color("#0a84ff"))
-var ed := false; var es := "jump"; var eg := 0; var ei := -1; const EG := [["Пешком", ["jump", "run", "fist", "phone", "cam", "gun", "rl", "rr"]], ["С оружием", ["fire", "aim", "rel", "jump", "run", "cr", "rl", "rr", "gun"]], ["В машине", ["jump", "run", "hb", "horn", "wip", "phone", "cam"]]]
+var ed := false; var es := "jump"; var eg := 0; var ei := -1; const EG := [["Пешком", ["jump", "run", "fist", "phone", "cam", "gun", "rl", "rr"]], ["С оружием", ["fire", "aim", "rel", "jump", "run", "cr", "rl", "rr", "gun"]], ["В машине", ["jump", "run", "hb", "horn", "wip", "rad", "phone", "cam"]]]
 var EP := {}
 func edit(): ed = true; eg = 0; es = "jump"; place()
 func place(): # места кнопок для выбранного режима
-	var A = safe(); var e = Vector2(minf(A.end.x, R.size.x - 16), R.size.y - 8); var ph = Vector2(e.x - 98, maxf(10, 10) + 28); var G = eg == 1; EP = {"jump": e - Vector2(166, 46) if G else e - Vector2(70, 72), "run": e - Vector2(236, 44) if G else e - Vector2(162, 54), "fist": e - Vector2(236, 46), "hb": e - Vector2(238, 48), "phone": ph, "cam": ph + Vector2(60, 0), "gun": ph - Vector2(60, 0), "horn": ph - Vector2(60, 0), "wip": ph - Vector2(120, 0), "fire": e - Vector2(72, 74), "aim": e - Vector2(158, 122), "rel": e - Vector2(64, 158), "cr": e - Vector2(300, 42), "rl": e - Vector2(296, 104), "rr": e - Vector2(230, 112)}
+	var A = safe(); var e = Vector2(minf(A.end.x, R.size.x - 16), R.size.y - 8); var ph = Vector2(e.x - 98, maxf(10, 10) + 28); var G = eg == 1; EP = {"jump": e - Vector2(166, 46) if G else e - Vector2(70, 72), "run": e - Vector2(236, 44) if G else e - Vector2(162, 54), "fist": e - Vector2(236, 46), "hb": e - Vector2(238, 48), "phone": ph, "cam": ph + Vector2(60, 0), "gun": ph - Vector2(60, 0), "horn": ph - Vector2(60, 0), "wip": ph - Vector2(120, 0), "rad": ph - Vector2(180, 0), "fire": e - Vector2(72, 74), "aim": e - Vector2(158, 122), "rel": e - Vector2(64, 158), "cr": e - Vector2(300, 42), "rl": e - Vector2(296, 104), "rr": e - Vector2(230, 112)}
 func es_(k) -> float: return {"jump": 62.0 if eg == 1 else 88.0, "run": 60.0 if eg == 1 else 70.0, "fist": 52.0, "hb": 58.0, "fire": 88.0, "aim": 62.0, "rel": 50.0, "rl": 54.0, "rr": 54.0, "cr": 46.0}.get(k, 48.0)
 func bc(k) -> Array: var d = g.S.d.get("btn", {}).get(k); return d.duplicate() if d != null else [0.0, 0.0, 1.0]
 func setb(k, c):
@@ -187,6 +188,7 @@ func input_ed(e):
 func _input(e):
 	if ed: input_ed(e); return
 	if g.menu and g.menu.root.visible: return
+	if g.rad.press(e): return
 	if e is InputEventScreenTouch:
 		if e.pressed:
 			for q in pills:
@@ -233,6 +235,7 @@ func hit(k):
 		"cam": g.play("ui", -10); g.zoom()
 		"horn": g.play("horn", -8)
 		"wip": g.cab.toggle()
+		"rad": g.rad.open = not g.rad.open; g.play("ui", -10)
 		"fist": g.touch.punch()
 		"aim": g.gun.aim = not g.gun.aim; g.play("latchl", -14, 1.4)
 		"rel": g.gun.reload()

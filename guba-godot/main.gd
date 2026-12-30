@@ -7,11 +7,11 @@ var w; var hero; var cars := []; var ci := 5; var cam: Camera3D; var sun: Direct
 var mode := "foot"; var sp := 0.0; var vy := 0.0; var air := false; var leap := false; var jq := 0.0; var turn := 0.0; var run := false
 var yaw := 0.35; var pit := 0.13; var drag := 0.0; var dist := 4.4; var cd := 7.0; var view := 0; var first := true; var shake := 0.0; var look := Vector3.ZERO; var lp = null; var L := Vector3.ZERO
 var S; var outs := []; var izm; var cab; var urb; var touch; var life; var ext; var scr; var fun; var fix; var izm_in := Vector2.ZERO; var menu; var sm := 0.0; var smt := 0.0; var fx := []; var trk: MultiMesh; var tri := 0; var trl := []; var buk; var fadeq = null; var inp := Vector2.ZERO; var gas := 0.0; var brake := 0.0; var hb := false; var seq = null; var night := 0.0; var nt := 0.0; var T := 0.0; var lt := 0.0; var bk := 0.0; var skym: ShaderMaterial; var ring: MeshInstance3D; var beam: SpotLight3D
-var aur_ := 0.0; var pools: MultiMeshInstance3D; var aud; var ist; var gun; var hd; var fig; var peds; var nav; var flakes: GPUParticles3D
+var aur_ := 0.0; var pools: MultiMeshInstance3D; var aud; var ist; var gun; var hd; var fig; var peds; var nav; var flakes: GPUParticles3D; var gbx; var rad; var tyr
 func _ready():
 	S = load("res://state.gd").new(); w = load("res://world.gd").new(); for q in ["city", "nature", "buk"]: var o = load("res://scn/%s.scn" % q).instantiate(); add_child(o); outs.append(o)
 	for i in w.C.cars.size():
-		var K = w.C.cars[i]; var c = {"K": K, "o": load("res://scn/car%d.scn" % i).instantiate(), "vf": 0.0, "vl": 0.0, "wheel": 0.0, "spin": 0.0, "roll": 0.0, "pitch": 0.0, "yaw": 0.0, "gy": 0.0, "gp": 0.0, "gr": 0.0, "op": {}, "N": {}}
+		var K = w.C.cars[i]; var c = {"K": K, "o": load("res://scn/car%d.scn" % i).instantiate(), "vf": 0.0, "vl": 0.0, "wheel": 0.0, "spin": 0.0, "roll": 0.0, "pitch": 0.0, "yaw": 0.0, "gy": 0.0, "gp": 0.0, "gr": 0.0, "op": {}, "N": {}, "sel": "P", "sang": 0.0}
 		add_child(c.o); c.o.position = Vector3(K.x, 0, K.z); c.o.rotation.y = K.h
 		for n in ["Root", "cab", "DoorFL", "DoorFR", "DoorRL", "DoorRR", "Hood", "Trunk", "SteeringWheel", "WheelFL", "WheelFR", "WheelRL", "WheelRR", "CalFL", "CalFR", "CalRL", "CalRR", "Far", "Shade"]: c.N[n] = c.o.find_child(n, true, false)
 		c.N.Far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -19,7 +19,7 @@ func _ready():
 	hero = load("res://hero.gd").new(); add_child(hero); hero.setup(); hero.position = Vector3(-10, 0, 33.6); hero.rotation.y = 2.9; hero.position.y = w.floor_at(-10, 33.6)
 	ring = MeshInstance3D.new(); ring.mesh = load("res://scn/p_Ring.res"); ring.position = Vector3(2742, 0, 39.5); var rm := ShaderMaterial.new(); rm.shader = load("res://shd/ring.gdshader"); rm.set_shader_parameter("t_noise", load("res://tex/noise.png")); rm.render_priority = -10; ring.material_override = rm; ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(ring)
 	light(); sounds(); cam = Camera3D.new(); cam.near = 0.1; cam.far = 7000; cam.keep_aspect = Camera3D.KEEP_HEIGHT; add_child(cam); cam.make_current()
-	ui = load("res://ui.gd").new(); ui.g = self; add_child(ui); buk = load("res://buk.gd").new(); add_child(buk); buk.setup(self); izm = load("res://izm.gd").new(); add_child(izm); izm.setup(self); menu = load("res://menu.gd").new(); menu.g = self; add_child(menu); ist = load("res://ist.gd").new(); add_child(ist); ist.setup(self); w.ist = ist; lamps(); ext = load("res://ext.gd").new(); add_child(ext); ext.setup(self); w.ext = ext; fun = load("res://fun.gd").new(); add_child(fun); fun.setup(self); fix = load("res://fix.gd").new(); add_child(fix); fix.setup(self); scr = load("res://scr.gd").new(); add_child(scr); scr.setup(self); carfx(); cab = load("res://cab.gd").new(); add_child(cab); cab.setup(self); life = load("res://life.gd").new(); add_child(life); life.setup(self); touch = load("res://touch.gd").new(); add_child(touch); touch.setup(self); urb = load("res://urb.gd").new(); add_child(urb); urb.setup(self); aud.setup(self); arrive.call_deferred(); hero.g = self; fig = load("res://fight.gd").new(); add_child(fig); fig.setup(self); gun = load("res://gun.gd").new(); add_child(gun); hd = load("res://hands.gd").new(); peds = load("res://peds.gd").new(); add_child(peds); peds.setup(self); nav = load("res://nav.gd").new(); nav.setup(self); gun.setup(self); hd.setup(self); apply(); mood(0.0)
+	ui = load("res://ui.gd").new(); ui.g = self; add_child(ui); buk = load("res://buk.gd").new(); add_child(buk); buk.setup(self); izm = load("res://izm.gd").new(); add_child(izm); izm.setup(self); menu = load("res://menu.gd").new(); menu.g = self; add_child(menu); ist = load("res://ist.gd").new(); add_child(ist); ist.setup(self); w.ist = ist; lamps(); ext = load("res://ext.gd").new(); add_child(ext); ext.setup(self); w.ext = ext; fun = load("res://fun.gd").new(); add_child(fun); fun.setup(self); fix = load("res://fix.gd").new(); add_child(fix); fix.setup(self); scr = load("res://scr.gd").new(); add_child(scr); scr.setup(self); carfx(); cab = load("res://cab.gd").new(); add_child(cab); cab.setup(self); life = load("res://life.gd").new(); add_child(life); life.setup(self); touch = load("res://touch.gd").new(); add_child(touch); touch.setup(self); urb = load("res://urb.gd").new(); add_child(urb); urb.setup(self); aud.setup(self); arrive.call_deferred(); hero.g = self; fig = load("res://fight.gd").new(); add_child(fig); fig.setup(self); gun = load("res://gun.gd").new(); add_child(gun); hd = load("res://hands.gd").new(); peds = load("res://peds.gd").new(); add_child(peds); peds.setup(self); nav = load("res://nav.gd").new(); nav.setup(self); gun.setup(self); hd.setup(self); tyr = load("res://tyre.gd").new(); add_child(tyr); tyr.setup(self); gbx = load("res://gear.gd").new(); add_child(gbx); gbx.setup(self); rad = load("res://radio.gd").new(); add_child(rad); rad.setup(self); apply(); mood(0.0)
 func light():
 	sun = DirectionalLight3D.new(); add_child(sun); sun.look_at_from_position(Vector3(-0.55, 0.50, 0.72) * 10, Vector3.ZERO); sun.shadow_enabled = true; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; sun.directional_shadow_max_distance = 95.0; sun.directional_shadow_split_1 = 0.22; sun.directional_shadow_blend_splits = false; sun.shadow_bias = 0.04; sun.shadow_normal_bias = 1.2; sun.directional_shadow_fade_start = 0.85; sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	env = Environment.new(); var s := Sky.new(); var m := ShaderMaterial.new(); m.shader = load("res://shd/sky.gdshader"); m.set_shader_parameter("s_day", load("res://tex/sky.png")); m.set_shader_parameter("s_night", load("res://tex/skyn.png")); m.set_shader_parameter("s_env", load("res://tex/env.png")); m.set_shader_parameter("s_day2", load("res://tex/skyb.png")); m.set_shader_parameter("s_night2", load("res://tex/skybn.png")); skym = m; s.sky_material = m; s.radiance_size = Sky.RADIANCE_SIZE_128; s.process_mode = Sky.PROCESS_MODE_QUALITY
@@ -163,12 +163,12 @@ func acts() -> Array:
 	if mode == "drone" or ext.V["in"]: return ext.acts()
 	if fun.on != "": return fun.acts()
 	var a = buk.acts(); if not buk.room: a.append_array(izm.acts())
-	if izm.room: return a
+	if izm.room: a.append_array(tyr.acts()); return a
 	a.append_array(car_acts())
 	if mode == "foot" and w.room == null and near() >= 0: a.push_front(["Сесть: " + cars[near()].K.n, enter, 1])
 	if mode == "drive" and absf(cars[ci].vf) < 2.5: a.append(["Выйти", leave, 1])
 	if not buk.room: a.append_array(ext.acts())
-	a.append_array(fun.acts()); a.append_array(fix.acts()); a.append_array(touch.acts()); a.append_array(hd.acts()); a.append_array(peds.acts()); a.append_array(ist.acts())
+	a.append_array(fun.acts()); a.append_array(fix.acts()); a.append_array(touch.acts()); a.append_array(hd.acts()); a.append_array(peds.acts()); a.append_array(ist.acts()); a.append_array(tyr.acts()); a.append_array(gbx.acts())
 	return a
 func jump():
 	if mode in ["ski", "tube"]: buk.hop(); return
@@ -187,13 +187,14 @@ func enter():
 	var i = near(); if i < 0: return
 	if gun.eq != "": gun.equip("")
 	if hd.inhand(): hd.lay(); return
+	if not tyr.ready_(cars[i]): hint("Сначала поставь все колёса"); return
 	ci = i; mode = "seq"; var c = cars[i]; var l = (hero.position - c.o.position).rotated(Vector3.UP, -c.o.rotation.y); var W := []
 	if l.x < 0.4: W.append(Vector2(-1.9 if l.x < 0 else 1.7, 3.3 if l.z > -0.5 else -3.3)); W.append(Vector2(1.9, 3.3 if l.z > -0.5 else -3.3))
 	W.append(Vector2(1.55, -0.1)); seq = {"s": "go", "t": 0.0, "w": W, "a": 0, "b": 0}
 func c_(): return cars[ci]
 func leave():
 	if mode != "drive" or absf(cars[ci].vf) > 2.5: return
-	save_cars()
+	save_cars(); gbx.out(cars[ci]); rad.keep()
 	mode = "seq"; cars[ci].op.DoorFL.y = 1.0; play("latch", -8); seq = {"s": "out0", "t": 0.0}; hd.grab("L", c_().N.DoorFL, hd.handle(c_(), ci, "DoorFL") * Vector3(0.75, 1, 1) + Vector3(0, 0, 0.25), 0.25, 0.25, 0.2); gas = 0; brake = 0; hb = false; view = 0
 func reparent_(n, p): var g = n.global_transform; n.get_parent().remove_child(n); p.add_child(n); n.global_transform = g
 func sequence(dt):
@@ -314,11 +315,16 @@ func drive(c, dt):
 	var on = mode == "drive" and c == cars[ci]; var K = c.K; var g = 0.0; var b = 0.0; var h = false; var x = 0.0
 	if on:
 		g = maxf(gas, 1.0 if key(KEY_W, KEY_UP) else 0.0); b = maxf(brake, 1.0 if key(KEY_S, KEY_DOWN) else 0.0); h = hb or Input.is_physical_key_pressed(KEY_SPACE); x = clampf(-inp.x + (1.0 if key(KEY_A, KEY_LEFT) else 0.0) - (1.0 if key(KEY_D, KEY_RIGHT) else 0.0), -1, 1)
+		if not tyr.ready_(c):
+			if g > 0 or b > 0: hint("Не хватает колеса. Поставь его и поезжай")
+			g = 0.0; b = 0.0
+		if gbx.want(c, g, b): g = 0.0; b = 0.0
 	elif absf(c.vf) < 0.01 and absf(c.vl) < 0.01: return
-	var vf = c.vf; var vl = c.vl; var t = signf(x) * pow(absf(x), 1.35); c.wheel += (t - c.wheel) * (1 - exp(-dt * opt("sr", 1.0) * (8.5 if absf(t) < absf(c.wheel) else 4.6 + 1.4 / (1 + absf(vf) * 0.1)))); var steer = c.wheel * 0.60 * opt("sa", 1.0) / (1 + absf(vf) * 0.062 + vf * vf * 0.0011)
+	var TK = tyr.k(c); var gp = K.grip * TK[1]
+	var vf = c.vf; var vl = c.vl; var t = signf(x) * pow(absf(x), 1.35); c.wheel += (t - c.wheel) * (1 - exp(-dt * opt("sr", 1.0) * (8.5 if absf(t) < absf(c.wheel) else 4.6 + 1.4 / (1 + absf(vf) * 0.1)))); c.sang = move_toward(c.sang, c.wheel * 0.60 * opt("sa", 1.0) / (1 + absf(vf) * 0.062 + vf * vf * 0.0011) * gbx.RATIO, dt * 11.0); var steer = c.sang / gbx.RATIO
 	var a = 0.0
-	if g > 0: a += g * (12.0 if vf < -0.2 else K.acc * opt("acc", 1.0) * fix.acc(c) * (1 - clampf(vf / (K.top * fix.top(c)), 0, 1)))
-	if b > 0: a -= b * (11.5 if vf > 0.3 else 4.2 * (1 - clampf(-vf / 9, 0, 1)))
+	if g > 0: a += g * (12.0 if vf < -0.2 else K.acc * opt("acc", 1.0) * fix.acc(c) * TK[0] * (1 - clampf(vf / (K.top * fix.top(c)), 0, 1)))
+	if b > 0: a -= b * (11.5 * TK[2] if vf > 0.3 else 4.2 * (1 - clampf(-vf / 9, 0, 1)))
 	if h: a -= signf(vf) * 3.6
 	a -= vf * 0.045 + signf(vf) * (0.1 if g > 0 or b > 0 else 0.55); if not on: a -= vf * 3
 	a += 6.5 * sin(c.gp)
@@ -326,8 +332,8 @@ func drive(c, dt):
 	else: c.off = false
 	if ext.V.hi == ci and on: a = a * 0.62 if a > 0 else a
 	var o = vf; vf += a * dt; vf = ext.slow(c, vf, dt); if g == 0 and b == 0 and absf(vf) < 0.06: vf = 0.0
-	steer += fix.pull(c); var om = vf * tan(steer) / 2.95; var m = K.grip * (1.6 if h else 1.02) / maxf(absf(vf), 3.0); c.yaw += (clampf(om, -m, m) - c.yaw) * (1 - exp(-dt * (9.0 if h or absf(om) < absf(c.yaw) else 6.5))); if absf(vf) < 0.05: c.yaw = 0.0
-	om = c.yaw; vl += (-om * vf * (0.42 if h else 0.13) - vl) * (1 - exp(-dt * (0.75 if h else K.grip))); c.o.rotation.y += om * dt * (1.6 if h else 1.0); var cs = cos(c.o.rotation.y); var n = sin(c.o.rotation.y); c.o.position.x += (n * vf + cs * vl) * dt; c.o.position.z += (cs * vf - n * vl) * dt
+	steer += fix.pull(c); var om = vf * tan(steer) / 2.95; var m = gp * (1.6 if h else 1.02) / maxf(absf(vf), 3.0); c.yaw += (clampf(om, -m, m) - c.yaw) * (1 - exp(-dt * (9.0 if h or absf(om) < absf(c.yaw) else 6.5))); if absf(vf) < 0.05: c.yaw = 0.0
+	om = c.yaw; vl += (-om * vf * (0.42 if h else 0.13) - vl) * (1 - exp(-dt * (0.75 if h else gp))); c.o.rotation.y += om * dt * (1.6 if h else 1.0); var cs = cos(c.o.rotation.y); var n = sin(c.o.rotation.y); c.o.position.x += (n * vf + cs * vl) * dt; c.o.position.z += (cs * vf - n * vl) * dt
 	for s in [1.55, 0.0, -1.55]:
 		var q := Vector2(c.o.position.x + n * s, c.o.position.z + cs * s); var r = push_car(q, K.r, c)
 		if r[1] != null:
@@ -340,7 +346,7 @@ func drive(c, dt):
 	c.roll += (clampf(om * vf * 0.0052, -0.06, 0.06) - c.roll) * (1 - exp(-dt * 6)); c.pitch += (clampf(-acc * 0.0032, -0.035, 0.035) - c.pitch) * (1 - exp(-dt * 7)); gy(c, dt); c.N.cab.position.y = -absf(c.roll) * 0.12; c.spin = fmod(c.spin + vf / K.rad * dt, TAU); c.vf = vf; c.vl = vl
 	for k in ["FL", "FR", "RL", "RR"]:
 		var f = steer if k[0] == "F" else 0.0; c.N["Wheel" + k].basis = Basis(Vector3.UP, f) * Basis(Vector3.RIGHT, c.spin); if c.N["Cal" + k]: c.N["Cal" + k].rotation = Vector3(0, f, 0)
-	if c.N.SteeringWheel: c.N.SteeringWheel.basis = Basis(Vector3(0, sin(0.42), -cos(0.42)), c.wheel * deg_to_rad(62)) * c.sw
+	if c.N.SteeringWheel: c.N.SteeringWheel.basis = Basis(Vector3(0, sin(0.42), -cos(0.42)), c.sang) * c.sw
 var dt_ := 0.016
 func step(dt):
 	dt_ = dt; T += dt; turn *= exp(-dt * 4)
@@ -362,7 +368,7 @@ func step(dt):
 			var an = c.K.open[k] * ease_(o.x)
 			if k == "Hood" or k == "Trunk" and not c.K.side: c.N[k].rotation.x = an
 			else: c.N[k].rotation.y = an
-	buk.step(dt); izm.step(dt); ext.step(dt); ist.step(dt); fun.step(dt); fix.step(dt); scr.step(dt); weather(dt); cab.step(dt); life.step(dt); urb.step(dt); peds.step(dt); nav.step(dt); aud.step(dt); var hm = {"ski": "foot", "tube": "drive", "sled": "drive", "busy": "foot", "drone": "foot"}.get(mode, mode)
+	buk.step(dt); izm.step(dt); ext.step(dt); ist.step(dt); fun.step(dt); fix.step(dt); scr.step(dt); weather(dt); cab.step(dt); life.step(dt); urb.step(dt); peds.step(dt); nav.step(dt); aud.step(dt); gbx.step(dt); rad.step(dt); var hm = {"ski": "foot", "tube": "drive", "sled": "drive", "busy": "foot", "drone": "foot"}.get(mode, mode)
 	if fun.on != "": hm = "drive"
 	if mode == "busy" and buk.busy and buk.busy.t in ["lift", "slide"]: hm = "drive"
 	hero.tick(dt, hm, sp if mode in ["foot", "seq"] else 0.0, air and mode == "foot", leap, cars[ci].wheel if mode == "drive" else 0.0); buk.pose(); ext.pose(); fun.pose(); izm.pose(); hd.pose(); gun.pose(); cab.pose(); if hero.stepped and mode in ["foot", "seq"]: step_snd(-13)

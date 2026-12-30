@@ -2,9 +2,10 @@ extends Node3D
 # Измаил: входы в здания, покупки, украшения
 var g; var w; var S; var D; var K := {}; var room := 0; var cart := []; var deco := []; var armed := true; var stay := 0.0; var marks := []; var T := 0.0
 const BAY := Vector2(39.6, -7)
-func mesh(n): return load("res://scn/p_%s.res" % n)
+const TY = preload("res://tyre.gd")
+func mesh(n): return TY.gen(n) if n in ["K_TW", "K_TS", "K_Rack", "K_Dice"] else load("res://scn/p_%s.res" % n)
 func setup(m):
-	g = m; w = g.w; S = g.S; D = JSON.parse_string(FileAccess.get_file_as_string("res://data/iz.json"))
+	g = m; w = g.w; S = g.S; D = JSON.parse_string(FileAccess.get_file_as_string("res://data/iz.json")); D.KT.merge(TY.IT)
 	for i in [1, 2, 3, 4]: var o := MeshInstance3D.new(); o.mesh = mesh("In%d" % i); o.visible = false; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(o); K[i] = o
 	for q in D.PORT:
 		var o := MeshInstance3D.new(); var t := TorusMesh.new(); t.inner_radius = 0.52; t.outer_radius = 0.60; t.rings = 32; t.ring_segments = 6; o.mesh = t; var mt := StandardMaterial3D.new(); mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mt.albedo_color = Color(0.35, 0.72, 1.0, 0.85); mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; o.material_override = mt; o.visibility_range_end = 60; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(o); marks.append(o)
@@ -76,7 +77,7 @@ func acts() -> Array:
 			if S.d.inv.get(q[0], 0) and not t.get(q[0]): a.append([q[1], func(): t[q[0]] = true; inv(q[0], -1); dress(t); store(); g.play("done", -10), 1])
 	if p.x < 445 or true:
 		for k in S.d.inv:
-			if k in ["gir", "ball", "star"] or not D.KT.has(k): continue
+			if k in ["gir", "ball", "star", "rack", "dice"] or not D.KT.has(k): continue
 			a.append(["Поставить: %s ×%d" % [D.KT[k].n, S.d.inv[k]], func(): var f = p + Vector3(sin(g.hero.rotation.y), 0, cos(g.hero.rotation.y)) * 1.3; put({"t": k, "x": f.x, "y": w.floor_at(f.x, f.z), "z": f.z, "a": g.hero.rotation.y + PI}); inv(k, -1); store(); g.hero.shot("Pick"); g.play("soft0", -6), 0])
 		for q in deco:
 			if Vector2(q.x - p.x, q.z - p.z).length() < 1.6: a.append(["Забрать: " + D.KT[q.t].n, take.bind(q), 0]); break

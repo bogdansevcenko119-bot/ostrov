@@ -87,6 +87,7 @@ jobs:
           f = sys.argv[1]; d = plistlib.load(open(f, 'rb')); t = open(sys.argv[2]).read()
           for k, b in (('CFBundleShortVersionString', 'short_version'), ('CFBundleVersion', 'version')):
               v = re.search(r'^application/' + b + r'="([^"]+)"', t, re.M).group(1); print(k, d.get(k), '->', v); d[k] = v
+          d['UIFileSharingEnabled'] = True; d['LSSupportsOpeningDocumentsInPlace'] = True  # папка игры видна в «Файлах», оттуда радио берёт mp3
           plistlib.dump(d, open(f, 'wb'), fmt=plistlib.FMT_BINARY)
           P
           # стартовый экран iOS: своя картинка вместо заставки движка

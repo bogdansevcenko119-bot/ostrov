@@ -42,9 +42,26 @@ func setup(m):
 	g = m; f = load(F0); var a = vp(768, 288, dash); cl = a[0]; pcl = a[1]; a = vp(768, 432, center); ce = a[0]; pce = a[1]; a = vp(640, 270, cinema); ki = a[0]; pki = a[1]
 	for i in g.cars.size():
 		if paint(g.cars[i].o, "CarCenter", ce): has[i] = true; pad[i] = last; paint(g.cars[i].o, "CarScreen", cl)
+	a = vp(1216, 192, wide); wv = a[0]; pwv = a[1]
+	for i in [0, 1, 3]: wd[i] = paint(g.cars[i].o, "CarScreen", wv)
 	paint(g.izm.K[4], "InScr", ki)
 func tx(p, s, x, y, z, c := Color.WHITE, al := 1): # al: 0 слева, 1 по центру
 	var w = f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x; p.draw_string(f, Vector2(x - (w / 2 if al else 0.0), y + z * 0.36), s, HORIZONTAL_ALIGNMENT_LEFT, -1, z, c)
+var wv: SubViewport; var pwv; var wd := {}; var wt := 0.0
+func wide(p): # широкий экран простых машин: приборы, магнитола, карта
+	var c = g.cars[g.ci]; var am = Color("#ff8a2a") if g.ci == 0 else Color("#ff3b2c") if g.ci == 1 else Color("#58d6c0"); var v = absf(c.vf) * 3.6; var gy = Color("#93a0ad"); p.draw_rect(Rect2(0, 0, 1216, 192), Color("#05070a"))
+	var rp = clampf(g.aud.rpm / 8000.0, 0, 1)
+	for q in [[110.0, v / 280, str(roundi(v)), "км/ч"], [470.0, rp, "%.1f" % (g.aud.rpm / 1000.0), "x1000"]]:
+		for i in 31:
+			var a = deg_to_rad(140 + i * 8.67); var d = Vector2(cos(a), sin(a)); var o = Vector2(q[0], 100); p.draw_line(o + d * (74 if i % 5 else 68), o + d * 84, am if i / 30.0 <= q[1] else Color("#5c6672"), 3 if i % 5 else 5, true)
+		tx(p, q[2], q[0], 92, 50); tx(p, q[3], q[0], 132, 17, gy)
+	tx(p, c.sel if c.sel != "D" else str(g.gbx.gr), 290, 70, 70, Color.WHITE); tx(p, {"R": "назад", "D": "передача", "P": "стоянка"}.get(c.sel, ""), 290, 116, 18, gy)
+	tx(p, "Давление в шине!" if c.flat >= 0 else "Проверь двигатель!" if c.hp < 40 else "Зимняя резина" if c.ty.count("w") == 4 else "Летняя резина", 290, 152, 18, Color("#ffb020") if c.flat >= 0 or c.hp < 40 else gy)
+	var o = c.o.position; var z = 88.0 + minf(120, v * 0.9); var M = load("res://tex/gmapd.png"); var R = Rect2(600, 14, 300, 164); var s = Vector2(M.get_size()) / g.menu.MS; var u = (Vector2(o.x, o.z) - g.menu.M0) * s; var h = Vector2(z, z * R.size.y / R.size.x) * s
+	p.draw_texture_rect_region(M, R, Rect2(u - h, h * 2)); var e = R.get_center(); var a = Vector2(sin(c.o.rotation.y), cos(c.o.rotation.y)); var b = Vector2(-a.y, a.x); p.draw_colored_polygon(PackedVector2Array([e + a * 15, e - a * 10 + b * 11, e - a * 4, e - a * 10 - b * 11]), Color("#2f8bff"))
+	var d = Time.get_time_dict_from_system(); tx(p, "%d:%02d" % [d.hour, d.minute], 920, 48, 52, Color.WHITE, 0); tx(p, "−4 °C" + (", метель" if g.sm > 0.3 else ""), 1068, 50, 20, gy, 0)
+	if g.rad.on: g.rad.banner(p, Rect2(916, 92, 286, 82), am)
+	else: p.draw_rect(Rect2(916, 92, 286, 82), Color("#10171f")); tx(p, "Радио выключено", 1059, 132, 20, gy)
 func dash(p):
 	var c = g.cars[g.ci]; var am = Color("#ff8a2a") if g.ci == 2 else Color("#3f9bff") if g.ci == 5 else Color("#ff3b2c"); var v = absf(c.vf) * 3.6; var gr = clampi(1 + int(v / 32), 1, 8); var rp = 0.8 + fmod(v / 32.0, 1.0) * 4.4 + minf(v / 90, 1.4) if v > 1 else 0.8 + g.gas * 1.6
 	p.draw_rect(Rect2(0, 0, 768, 288), Color("#05070a"))
@@ -52,7 +69,7 @@ func dash(p):
 		for i in 41:
 			var a = deg_to_rad(140 + i * 6.5); var d = Vector2(cos(a), sin(a)); var o = Vector2(q[0], 144); p.draw_line(o + d * (104 if i % 5 else 97), o + d * 116, am if i / 40.0 <= q[1] else Color("#5c6672"), 3 if i % 5 else 5, true)
 		tx(p, q[2], q[0], 128, 66); tx(p, q[3], q[0], 178, 19, Color("#93a0ad"))
-	var k = "R" if c.vf < -0.15 else "P" if v < 0.6 else "D"; tx(p, k + (str(gr) if k == "D" else ""), 384, 84, 72)
+	var k = c.sel; tx(p, k + (str(gr) if k == "D" else ""), 384, 84, 72)
 	for i in 4: var h = ["P", "R", "N", "D"][i]; tx(p, h, 318 + i * 44, 146, 24, am if h == k else Color("#55606c"))
 	var bad = c.flat >= 0 or c.hp < 40; tx(p, "Давление в шине!" if c.flat >= 0 else "Проверь двигатель!" if bad else c.K.n, 384, 196, 20, Color("#ffb020") if bad else Color("#93a0ad")); tx(p, "−4 °C" + (", метель" if g.sm > 0.3 else ""), 384, 232, 20, Color("#93a0ad"))
 func center(p):
@@ -63,13 +80,13 @@ func center(p):
 			for s in [-1.0, 1.0]:
 				var L := PackedVector2Array()
 				for i in 9:
-					L.append(guide(s, lerpf(q[0], q[1], i / 8.0), c.wheel, cw, H))
+					L.append(guide(s, lerpf(q[0], q[1], i / 8.0), c.sang / 7.86, cw, H))
 				p.draw_polyline(L, Color(q[2]), 6, true)
-			p.draw_line(guide(-1.0, q[1], c.wheel, cw, H), guide(1.0, q[1], c.wheel, cw, H), Color(q[2]), 6, true)
-		p.draw_rect(Rect2(0, 0, cw, 66), Color(0, 0, 0, 0.7)); tx(p, "Камера заднего вида", 24, 38, 30, Color.WHITE, 0)
+			p.draw_line(guide(-1.0, q[1], c.sang / 7.86, cw, H), guide(1.0, q[1], c.sang / 7.86, cw, H), Color(q[2]), 6, true)
+		p.draw_rect(Rect2(0, 0, cw, 66), Color(0, 0, 0, 0.7)); tx(p, "Камера заднего вида" if g.gbx.bd > 2.6 else "До препятствия %.1f м" % g.gbx.bd if g.gbx.bd > 0.25 else "СТОП", 24, 38, 30, Color.WHITE if g.gbx.bd > 0.9 else Color("#ff5a4d"), 0)
 		if W > 900: tx(p, "%d км/ч" % roundi(absf(c.vf) * 3.6), (cw + W) / 2, 180, 60); tx(p, "Смотри по сторонам", (cw + W) / 2, 250, 24, Color("#93a0ad"))
 		return
-	if not g.opt("cmap", true): clock(p); return
+	if not g.opt("cmap", true): clock(p); g.rad.banner(p, Rect2(24, H - 100, minf(W - 48, 560), 76), am); return
 	var z = 0.62 + minf(1.1, absf(c.vf) * 0.03); var k = 1.5 * z; var M = load("res://tex/gmapd.png"); var h = o.rotation.y; var mc = Vector2((W - 276) / 2, 250)
 	p.draw_set_transform(mc, h + PI, Vector2(k, k)); p.draw_texture_rect(M, Rect2(g.menu.M0 - Vector2(o.position.x, o.position.z), g.menu.MS), false)
 	if g.fun.goal != null: p.draw_circle(g.fun.goal - Vector2(o.position.x, o.position.z), 9 / k, Color("#ffc83a"))
@@ -81,6 +98,7 @@ func center(p):
 	if g.menu.way != null: p.draw_circle(g.menu.way - oo, 10 / k, Color.WHITE); p.draw_circle(g.menu.way - oo, 7 / k, Color("#ff453a"))
 	p.draw_set_transform(Vector2.ZERO); p.draw_colored_polygon(PackedVector2Array([mc + Vector2(0, -20), mc + Vector2(14, 14), mc + Vector2(0, 6), mc + Vector2(-14, 14)]), Color("#2f8bff"))
 	for r in [Rect2(0, 0, 20, H), Rect2(W - 296, 0, 296, H), Rect2(0, 0, W, 20), Rect2(0, H - 20, W, 20)]: p.draw_rect(r, Color("#080b10"))
+	g.rad.banner(p, Rect2(20, H - 96, W - 316, 76), am)
 	var x = o.position.x; p.draw_rect(Rect2(34, 34, 190, 44), Color(0, 0, 0, 0.6)); tx(p, "Буковель" if x > 2440 else "Трасса" if x > 440 else "Измаил", 50, 57, 24, Color.WHITE, 0)
 	var d = Time.get_time_dict_from_system(); p.draw_rect(Rect2(R0, 20, 256, 140), Color("#10171f")); tx(p, "%d:%02d" % [d.hour, d.minute], R0 + 22, 80, 68, Color.WHITE, 0); tx(p, "−4 °C, метель" if g.sm > 0.3 else "−4 °C, ясно", R0 + 24, 134, 21, Color("#93a0ad"), 0)
 	p.draw_rect(Rect2(R0, 176, 256, 104), Color("#10171f")); tx(p, "Климат", R0 + 24, 204, 20, Color("#93a0ad"), 0); tx(p, "21,5°", R0 + 24, 246, 40, Color.WHITE, 0); p.draw_rect(Rect2(R0 + 148, 242, 84, 8), am); p.draw_rect(Rect2(R0, 296, 256, H - 316), am); tx(p, c.K.n, R0 + 24, 332, 32, Color.WHITE, 0); tx(p, "Двигатель %d%%" % roundi(c.hp), R0 + 24, 368, 19, Color.WHITE, 0)
@@ -149,13 +167,16 @@ func step(dt):
 	if g.izm.room == 4:
 		film += dt; kt -= dt
 		if kt < 0 and g.hero.position.z > 152: kt = 1.0 / 15; pki.queue_redraw(); ki.render_target_update_mode = SubViewport.UPDATE_ONCE
+	if g.mode == "drive" and g.view == 1 and wd.has(g.ci):
+		wt -= dt
+		if wt < 0: wt = 0.07; pwv.queue_redraw(); wv.render_target_update_mode = SubViewport.UPDATE_ONCE
 	if g.mode != "drive" or g.view != 1 or not has.has(g.ci): t = 0; return
 	if ci != g.ci:
 		ci = g.ci; var z = Vector2i(1180, 420) if ci == 5 else Vector2i(768, 432); ce.size = z; pce.size = z; sec = -1
 	t -= dt
 	if t < 0: t = 0.07; pcl.queue_redraw(); cl.render_target_update_mode = SubViewport.UPDATE_ONCE
 	var n = Time.get_ticks_msec() / 1000 # карта и камера каждый кадр, заставка раз в секунду
-	if g.fun.ms == 2 or g.opt("cmap", true): sec = -1
+	if g.fun.ms == 2 or g.opt("cmap", true) or g.rad.on: sec = -1
 	elif sec == n: return
 	else: sec = n
 	pce.queue_redraw(); ce.render_target_update_mode = SubViewport.UPDATE_ONCE

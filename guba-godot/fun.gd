@@ -215,7 +215,7 @@ func quest(dt):
 var ms := 0; var rt := 0.0
 func mirror():
 	var c1 = g.cars[g.ci]; var v = g.mode == "drive" and g.view == 1
-	if v and c1.vf < -0.25: rt = 1.6
+	if v and c1.sel == "R": rt = 0.3
 	else: rt = maxf(0, rt - g.dt_)
 	if v and c1.vf > 3.0: rt = 0.0
 	v = v and rt > 0; ms = 2 if v else 0; var sz = Vector2i(640, 360)
