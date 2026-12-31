@@ -9,7 +9,7 @@ var yaw := 0.35; var pit := 0.13; var drag := 0.0; var dist := 4.4; var cd := 7.
 var S; var outs := []; var izm; var cab; var urb; var touch; var life; var ext; var scr; var fun; var fix; var izm_in := Vector2.ZERO; var menu; var sm := 0.0; var smt := 0.0; var fx := []; var trk: MultiMesh; var tri := 0; var trl := []; var buk; var fadeq = null; var inp := Vector2.ZERO; var gas := 0.0; var brake := 0.0; var hb := false; var seq = null; var night := 0.0; var nt := 0.0; var T := 0.0; var lt := 0.0; var bk := 0.0; var skym: ShaderMaterial; var ring: MeshInstance3D; var beam: SpotLight3D
 var aur_ := 0.0; var pools: MultiMeshInstance3D; var aud; var ist; var gun; var hd; var fig; var peds; var nav; var flakes: GPUParticles3D; var gbx; var rad; var tyr; var pad; var vw; var nur; var std; var nk := 0.0
 func _ready():
-	S = load("res://state.gd").new(); w = load("res://world.gd").new(); for q in ["city", "nature", "buk"]: var o = load("res://scn/%s.scn" % q).instantiate(); add_child(o); outs.append(o)
+	S = load("res://state.gd").new(); w = load("res://world.gd").new(); for q in ["city", "nature", "buk", "izd"]: var o = load("res://scn/%s.scn" % q).instantiate(); add_child(o); outs.append(o)
 	for i in w.C.cars.size():
 		var K = w.C.cars[i]; var c = {"K": K, "o": load("res://scn/car%d.scn" % i).instantiate(), "vf": 0.0, "vl": 0.0, "wheel": 0.0, "spin": 0.0, "roll": 0.0, "pitch": 0.0, "yaw": 0.0, "gy": 0.0, "gp": 0.0, "gr": 0.0, "op": {}, "N": {}, "sel": "P", "sang": 0.0}
 		add_child(c.o); c.o.position = Vector3(K.x, 0, K.z); c.o.rotation.y = K.h
