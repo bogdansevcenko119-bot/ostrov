@@ -102,7 +102,7 @@ func ferry_move(x, z):
 var cleared := 0; var DR = []; var sh_on = false; var du = 0.0; var shovel: Node3D; var plough: Node3D; var smat: StandardMaterial3D
 const NX := 18; const NZ := 14; const LZ := 8.4
 func drift_init():
-	smat = StandardMaterial3D.new(); smat.albedo_texture = load("res://tex/n_snow.webp"); smat.albedo_color = Color(1.4, 1.34, 1.24); smat.normal_enabled = true; smat.normal_texture = load("res://tex/n_snow_n.webp"); smat.roughness = 0.95; smat.uv1_triplanar = true; smat.uv1_world_triplanar = true; smat.uv1_scale = Vector3.ONE * 0.35
+	smat = StandardMaterial3D.new(); smat.albedo_texture = load("res://tex/n_snow.webp"); smat.albedo_color = Color(1.02, 1.0, 0.98); smat.normal_enabled = true; smat.normal_texture = load("res://tex/n_snow_n.webp"); smat.roughness = 0.95; smat.uv1_triplanar = true; smat.uv1_world_triplanar = true; smat.uv1_scale = Vector3.ONE * 0.35
 	for q in [[-187, 426.5, -0.13, 4], [25.2, 579.5, 1.55, 4], [-123.6, 239, -0.04, 4], [78.2, 66.1, 1.57, 4.25], [-259.4, 358.2, 1.52, 4], [95.4, 411.6, -0.06, 4], [-199.1, 12.5, -0.13, 4.5], [245.5, 156.5, 0.11, 4.5]]: DR.append({"x": float(q[0]), "z": float(q[1]), "h": float(q[2]), "w": float(q[3])})
 	for q in [[1, 60], [1, 170], [2, 205], [2, 640], [2, 1010], [2, 1390], [2, 1690], [3, 420], [3, 760], [3, 1330]]:
 		var P = w.B.PT[q[0]]; var i = roundi(q[1] / 2.0)
@@ -161,7 +161,7 @@ func pile(d, x, z, s):
 		for a in range(-1, 2):
 			if i + a < 1 or j + b < 1 or i + a >= NX or j + b >= NZ: continue
 			var k = (j + b) * (NX + 1) + i + a; d.H[k] = minf(1.15, d.H[k] + s * (0.28 if a == 0 and b == 0 else 0.06 if a != 0 and b != 0 else 0.12))
-const RES := [27.0, 29.0, 10.0, 29.0, 29.0, 27.0, 11.0]
+const RES := [27.0, 29.0, 10.0, 29.0, 29.0, 27.0, 11.0, 30.0]
 func check(d): # свободна ли полоса посередине
 	var v = 0.0; var n = 0
 	for j in range(3, NZ - 2):

@@ -57,7 +57,7 @@ func has(x, z) -> bool:
 func fl(x, z) -> Variant:
 	var c = conn(x, z); var a = ing(x, z)
 	if c != null and absf(c[0]) < 8.0 and c[2] < Q.size() - 1.05:
-		if a: var h = hgt(x, z); return lerpf(lerpf(c[1], h, smoothstep(Q.size() - 27.0, Q.size() - 13.0, c[2])), h, smoothstep(5.9, 8.0, absf(c[0])))
+		if a: var h = hgt(x, z); return lerpf(lerpf(c[1], h, smoothstep(Q.size() - 16.0, Q.size() - 11.0, c[2])), h, smoothstep(5.9, 8.0, absf(c[0])))
 		return c[1]
 	return hgt(x, z) if a else null
 func kind(x, z) -> int: # 0 трава, 1 асфальт, 2 гравий
@@ -71,6 +71,7 @@ func push(p: Vector2, r: float) -> Variant: # отбойники и дома: [�
 		var m = (6.35 if c[2] < D.t0 or c[2] > D.t1 else 5.95) - r
 		if absf(c[0]) <= m: return null
 		var n = Vector2(-c[3].y, c[3].x) * -signf(c[0]); var d = absf(c[0]) - m; return [p + n * d, Vector3(n.x, n.y, d)]
+	if c != null and absf(c[0]) < 4.8 and c[2] >= Q.size() - 18 and c[2] < Q.size() - 1.2: return null # въезд на трассу открыт
 	if not ing(p.x, p.y): return null
 	var s = sd(p.x, p.y)
 	if s >= r: return null

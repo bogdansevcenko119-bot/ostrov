@@ -317,10 +317,11 @@ func push_car(p: Vector2, R, me):
 	nq = nur.bump(p, R)
 	if nq != null: p = nq[0]; hit = nq[1]
 	r = w.shore(p, R + 0.75); p = r[0]; if r[1] != null: hit = r[1]
-	var U := Vector2.ZERO; var y = minf(w.floor_at(p.x, p.y), me.gy)
+	var U := Vector2.ZERO; var y = w.floor_at(p.x, p.y); var in_ = y - me.gy > 0.95 # середина уже на уступе
+	if in_: y = me.gy
 	for i in 8:
-		var d := Vector2(cos(i * PI / 4), sin(i * PI / 4))
-		if w.floor_at(p.x + d.x * R, p.y + d.y * R) - y > 0.36: U -= d
+		var d := Vector2(cos(i * PI / 4), sin(i * PI / 4)); var h1 = w.floor_at(p.x + d.x * R, p.y + d.y * R)
+		if in_ and h1 - y > 0.36 or not in_ and h1 - y > 0.30 and h1 - w.floor_at(p.x + d.x * (R - 0.7), p.y + d.y * (R - 0.7)) > 0.36: U -= d # стена — это резкий уступ, а не склон
 	if U.length() > 0.01: U = U.normalized(); p += U * 0.12; hit = Vector3(U.x, U.y, 0.12)
 	return [p, hit]
 func drive(c, dt):
