@@ -77,7 +77,11 @@ func focus() -> Vector3: return cars[ci].o.position if mode == "drive" else hero
 func heading() -> float: return cars[ci].o.rotation.y if mode == "drive" else buk.hd if mode in ["ski", "tube", "sled"] else hero.rotation.y
 func outside(v): for o in outs: o.visible = v
 func opt(k, d): return S.d.set.get(k, d)
+const DRV := [["Город", {"sr": 1.0, "sc": 1.35, "sa": 1.0, "ss": 1.0}], ["Трек", {"sr": 1.2, "sc": 1.55, "sa": 1.0, "ss": 0.9}], ["Дрифт", {"sr": 1.3, "sc": 1.2, "sa": 1.15, "ss": 0.8}]]
+func drv(i): # готовый режим управления
+	S.d.set.drv = i; S.d.set.merge(DRV[i][1], true); S.save()
 func apply():
+	if not S.d.set.has("drv"): drv(0) # новое управление: старые ползунки рассчитаны на другую формулу
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.0001, opt("vol", 0.8)))); get_viewport().scaling_3d_scale = opt("res", 0.85); sun.shadow_enabled = opt("shad", true); Engine.max_fps = 60 if opt("f60", false) else 0
 func carfx():
 	for i in 2: var p = buk.spray.duplicate(); p.amount = 90; add_child(p); fx.append(p)
@@ -330,7 +334,14 @@ func drive(c, dt):
 		if gbx.want(c, g, b): g = 0.0; b = 0.0
 	elif absf(c.vf) < 0.01 and absf(c.vl) < 0.01: return
 	var TK = tyr.k(c); var gp = K.grip * TK[1]
-	var vf = c.vf; var vl = c.vl; var t = signf(x) * pow(absf(x), opt("sc", 1.35)); c.wheel += (t - c.wheel) * (1 - exp(-dt * opt("sr", 1.0) * (8.5 if absf(t) < absf(c.wheel) else 4.6 + 1.4 / (1 + absf(vf) * 0.1)))); c.sang = move_toward(c.sang, c.wheel * 0.60 * opt("sa", 1.0) / (1 + (absf(vf) * 0.062 + vf * vf * 0.0011) * opt("ss", 1.0)) * gbx.RATIO, dt * 18.0); var steer = c.sang / gbx.RATIO
+	var vf = c.vf; var vl = c.vl; var av = absf(vf); var md = int(opt("drv", 0)) if on else 0 # 0 город, 1 трек, 2 дрифт
+	# стик: у центра мягко, к краю быстрее; к середине руль возвращается сам и быстрее
+	var t = signf(x) * pow(absf(x), opt("sc", 1.35)); var back = absf(t) < absf(c.wheel) or t * c.wheel < 0
+	c.wheel += (t - c.wheel) * (1 - exp(-dt * opt("sr", 1.0) * (11.0 if back else 7.0 / (1.0 + av * 0.012))))
+	# полный стик это ровно предел шин на этой скорости: весь ход стика работает, машина не дёргается
+	var sl_ = move_toward(c.get("sl", 0.0), 1.0 if av > 5.0 and (h and absf(c.wheel) > 0.15 or md == 2 and g > 0.45 and absf(c.wheel) > 0.35) else 0.0, dt * (3.0 if h or md == 2 else 1.6)); c.sl = sl_
+	var lim = atan(2.95 * gp * (1.22 + 0.9 * sl_) * opt("sa", 1.0) / maxf(vf * vf, 1.0)) / lerpf(1.0, opt("ss", 1.0), clampf(av / 25.0, 0, 1)) + 0.006
+	var want = c.wheel * minf(0.62 * minf(opt("sa", 1.0), 1.15), lim); c.sang += (want * gbx.RATIO - c.sang) * (1 - exp(-dt * 22.0)); var steer = c.sang / gbx.RATIO
 	var a = 0.0
 	if g > 0: a += g * (12.0 if vf < -0.2 else K.acc * opt("acc", 1.0) * fix.acc(c) * TK[0] * gbx.pull(c) * (1 - clampf(vf / (K.top * fix.top(c)), 0, 1)))
 	if b > 0: a -= b * (11.5 * TK[2] if vf > 0.3 else 4.2 * (1 - clampf(-vf / 9, 0, 1)))
@@ -341,8 +352,10 @@ func drive(c, dt):
 	else: c.off = false
 	if ext.V.hi == ci and on: a = a * 0.62 if a > 0 else a
 	var o = vf; vf += a * dt; vf = ext.slow(c, vf, dt); if g == 0 and b == 0 and absf(vf) < 0.06: vf = 0.0
-	steer += fix.pull(c); var om = vf * tan(steer) / 2.95; var m = gp * (1.6 if h else 1.02) / maxf(absf(vf), 3.0); c.yaw += (clampf(om, -m, m) - c.yaw) * (1 - exp(-dt * (9.0 if h or absf(om) < absf(c.yaw) else 6.5))); if absf(vf) < 0.05: c.yaw = 0.0
-	om = c.yaw; vl += (-om * vf * (0.42 if h else 0.13) - vl) * (1 - exp(-dt * (0.75 if h else gp))); c.o.rotation.y += om * dt * (1.6 if h else 1.0); var cs = cos(c.o.rotation.y); var n = sin(c.o.rotation.y); c.o.position.x += (n * vf + cs * vl) * dt; c.o.position.z += (cs * vf - n * vl) * dt
+	# вес на передке при торможении помогает войти в поворот, полный газ в повороте выносит наружу
+	var ld = 1.0 + (0.10 * b if vf > 3 else 0.0) - (0.07 * g * clampf(av / 30.0, 0, 1) if md != 2 else 0.0)
+	steer += fix.pull(c); var om = vf * tan(steer) / 2.95; var m = gp * ld * lerpf(1.04, 1.6, sl_) / maxf(av, 3.0); c.yaw += (clampf(om, -m, m) - c.yaw) * (1 - exp(-dt * (13.0 if absf(om) < absf(c.yaw) or om * c.yaw < 0 else 9.0))); if av < 0.05: c.yaw = 0.0
+	var ds = [0.42, 0.42, 0.60][md] * sl_; om = c.yaw; vl += (-om * vf * maxf(0.10, ds) - vl) * (1 - exp(-dt * lerpf(gp, 2.2, sl_))); vf -= signf(vf) * minf(av, (absf(om * vf) * 0.035 + absf(vl) * 0.10) * dt); c.o.rotation.y += om * dt; var cs = cos(c.o.rotation.y); var n = sin(c.o.rotation.y); c.o.position.x += (n * vf + cs * vl) * dt; c.o.position.z += (cs * vf - n * vl) * dt
 	for s in [1.55, 0.0, -1.55]:
 		var q := Vector2(c.o.position.x + n * s, c.o.position.z + cs * s); var r = push_car(q, K.r, c)
 		if r[1] != null:
@@ -394,7 +407,7 @@ func camera(dt):
 		var vy_ = yaw - vw.v("a"); var vp_ = pit + vw.v("p"); eye = K.N.cab.global_transform * (v3(K.K.eye) + Vector3(-vw.v("x"), vw.v("y"), vw.v("z"))); look = eye + Vector3(-sin(vy_) * cos(vp_), -sin(vp_) - 0.05, -cos(vy_) * cos(vp_)) * 5
 	else:
 		if mode == "drive" and drag < 0:
-			if absf(vf) > 1: yaw += wrapf(K.o.rotation.y + (0.0 if vf < -1.5 else PI) - yaw, -PI, PI) * (1 - exp(-dt * clampf(absf(vf) * 0.35, 0, 3.2)))
+			if absf(vf) > 1: yaw += wrapf(K.o.rotation.y + (0.0 if vf < -1.5 else PI + K.wheel * 0.09 * clampf(vf / 12.0, 0, 1) + clampf(atan2(K.vl, maxf(vf, 4.0)) * 0.6, -0.35, 0.35)) - yaw, -PI, PI) * (1 - exp(-dt * clampf(absf(vf) * 0.35, 0, 3.2)))
 			pit += (0.17 - pit) * (1 - exp(-dt * 1.5))
 		if mode in ["ski", "tube", "sled"] and drag < 0 and sp > 1.0:
 			yaw += wrapf(buk.hd + PI - yaw, -PI, PI) * (1 - exp(-dt * clampf(sp * 0.35, 0, 3.0))); pit += (0.20 - pit) * (1 - exp(-dt * 1.5))

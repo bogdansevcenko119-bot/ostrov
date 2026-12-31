@@ -78,7 +78,9 @@ func step(dt):
 # ---------- руль и лепестки
 const PDL := [5, 7] # у M5 и Порше
 var mg := 1; var mt := 0.0; var pk := [0.0, 0.0]; var pads := {}
-func vis(c) -> float: return c.sang if g.opt("spin", false) else 1.45 * tanh(c.sang / RATIO / 0.60 * 1.15) # спокойный руль: до 80°, руки не отрываются
+const TURN := 3.49 # руль крутится на 200° в каждую сторону
+func vis(c) -> float: # на парковке до упора, на скорости меньше, но движение всегда видно
+	var a = c.sang / RATIO / 0.62; return signf(a) * minf(1.0, pow(absf(a), 0.8)) * (TURN - 0.42) + c.wheel * 0.42
 func manual() -> bool: return g.mode == "drive" and g.ci in PDL and g.cars[g.ci].sel == "D" and (g.opt("pm", false) or mt > 0)
 func paddle(d):
 	if not g.ci in PDL:

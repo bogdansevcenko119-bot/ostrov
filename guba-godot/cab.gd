@@ -193,11 +193,12 @@ func pose():
 	var W = c.N.SteeringWheel
 	if W == null:
 		return
-	var ax = Vector3(0, sin(TL), -cos(TL)); var U = Vector3(0, cos(TL), sin(TL)); var N = Vector3(0, -sin(TL), cos(TL)); var sk = g.hero.sk; var up = c.o.global_transform.basis.orthonormalized(); var B = c.N.cab.global_transform * Transform3D(Basis(), W.position); var spin = g.opt("spin", false); var gp_ = int(g.opt("grip", 0)); var ga_ = g.gbx.vis(c); var da = ga_ - la; la = ga_; var dt = g.dt_
+	var ax = Vector3(0, sin(TL), -cos(TL)); var U = Vector3(0, cos(TL), sin(TL)); var N = Vector3(0, -sin(TL), cos(TL)); var sk = g.hero.sk; var up = c.o.global_transform.basis.orthonormalized(); var B = c.N.cab.global_transform * Transform3D(Basis(), W.position); var spin = false; var gp_ = int(g.opt("grip", 0)); var ga_ = g.gbx.vis(c); var da = ga_ - la; la = ga_; var dt = g.dt_
 	if absf(da) > 2.0: da = 0.0; hr = [0.0, 0.0]
 	for i in 2: # рука едет с рулём, потом перехватывает
 		var o = hands.get_child(i); var s = sl[i][1]; var r = rg[i]
-		if not spin: r = null; rg[i] = null; hr[i] = ga_
+		if not spin: # верхняя рука поднимается до 25°, нижняя до 45°, дальше обод скользит в ладони
+			r = null; rg[i] = null; var hl_ = 0.42 if s * ga_ < 0 else 0.80; hr[i] = hl_ * tanh(ga_ / hl_); pl_ = lerpf(pl_, clampf(absf(da) / maxf(dt, 0.001) * (1.0 - 1.0 / pow(cosh(ga_ / hl_), 2)) / 5.0, 0, 1), 1 - exp(-dt * 7))
 		if not spin: pass
 		elif r != null:
 			r.t += dt / 0.14; hr[i] = lerpf(r.a, r.b, smoothstep(0, 1, r.t))
@@ -206,7 +207,7 @@ func pose():
 			hr[i] = clampf(hr[i] + da, -1.35, 1.35)
 			if absf(ga_) < 0.9: hr[i] = move_toward(hr[i], ga_, dt * 2.6)
 			elif absf(hr[i]) > (0.80 if s * hr[i] > 0 else 0.45) and (rg[1 - i] == null or rg[1 - i].t > 0.7) and g.gbx.w < 0.05 and signf(da) == signf(hr[i]): rg[i] = {"a": hr[i], "b": -0.85 * signf(hr[i]), "t": 0.0}
-		var li = sin(PI * clampf(r.t, 0, 1)) * 0.055 if r != null else 0.0
+		var li = sin(PI * clampf(r.t, 0, 1)) * 0.055 if r != null else pl_ * 0.012
 		var T: Transform3D = B * Transform3D(Basis(ax, hr[i] + ([0.0, 0.88, 0.0][gp_] * s)), ax * li) * Transform3D(Basis(Vector3(s, 0, 0), U, N), Vector3.ZERO)
 		if s < 0 and gp_ == 2 and g.gbx.w < 1.0: # правая лежит на рычаге
 			if g.gbx.act == null: hold_(c, up)
@@ -216,7 +217,7 @@ func pose():
 		var A0 = P.call("upperArm"); var b0 = P.call("foreArm"); var h0 = P.call("hand"); var e = T * GW; var A = A0.distance_to(b0); var E = b0.distance_to(h0); var ac = e - A0; var d = ac.length(); var k = maxf(1, d / ((A + E) * 0.985)); A *= k; E *= k; ac = ac.normalized()
 		var pl = -up.y + up.x * s * 0.55; pl = (pl - ac * pl.dot(ac)).normalized(); var ca = clampf((A * A + d * d - E * E) / (2 * A * d), -1, 1); var el = A0 + ac * A * ca + pl * A * sqrt(maxf(0, 1 - ca * ca)); var z = ac.cross(pl).normalized()
 		q[0].set_bone_pose(0, seg(A0, el, z, A / L1)); q[0].set_bone_pose(1, seg(el, e, z, E / L2))
-var hr := [0.0, 0.0]; var rg := [null, null]; var la := 0.0; var rt_ := Transform3D()
+var pl_ := 0.0; var hr := [0.0, 0.0]; var rg := [null, null]; var la := 0.0; var rt_ := Transform3D()
 func reach(T: Transform3D, c, w, up: Basis) -> Transform3D: # правая рука тянется к рычагу или ручке радио
 	var G = g.gbx; var a = G.act
 	if a != null:
