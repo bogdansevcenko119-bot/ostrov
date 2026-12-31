@@ -14,7 +14,7 @@ func mat(k) -> Material:
 		"glassd": m.vertex_color_use_as_albedo = false; m.albedo_color = Color(0.03, 0.045, 0.06); m.roughness = 0.08; m.metallic = 0.5; m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		"steel": m.metallic = 0.45; m.roughness = 0.42
 		"membrane": m.vertex_color_use_as_albedo = false; m.albedo_color = Color("#c4c9ce"); m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.roughness = 0.75; m.backlight_enabled = true; m.backlight = Color(0.25, 0.26, 0.28)
-		"lamp": var q := ShaderMaterial.new(); var s := Shader.new(); s.code = "shader_type spatial; render_mode unshaded, cull_disabled; global uniform float night; void fragment(){ ALBEDO = mix(vec3(0.75, 0.78, 0.8), vec3(2.6, 2.7, 2.9), night); }"; q.shader = s; M[k] = q; return q
+		"lamp": var q := ShaderMaterial.new(); var s := Shader.new(); s.code = "shader_type spatial; render_mode unshaded, cull_disabled; global uniform float night; uniform float off = 0.0; void fragment(){ ALBEDO = mix(mix(vec3(0.75, 0.78, 0.8), vec3(2.6, 2.7, 2.9), night), vec3(0.03, 0.032, 0.036), off); }"; q.shader = s; M[k] = q; return q
 		"ribbon": var q := ShaderMaterial.new(); var s := Shader.new(); s.code = "shader_type spatial; render_mode unshaded, cull_disabled; uniform vec3 a : source_color = vec3(0.92); uniform vec3 b : source_color = vec3(0.02); uniform float sp = 0.06; uniform float pw = 0.9; void fragment(){ float u = fract(UV.x * 1.0 + TIME * sp); float d = step(0.5, fract(u * 3.0)); ALBEDO = mix(b, a, d * (0.75 + 0.25 * step(0.2, fract(UV.y * 24.0)))) * pw; }"; q.shader = s; M[k] = q; return q
 		"cloth": m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.roughness = 0.95
 		"board": m.albedo_color = Color(0.32, 0.33, 0.35)

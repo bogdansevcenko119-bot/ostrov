@@ -3,7 +3,7 @@ extends Node3D
 const C := Vector3(-559.6, 0.1, 1834.0)
 const E := 2.7
 const SX := 34.0 # центр сцены
-const DK := 1.85 # высота настила
+const DK := 2.6 # высота настила
 var g; var S; var R; var on := false; var rdy := false
 func setup(m):
 	g = m; S = g.S; g.w.std = self; position = C; R = load("res://scn/std.scn").instantiate(); add_child(R)
@@ -103,7 +103,8 @@ func bus():
 	if AudioServer.get_bus_index("Live") >= 0: return
 	var b = AudioServer.bus_count; AudioServer.add_bus(b); AudioServer.set_bus_name(b, "Live"); AudioServer.set_bus_send(b, "Master")
 	var eq := AudioEffectEQ6.new(); eq.set_band_gain_db(0, 4.0); eq.set_band_gain_db(1, 5.0); eq.set_band_gain_db(5, -2.0); var rv := AudioEffectReverb.new(); rv.room_size = 0.85; rv.damping = 0.45; rv.wet = 0.20; rv.dry = 0.95; rv.predelay_msec = 90.0; var lp := AudioEffectLowPassFilter.new(); lp.cutoff_hz = 18000; var an := AudioEffectSpectrumAnalyzer.new(); an.buffer_length = 0.2
-	for e in [an, eq, rv, lp]: AudioServer.add_bus_effect(b, e)
+	var lim := AudioEffectHardLimiter.new(); lim.ceiling_db = -0.6; lim.pre_gain_db = 0.0
+	for e in [an, eq, rv, lp, lim]: AudioServer.add_bus_effect(b, e)
 	ana = AudioServer.get_bus_effect_instance(b, 0)
 func buy(k := 0): # из доната: билет куплен, переносимся на поле
 	if on: stop()
@@ -118,8 +119,8 @@ func begin(k):
 	if L[0].a == "ONYX FM": g.hint("Своих песен нет: положи mp3 в папку ONYX RP в «Файлах», и на сцене заиграют они")
 func stop():
 	if not on: return
-	on = false; st.visible = false; mus.stop(); g.nt = oldnt; jm = false; dm = 0; g.hint("Концерт окончен. Спасибо, что пришёл!")
-	for q in pool: q.emitting = false
+	on = false; st.visible = false; ph_ = 0; pt_ = 0.0; mus.stop(); g.nt = oldnt; jm = false; dm = 0; g.hint("Концерт окончен. Спасибо, что пришёл!")
+	fw.clear(); g.std_dark(0.0)
 	if g.hero.position.y - C.y > 1.0 and absf(g.hero.position.x - C.x - SX) < 7: g.hero.position.y = C.y + 0.18
 func play_(d := 0):
 	cur = posmod(cur + d, L.size()); mus.stream = g.rad.load_(L[cur].f)
@@ -171,7 +172,7 @@ func build():
 	var mkp = func(w, h, fn):
 		var v := SubViewport.new(); v.size = Vector2i(w, h); v.disable_3d = true; v.render_target_update_mode = SubViewport.UPDATE_DISABLED; var p := Pad.new(); p.fn = fn; p.size = Vector2(w, h); v.add_child(p); add_child(v); return [v, p]
 	var q = mkp.call(1024, 448, show_); led = q[0]; ledp = q[1]
-	cv = SubViewport.new(); cv.size = Vector2i(400, 460); cv.render_target_update_mode = SubViewport.UPDATE_DISABLED; add_child(cv); cvc = Camera3D.new(); cvc.cull_mask = 1 << 18; cvc.fov = 25; cv.add_child(cvc); cvc.current = true; var ce := Environment.new(); ce.background_mode = Environment.BG_COLOR; ce.background_color = Color("#24104a"); ce.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; ce.ambient_light_color = Color("#b9b4ff"); ce.ambient_light_energy = 2.4; cvc.environment = ce
+	cv = SubViewport.new(); cv.size = Vector2i(400, 460); cv.render_target_update_mode = SubViewport.UPDATE_DISABLED; add_child(cv); cvc = Camera3D.new(); cvc.cull_mask = 1 << 18; cvc.fov = 25; cv.add_child(cvc); cvc.current = true; var ce := Environment.new(); ce.background_mode = Environment.BG_COLOR; ce.background_color = Color("#24104a"); ce.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; ce.ambient_light_color = Color("#b9b4ff"); ce.ambient_light_energy = 0.9; cvc.environment = ce
 	var scr = func(tx, p, sz, ry):
 		var o := MeshInstance3D.new(); var m := QuadMesh.new(); m.size = sz; o.mesh = m; var sm := ShaderMaterial.new(); var sh := Shader.new(); sh.code = "shader_type spatial; render_mode unshaded; uniform sampler2D t : source_color, filter_linear_mipmap; uniform vec2 n = vec2(256.0, 128.0); void fragment(){ vec3 c = texture(t, UV).rgb; vec2 q = abs(fract(UV * n) - 0.5); float d = clamp(1.0 - max(fwidth(UV.x) * n.x, fwidth(UV.y) * n.y), 0.0, 1.0); ALBEDO = c * 1.5 * mix(1.0, 1.35 * smoothstep(0.5, 0.30, max(q.x, q.y)), d); }"; sm.shader = sh; sm.set_shader_parameter("t", tx); sm.set_shader_parameter("n", sz * 24.0); o.material_override = sm; o.position = p; o.rotation.y = ry; st.add_child(o); var b = srf(); bx(b, Vector3.ZERO, Vector3(sz.x + 0.3, sz.y + 0.3, 0.3)); var f = mk(b, blk, o); f.position.z = -0.17
 	scr.call(led.get_texture(), Vector3(SX + 5.6, 7.2, 0), Vector2(20.5, 9.0), -PI / 2)
@@ -181,23 +182,96 @@ func build():
 		for e in [-3.6, 3.6]: truss(s, Vector3(SX + 1.5, 0.1, sg * 20.4 + e), Vector3(SX + 1.5, 12.3, sg * 20.4 + e), 0.4)
 	mk(s, alu)
 	# лучи: 14 на фермах, 12 на крыше стадиона
-	var nzt = load("res://tex/noise.png"); var bs = load("res://shd/beam.gdshader"); var hd = srf(); bx(hd, Vector3(0, 0, 0), Vector3(0.36, 0.5, 0.36))
-	for k in 26:
-		var l = 34.0 if k < 14 else 74.0; var r = 1.7 if k < 14 else 3.2; var a = srf()
-		for i in 25:
-			var t = TAU * i / 24
-			for e in 2: a.set_normal(Vector3(cos(t), 0, sin(t))); a.set_uv(Vector2(i / 24.0, e)); a.add_vertex(Vector3(cos(t) * (0.10 if e == 0 else r), -l * e, sin(t) * (0.10 if e == 0 else r)))
-		for i in 24:
-			for v in [0, 1, 2, 1, 3, 2]: a.add_index(i * 2 + v)
-		var o := MeshInstance3D.new(); o.mesh = a.commit(); var m := ShaderMaterial.new(); m.shader = bs; m.set_shader_parameter("nz", nzt); o.material_override = m; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; st.add_child(o)
-		if k < 14: o.position = Vector3(xa if k % 2 == 0 else (xa + xb) / 2, H - 0.5, -12.0 + 24.0 * k / 13)
-		else: var t = TAU * (k - 13.5) / 12; o.position = Vector3(cos(t) * 50, 27.2, sin(t) * 33)
-		beams.append([o, m, k]); mk(hd, blk, null).position = o.position
 	for k in 3: var l := SpotLight3D.new(); l.spot_range = 62; l.spot_angle = 34; l.light_energy = 0; l.shadow_enabled = false; l.position = Vector3(xa, H, [-10.0, 0.0, 10.0][k]); st.add_child(l); real.append(l)
 	var kl := SpotLight3D.new(); kl.spot_range = 30; kl.spot_angle = 20; kl.light_color = Color("#fff3e2"); kl.position = Vector3(SX - 18, 11, 0); kl.light_cull_mask = 0xFFFFF; st.add_child(kl); real.append(kl); var bl := OmniLight3D.new(); bl.omni_range = 17; bl.position = Vector3(SX + 1, 6.5, 0); st.add_child(bl); real.append(bl)
-	people(); singer(); fire(); boom_()
+	people(); singer(); fire(); boom_(); fw = load("res://fwk.gd").new(); st.add_child(fw); fw.setup(func(): return g.cam.global_position, boom); rigs()
 	var fi := OmniLight3D.new(); fi.omni_range = 75; fi.omni_attenuation = 0.7; fi.position = Vector3(0, 24, 0); st.add_child(fi); real.append(fi)
 	for o in R.get_children(): if String(o.name) == "X_ribbon": ribm = o.mesh.surface_get_material(0)
+var fw; var ph_ := 0; var pt_ := 0.0; var lgt := []; var stb := []; var las := []; var strobe := 0.0; var dkk := 0.0; var hz := []
+func rigs(): # поворотные головы: корпус, скоба, линза; световые панели и лазеры
+	var nzt = load("res://tex/noise.png"); var bs = load("res://shd/beam.gdshader"); var blk = mt("#0d0e10", 0.45, 0.4); var me := {}
+	for q in [["a", 36.0, 1.5], ["b", 78.0, 2.7]]:
+		var a = srf()
+		for i in 25:
+			var t = TAU * i / 24
+			for e in 2: a.set_normal(Vector3(cos(t), 0, sin(t))); a.set_uv(Vector2(i / 24.0, e)); a.add_vertex(Vector3(cos(t) * (0.13 if e == 0 else q[2]), -q[1] * e - 0.30, sin(t) * (0.13 if e == 0 else q[2])))
+		for i in 24:
+			for v in [0, 1, 2, 1, 3, 2]: a.add_index(i * 2 + v)
+		me[q[0]] = a.commit()
+	var hd = srf(); var cy := CylinderMesh.new(); cy.top_radius = 0.12; cy.bottom_radius = 0.17; cy.height = 0.42; cy.radial_segments = 14; hd.append_from(cy, 0, Transform3D(Basis(), Vector3(0, -0.08, 0)))
+	for k in 5: var r := CylinderMesh.new(); r.top_radius = 0.175; r.bottom_radius = 0.175; r.height = 0.018; r.radial_segments = 14; hd.append_from(r, 0, Transform3D(Basis(), Vector3(0, 0.08 - k * 0.045, 0)))
+	var hm = hd.commit(); var yk = srf()
+	for sg in [-1, 1]: bx(yk, Vector3(sg * 0.215, 0.10, 0), Vector3(0.05, 0.42, 0.12))
+	bx(yk, Vector3(0, 0.33, 0), Vector3(0.48, 0.05, 0.14)); bx(yk, Vector3(0, 0.44, 0), Vector3(0.38, 0.16, 0.30)); var ym = yk.commit(); var ln_ := CylinderMesh.new(); ln_.top_radius = 0.135; ln_.bottom_radius = 0.135; ln_.height = 0.02; ln_.radial_segments = 14
+	var P := []; var xa = SX - 5.6; var xb = SX + 6.2; var H = 12.5
+	for r in 3:
+		for k in 9: P.append([Vector3([xa, (xa + xb) / 2, xb][r], H - 0.86, -12.4 + 3.1 * k), "a", r, k, 1.0])
+	for k in 8: P.append([Vector3(SX + 4.9, DK + 0.62, -11.9 + 3.4 * k), "a", 3, k, -1.0]) # с пола вверх
+	for sg in [-1, 1]:
+		for k in 4: P.append([Vector3(xa - 0.35, 3.2 + 2.4 * k, sg * 13.6), "a", 4, k + (4 if sg > 0 else 0), 1.0])
+	for k in 20: var t = TAU * (k + 0.5) / 20; P.append([Vector3(cos(t) * 50, 26.6, sin(t) * 33), "b", 5, k, 1.0])
+	for q in P:
+		var o := Node3D.new(); o.position = q[0]; st.add_child(o)
+		if q[4] < 0: o.rotation.x = PI
+		var y := MeshInstance3D.new(); y.mesh = ym; y.material_override = blk; o.add_child(y); var h := Node3D.new(); o.add_child(h); var c := MeshInstance3D.new(); c.mesh = hm; c.material_override = blk; h.add_child(c); var l := MeshInstance3D.new(); l.mesh = ln_; l.position.y = -0.30; var lm := StandardMaterial3D.new(); lm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; l.material_override = lm; h.add_child(l)
+		var b := MeshInstance3D.new(); b.mesh = me[q[1]]; var m := ShaderMaterial.new(); m.shader = bs; m.set_shader_parameter("nz", nzt); b.material_override = m; h.add_child(b); var gw = fw.glow(1.5 if q[1] == "a" else 3.0, Color.WHITE); fw.remove_child(gw); h.add_child(gw); gw.position.y = -0.34; gw.visible = true
+		if q[1] == "b": o.scale = Vector3.ONE * 1.5; b.scale = Vector3.ONE / 1.5
+		for e in [y, c, l, b]: e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for e in [y, c, l]: e.visibility_range_end = 90.0
+		lgt.append({"h": h, "m": m, "l": lm, "g": gw.material_override, "r": q[2], "k": q[3], "s": q[4]})
+	for r in 2: # панели-ослепители: ячейки ламп
+		for k in 6:
+			var o := MeshInstance3D.new(); var qd := QuadMesh.new(); qd.size = Vector2(1.7, 0.85); o.mesh = qd; o.position = Vector3(xa - 0.36, H + 0.05 if r == 0 else DK - 0.75, -11.5 + 4.6 * k); o.rotation.y = -PI / 2; var m := ShaderMaterial.new(); var sh := Shader.new(); sh.code = "shader_type spatial; render_mode unshaded, cull_disabled; uniform float p = 0.0; uniform vec3 c = vec3(1.0, 0.9, 0.75); void fragment(){ vec2 q = fract(UV * vec2(4.0, 2.0)) - 0.5; float d = length(q); float r = smoothstep(0.46, 0.42, d); float h = smoothstep(0.42, 0.0, d); ALBEDO = mix(vec3(0.015), vec3(0.05) + c * p * (0.6 + 5.0 * h * h), r); }"; m.shader = sh; o.material_override = m; st.add_child(o); stb.append(m)
+	for sg in [-1, 1]: # лазеры: веер тонких лучей
+		var s = srf(); var N := 14; var c := 0
+		for k in N:
+			for ax in 2:
+				var a = (k - (N - 1) / 2.0) * 0.075; var d = Vector3(-cos(a), 0, sin(a)); var w = (Vector3(sin(a), 0, cos(a)) if ax == 0 else Vector3.UP) * 0.022
+				for v in [[-w, 0.0], [w, 0.0], [d * 105 - w * 2.4, 1.0], [d * 105 + w * 2.4, 1.0]]: s.set_uv(Vector2(v[1], float(k) / N)); s.set_normal(Vector3.UP); s.add_vertex(v[0])
+				for v in [0, 1, 2, 1, 3, 2]: s.add_index(c + v)
+				c += 4
+		var m := ShaderMaterial.new(); var sh := Shader.new(); sh.code = "shader_type spatial; render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled; uniform float p = 0.0; uniform vec3 c = vec3(0.1, 1.0, 0.3); uniform sampler2D nz : repeat_enable; void fragment(){ float s = texture(nz, vec2(UV.x * 2.0 + TIME * 0.05, UV.y)).r; ALBEDO = c * 2.2; ALPHA = p * (1.0 - UV.x * 0.8) * (0.35 + s); }"; m.shader = sh; m.set_shader_parameter("nz", nzt); var o = mk(s, m); o.position = Vector3(xa - 0.4, 9.4, sg * 12.6); las.append([o, m, sg])
+	for k in 9: var q = fw.glow(17.0, Color.WHITE); fw.remove_child(q); st.add_child(q); q.position = Vector3(SX - 6 + (k % 3) * 4.5, DK + 1.0 + (k % 2) * 2.0, -13 + 3.2 * k); q.visible = true; hz.append(q)
+func phase(dt, pl): # обычный звук, затишье, и всё на максимум
+	pt_ += dt; var o = ph_
+	if not pl: ph_ = 0; pt_ = 0.0
+	elif ph_ == 0 and pt_ > 22.0 and (lv > 0.28 or pt_ > 34.0): ph_ = 1
+	elif ph_ == 1 and (pt_ > 3.6 and bass == 1.0 or pt_ > 6.5): ph_ = 2
+	elif ph_ == 2 and pt_ > 24.0: ph_ = 0
+	if o != ph_:
+		pt_ = 0.0
+		if ph_ == 2: drop()
+		elif ph_ == 0: fwt = 5.0
+	var b = AudioServer.get_bus_index("Live"); var eq = AudioServer.get_bus_effect(b, 1); var rv = AudioServer.get_bus_effect(b, 2); var k = 1 - exp(-dt * (14.0 if ph_ == 2 else 2.0)); mxv = lerpf(mxv, [-6.5, -11.0, 2.5][ph_], k); cut = lerpf(cut, [17000.0, 900.0, 20000.0][ph_], 1 - exp(-dt * (20.0 if ph_ == 2 else 0.9)))
+	eq.set_band_gain_db(0, lerpf(eq.get_band_gain_db(0), [1.0, -4.0, 9.0][ph_], k)); eq.set_band_gain_db(1, lerpf(eq.get_band_gain_db(1), [1.0, -3.0, 8.0][ph_], k)); eq.set_band_gain_db(5, lerpf(eq.get_band_gain_db(5), [-1.0, -6.0, 3.0][ph_], k)); rv.wet = lerpf(rv.wet, [0.10, 0.34, 0.20][ph_], k)
+var mxv := -6.5; var cut := 17000.0
+func drop(): # удар: колонки на полную, вспышка, залп, конфетти
+	volley(); fwt = 1.4; strobe = 1.0; conf.restart(); conf.emitting = true; g.shake = maxf(g.shake, 0.22)
+	for k in 3: shoot(1.0 + k * 0.25)
+func moves(dt, pl):
+	phase(dt, pl); strobe = maxf(0.0, strobe - dt * 0.35); var mx = ph_ == 2; var pat = int(T / 7.0) % 4; var hit = 0.35 + 0.65 * bass
+	if mx and bass == 1.0: g.shake = maxf(g.shake, 0.045)
+	for q in lgt:
+		var k = q.k; var r = q.r; var h = fposmod(hue + (0.42 if (k + r) % 3 == 0 else 0.0) + (0.10 if k % 2 else 0.0), 1.0); var a: float; var b: float; var p = 1.0
+		if r == 5: a = sin(T * (0.9 if mx else 0.4) + k * 0.6) * 0.45; b = 0.55 + 0.35 * sin(T * (0.8 if mx else 0.3) + k * (0.31 if pat % 2 else 1.7))
+		elif r == 3: a = sin(T * (1.7 if mx else 0.6) + k * 0.45) * 0.55; b = 0.45 + 0.4 * sin(T * 0.7 + k * 0.8)
+		else:
+			match pat:
+				0: a = sin(T * (1.8 if mx else 0.7) + k * 0.55) * 0.8; b = 0.65 + 0.45 * sin(T * 0.9 + r)
+				1: a = (k - 4) * 0.20 * sin(T * (2.0 if mx else 0.8)); b = 0.75 + 0.35 * cos(T * (2.0 if mx else 0.8) + r)
+				2: a = (k - 4) * 0.16; b = 0.35 + 0.75 * absf(sin(T * (1.5 if mx else 0.6) + r * 0.5))
+				_: a = sin(T * 1.1 + r * 2.1 + k * PI) * 0.65; b = 0.7 + 0.5 * sin(T * 1.3 + k * 0.7)
+		if ph_ == 1: # все лучи сходятся на артисте
+			if r == 5 or r == 3: p = 0.0
+			else: p = 0.25 + 0.75 * minf(1.0, pt_ / 5.0) * (0.6 + 0.4 * sin(T * lerpf(6.0, 26.0, minf(1.0, pt_ / 5.0)) + k)); var d = (pf.p + Vector3(0, 1.0, 0) - q.h.get_parent().position).normalized(); q.h.basis = Basis(Quaternion(Vector3.DOWN, d)); h = fposmod(0.08 + hue * 0.0, 1.0)
+		elif mx: p = hit * (1.0 if (k + int(bt)) % 2 == 0 or strobe > 0 else 0.45)
+		else: p = (0.50 + 0.30 * bass) * (1.0 if (k + r + int(bt * 0.5)) % 3 != 0 else 0.0) * (0.8 if pl else 0.35)
+		if ph_ != 1: q.h.basis = (Basis(Vector3.UP, -TAU * (k + 0.5) / 20) * Basis(Vector3.BACK, -b - 0.2) * Basis(Vector3.RIGHT, a)) if r == 5 else Basis(Vector3.RIGHT, a) * Basis(Vector3.BACK, -b * q.s)
+		var c = Color.from_hsv(h, 0.25 if ph_ == 1 else 0.78, 1.0); q.m.set_shader_parameter("c", c); q.m.set_shader_parameter("p", p * (0.62 if r == 5 else 1.05)); q.l.albedo_color = Color(0.03, 0.03, 0.03).lerp(c.lerp(Color.WHITE, 0.6), minf(1.0, p * 1.4)); q.g.albedo_color = Color(c.r, c.g, c.b, minf(1.0, p) * 0.75)
+	var sb = 1.0 if mx and (strobe > 0.25 and fposmod(T * 11.0, 1.0) < 0.35 or bass > 0.85) else 0.0
+	for i in stb.size(): stb[i].set_shader_parameter("p", maxf(sb, (0.12 + 0.35 * bass if pl and i >= 6 and ph_ != 1 else 0.0)))
+	for q in las: q[1].set_shader_parameter("p", move_toward(q[1].get_shader_parameter("p") if q[1].get_shader_parameter("p") != null else 0.0, (0.45 + 0.4 * bass) if mx and fposmod(pt_, 9.0) > 2.5 else 0.0, dt * 3)); var lc = Color.from_hsv(fposmod(0.36 + hue * 0.5, 1), 0.95, 1); q[1].set_shader_parameter("c", Vector3(lc.r, lc.g, lc.b)); q[0].rotation = Vector3(sin(T * 0.9 + q[2]) * 0.5, sin(T * 0.7) * 0.25 * q[2], 0.06 + 0.16 * sin(T * 1.3 + q[2]))
+	for i in hz.size(): var c = Color.from_hsv(fposmod(hue + i * 0.04, 1), 0.7, 1); hz[i].position.y = DK + 1.6 + sin(T * 0.23 + i) * 1.1; hz[i].material_override.albedo_color = Color(c.r, c.g, c.b, (0.030 + 0.045 * bass) * (1.0 if pl else 0.4) * (0.4 if ph_ == 1 else 1.0))
 func people(): # зрители на поле, на нижнем ярусе и огоньки телефонов
 	var K = load("res://scn/crowd.scn").instantiate(); var me := {}; var rn := RandomNumberGenerator.new(); rn.seed = 11
 	for o in K.get_children(): me[String(o.name)] = o.mesh
@@ -223,7 +297,7 @@ func people(): # зрители на поле, на нижнем ярусе и �
 		for q in A: c += q[0].origin / A.size()
 		for i in A.size(): var X = A[i][0]; X.origin -= c; mm.set_instance_transform(i, X); mm.set_instance_custom_data(i, A[i][1]); mm.set_instance_color(i, Color.WHITE)
 		var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.position = c; o.extra_cull_margin = 1.0; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; st.add_child(o)
-	var qm := QuadMesh.new(); qm.size = Vector2(0.34, 0.34); var sh := Shader.new(); sh.code = "shader_type spatial; render_mode unshaded, blend_add, depth_draw_never, shadows_disabled; varying float a; void vertex(){ float f = INSTANCE_CUSTOM.x; MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]); VERTEX.x += sin(TIME * 1.7 + f * 20.0) * 0.25; a = step(0.45, fract(f * 5.0 + floor(TIME * 0.11 + f * 3.0) * 0.37)) * (0.7 + 0.3 * sin(TIME * 5.0 + f * 40.0)); } void fragment(){ float d = length(UV - 0.5) * 2.0; ALBEDO = vec3(0.86, 0.93, 1.0) * 2.0; ALPHA = pow(max(0.0, 1.0 - d), 2.5) * a; }"
+	var qm := QuadMesh.new(); qm.size = Vector2(0.55, 0.55); var sh := Shader.new(); sh.code = "shader_type spatial; render_mode unshaded, blend_add, depth_draw_never, shadows_disabled; varying float a; void vertex(){ float f = INSTANCE_CUSTOM.x; MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]); VERTEX.x += sin(TIME * 1.7 + f * 20.0) * 0.25; a = step(0.45, fract(f * 5.0 + floor(TIME * 0.11 + f * 3.0) * 0.37)) * (0.7 + 0.3 * sin(TIME * 5.0 + f * 40.0)); } void fragment(){ float d = length(UV - 0.5) * 2.0; ALBEDO = vec3(0.86, 0.93, 1.0) * 2.0; ALPHA = pow(max(0.0, 1.0 - d), 2.5) * a; }"
 	var lm := ShaderMaterial.new(); lm.shader = sh; qm.material = lm; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = qm; mm.instance_count = P.size()
 	for i in P.size(): mm.set_instance_transform(i, Transform3D(Basis(), P[i])); mm.set_instance_custom_data(i, Color(rn.randf(), 0, 0))
 	ph = MultiMeshInstance3D.new(); ph.multimesh = mm; ph.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; st.add_child(ph)
@@ -236,38 +310,44 @@ func singer(): # артист на сцене: выдуманный челове
 	var mi := BoneAttachment3D.new(); mi.bone_name = "handR"; sk.add_child(mi); var c := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.top_radius = 0.016; cy.bottom_radius = 0.020; cy.height = 0.19; c.mesh = cy; c.material_override = mt("#141518", 0.4, 0.5); var h := MeshInstance3D.new(); var sp := SphereMesh.new(); sp.radius = 0.030; sp.height = 0.06; h.mesh = sp; h.material_override = mt("#6d7278", 0.45, 0.8); h.position.y = 0.115; c.add_child(h); st.add_child(c)
 	for e in [c, h]: e.layers = 1 | 1 << 18
 	pf = {"o": o, "ap": ap, "sk": sk, "mic": c, "p": Vector3(SX - 2, DK, 0), "to": Vector3(SX - 2, DK, 0), "t": 2.0, "mv": 0, "mt": 0.0, "h": -PI / 2, "w": 0.0}
-	for k in 2: var li := SpotLight3D.new(); li.light_cull_mask = 1 << 18; li.spot_range = 12; li.spot_angle = 40; li.light_energy = 1.6; st.add_child(li); real.append(li)
+	for k in 2: var li := SpotLight3D.new(); li.light_cull_mask = 1 << 18; li.spot_range = 12; li.spot_angle = 40; li.light_energy = 0.8; st.add_child(li); real.append(li)
 	hr = RIG.new(); hr.setup(g.hero, g.hero.sk)
 func parts(n, life, m, vis := 60.0) -> GPUParticles3D:
 	var p := GPUParticles3D.new(); p.amount = n; p.lifetime = life; p.one_shot = true; p.explosiveness = 1.0; p.emitting = false; p.visibility_aabb = AABB(Vector3.ONE * -vis, Vector3.ONE * vis * 2); var q := QuadMesh.new(); q.size = Vector2(0.5, 0.5); q.material = m; p.draw_pass_1 = q; p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; st.add_child(p); return p
 func fire():
 	var gm = glow(1, Color(1.5, 1.5, 1.5)); gm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; gm.billboard_keep_scale = true
-	for k in 10: # залпы салюта
-		var p = parts(230, 3.0, gm); var m := ParticleProcessMaterial.new(); m.direction = Vector3.UP; m.spread = 180; m.initial_velocity_min = 24.0; m.initial_velocity_max = 30.0; m.damping_min = 9.0; m.damping_max = 11.0; m.gravity = Vector3(0, -4.2, 0); m.scale_min = 2.0; m.scale_max = 4.0
-		if k % 3 == 1: m.initial_velocity_min = 6.0
-		if k % 3 == 2: m.initial_velocity_min = 28.0
-		m.color_ramp = ramp([Color(1, 1, 1), Color(1, 1, 1, 0.95), Color(1, 0.9, 0.8, 0.7), Color(1, 0.8, 0.6, 0)], [0, 0.35, 0.7, 1]); p.process_material = m; pool.append(p)
-	var fx = srf(); var qd := QuadMesh.new(); qd.size = Vector2(0.5, 3.2); fx.append_from(qd, 0, Transform3D()); trl = []
-	for k in 6: var o = mk(fx, gm.duplicate()); o.material_override.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y; o.visible = false; trl.append({"o": o, "t": -1.0})
 	for k in 6: # фонтаны искр и огонь у края сцены
 		var p = parts(150, 1.3, gm, 12.0); p.one_shot = false; p.explosiveness = 0.0; p.position = Vector3(SX - 5.6, DK, -11.5 + 4.6 * k); var m := ParticleProcessMaterial.new(); m.direction = Vector3.UP; m.spread = 6.0; m.initial_velocity_min = 9.0; m.initial_velocity_max = 13.0; m.gravity = Vector3(0, -9.8, 0); m.scale_min = 0.18; m.scale_max = 0.40; m.color_ramp = ramp([Color(1, 1, 0.9), Color(1, 0.8, 0.4), Color(1, 0.4, 0.1, 0)], [0, 0.5, 1]); p.process_material = m; sparks.append(p)
 	conf = parts(420, 7.0, null, 30.0); conf.explosiveness = 0.85; var cq := QuadMesh.new(); cq.size = Vector2(0.09, 0.055); var cmm := StandardMaterial3D.new(); cmm.vertex_color_use_as_albedo = true; cmm.cull_mode = BaseMaterial3D.CULL_DISABLED; cmm.roughness = 0.4; cq.material = cmm; conf.draw_pass_1 = cq; conf.position = Vector3(SX - 12, 7.0, 0); var pm := ParticleProcessMaterial.new(); pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX; pm.emission_box_extents = Vector3(8, 1, 16); pm.direction = Vector3(-0.4, 1, 0); pm.spread = 40; pm.initial_velocity_min = 6; pm.initial_velocity_max = 12; pm.gravity = Vector3(0, -2.6, 0); pm.damping_min = 2.0; pm.damping_max = 3.0; pm.particle_flag_rotate_y = true; pm.angle_min = 0; pm.angle_max = 360; pm.angular_velocity_min = -300; pm.angular_velocity_max = 300; pm.color_initial_ramp = ramp([Color("#e8e8e8"), Color("#ff3355"), Color("#ffd23c"), Color("#3c9bff"), Color("#1c1c1e")], [0, 0.25, 0.5, 0.75, 1]); conf.process_material = pm
-var trl := []
 func boom_(): # хлопок салюта: шум, быстро глохнет
 	boom = AudioStreamWAV.new(); boom.format = AudioStreamWAV.FORMAT_16_BITS; boom.mix_rate = 22050; var D := PackedByteArray(); var n = 30000; D.resize(n * 2); var y := 0.0; var y2 := 0.0; seed(5)
 	for i in n:
 		var t = i / 22050.0; var w = randf_range(-1, 1); y += (w - y) * 0.09; y2 += (w - y2) * 0.5; var v = (y * 3.4 + sin(TAU * 52 * t * (1.0 - t * 0.25)) * 0.8) * exp(-t * 5.5) + y2 * exp(-t * 34) * 0.8 + (w * 0.22 * exp(-t * 3.0) if t > 0.35 and randf() < 0.05 else 0.0); D.encode_s16(i * 2, int(clampf(v, -1, 1) * 30000))
 	boom.data = D; randomize()
-	for k in 5: var p := AudioStreamPlayer.new(); p.stream = boom; p.bus = "Fx"; st.add_child(p); bp.append(p)
-func shoot(p = null): # ракета вверх, потом шар
-	for q in trl:
-		if q.t < 0: q.t = 0.0; q.a = Vector3(randf_range(-60, 60), 28, [-1, 1][randi() % 2] * randf_range(30, 62)) if p == null else p; q.h = randf_range(26, 48); q.o.visible = true; return
+const FT := ["peony", "chrys", "willow", "ring", "crackle", "palm", "peony", "chrys"]
+func shoot(dl := 0.0): # ракета из-за трибуны, потом шар одного из видов
+	var sg = [-1, 1][randi() % 2]; fw.fire(Vector3(randf_range(-58, 62), 27, sg * randf_range(34, 64)), randf_range(24, 50), FT[randi() % FT.size()], Color.from_hsv(randf(), randf_range(0.75, 0.95), 1.0), dl)
+func volley(): # залп по кругу: одинаковые шары разом, веером искры со сцены
+	var h = randf(); var ty = FT[randi() % FT.size()]
+	for k in 6: var t = TAU * k / 6 + 0.4; fw.fire(Vector3(cos(t) * 62, 27, sin(t) * 46), 30.0, ty, Color.from_hsv(fposmod(h + (k % 2) * 0.12, 1), 0.88, 1.0), 0.05 * k)
+	for k in 6: fw.fire(Vector3(SX + 6, 13.6, -13.0 + 5.2 * k), 0.0, "fan", Color.from_hsv(fposmod(h + k * 0.05, 1), 0.8, 1.0), 0.07 * absf(k - 2.5))
+func lamps(k):
+	for o in R.get_children():
+		if String(o.name) == "X_lamp": o.mesh.surface_get_material(0).set_shader_parameter("off", k)
 func act_salut():
-	for k in 5: fwq.append(k * 0.35)
+	volley()
+	for k in 6: shoot(0.9 + k * 0.32)
 func show_(c): # большой экран
 	var W = 1024.0; var H = 448.0; var f = g.rad.f; var h1 = Color.from_hsv(hue, 0.85, 0.22); var h2 = Color.from_hsv(fposmod(hue + 0.12, 1), 0.9, 0.55)
 	c.draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(W, 0), Vector2(W, H), Vector2(0, H)]), PackedColorArray([Color("#06040d"), h1, h2.darkened(0.55), Color("#06040d")]))
 	if cnt > 0: c.draw_string(f, Vector2(0, 300), str(int(ceil(cnt))), HORIZONTAL_ALIGNMENT_CENTER, W, 260, Color.WHITE); return
+	if ph_ == 1 or fposmod(T, 20.0) > 9.0 or not mus.playing: # крупный план артиста во весь экран
+		var t = cv.get_texture(); c.draw_texture_rect_region(t, Rect2(0, 0, W, H), Rect2(0, 72, 400, 175), Color(1.05, 1.02, 1.1)); c.draw_rect(Rect2(0, 0, W, H), Color(h1, 0.18))
+		for i in 32:
+			var h = 6 + 110 * ks[i] if ks.size() > 31 else 6.0; var col = Color.from_hsv(fposmod(hue + i * 0.012, 1), 0.75, 1)
+			for sg in 2: c.draw_rect(Rect2((4 + i * 9.5) if sg == 0 else (W - 12 - i * 9.5), H - h, 6, h), col)
+		if L.size() and ph_ != 1: c.draw_string(f, Vector2(24, 46), L[cur].t, HORIZONTAL_ALIGNMENT_LEFT, W, 32, Color(1, 1, 1, 0.9))
+		return
 	var cc = Vector2(W / 2, H / 2 - 6); var N = 96 # кольцо под музыку
 	for ring_ in 2:
 		var P := PackedVector2Array()
@@ -287,7 +367,7 @@ func hear(dt): # громкость и удары берутся из самой
 	if ana == null or not mus.playing: bass = lerpf(bass, 0.0, dt * 4); return
 	var a = 40.0; var sum = 0.0
 	for i in 32:
-		var b = a * 1.21; var m = ana.get_magnitude_for_frequency_range(a, b).length(); var v = clampf((60.0 + linear_to_db(maxf(m, 1e-6))) / 52.0, 0, 1); ks[i] = maxf(v, ks[i] - dt * 2.6); a = b; sum += v
+		var b = a * 1.21; var m = ana.get_magnitude_for_frequency_range(a, b).length(); var v = clampf((60.0 - mxv + linear_to_db(maxf(m, 1e-6))) / 52.0, 0, 1); ks[i] = maxf(v, ks[i] - dt * 2.6); a = b; sum += v
 	lv = lerpf(lv, clampf(sum / 20.0, 0, 1), 1 - exp(-dt * 6)); var bb = ana.get_magnitude_for_frequency_range(38, 130).length(); avg = lerpf(avg, bb, 1 - exp(-dt * 0.9))
 	var k = clampf((bb / maxf(avg, 1e-4) - 0.9) * 1.1, 0, 1)
 	if k > 0.45 and T - lastk > 0.27:
@@ -337,38 +417,24 @@ func step(dt):
 		var o = int(ceil(cnt)); cnt -= dt
 		if int(ceil(cnt)) != o: g.play("ui", -4, 0.8)
 		if cnt <= 0: play_(0); act_salut(); conf.restart(); conf.emitting = true
-	hear(dt); bt += dt * bpm if mus.playing else dt * 0.6; hue = fposmod(hue + dt * 0.035 + (0.09 if bass == 1.0 else 0.0), 1.0)
-	var pl = mus.playing; var fc = g.focus(); var ds = Vector2(fc.x - C.x, fc.z - C.z); var A = ring(ds.x, ds.y); var out = clampf((A - 60) / 60.0, 0, 1); mus.volume_db = linear_to_db(maxf(0.0001, lerpf(0.95, 0.10, out) * clampf(1.2 - ds.length() / 700.0, 0, 1))); AudioServer.get_bus_effect(AudioServer.get_bus_index("Live"), 3).cutoff_hz = lerpf(18000, 500, sqrt(out))
+	g.std_dark(1.0); hear(dt); bt += dt * bpm if mus.playing else dt * 0.6; hue = fposmod(hue + dt * 0.035 + (0.09 if bass == 1.0 else 0.0), 1.0)
+	var pl = mus.playing; var fc = g.focus(); var ds = Vector2(fc.x - C.x, fc.z - C.z); var A = ring(ds.x, ds.y); var out = clampf((A - 60) / 60.0, 0, 1); mus.volume_db = linear_to_db(maxf(0.0001, lerpf(0.95, 0.10, out) * clampf(1.2 - ds.length() / 700.0, 0, 1))) + mxv; AudioServer.get_bus_effect(AudioServer.get_bus_index("Live"), 3).cutoff_hz = minf(cut, lerpf(20000, 500, sqrt(out)))
 	var pw = (0.35 + 0.65 * bass) * (1.0 if pl else 0.25)
-	for q in beams:
-		var k = q[2]; var h = fposmod(hue + (0.45 if k % 3 == 0 else 0.0) + (0.12 if k % 2 else 0.0), 1.0); var a: float; var b: float
-		if k < 14: a = sin(T * 0.9 + k * 0.55) * 0.75; b = 0.55 + 0.45 * sin(T * 0.6 + (k % 4) * 0.8)
-		else: a = sin(T * 0.5 + k) * 0.5; b = 0.35 + 0.3 * sin(T * 0.37 + k * 1.7)
-		if k < 14: q[0].basis = Basis(Vector3.RIGHT, a) * Basis(Vector3.BACK, -b)
-		else: var t = TAU * (k - 13.5) / 12; q[0].basis = Basis(Vector3.UP, -t) * Basis(Vector3.BACK, -b - 0.25) * Basis(Vector3.RIGHT, a)
-		q[1].set_shader_parameter("c", Color.from_hsv(h, 0.70, 1.0)); q[1].set_shader_parameter("p", (0.95 if k < 14 else 0.50) * pw * (1.0 if fposmod(T * 0.13 + k * 0.31, 1.0) < 0.8 else 0.1))
+	moves(dt, pl)
 	for k in 3:
-		real[k].look_at(C + Vector3(SX - 26 + sin(T * 0.7 + k) * 14, 0, (k - 1) * 13 + sin(T * 0.9 + k * 2) * 9)); real[k].light_color = Color.from_hsv(fposmod(hue + k * 0.17, 1), 0.7, 1); real[k].light_energy = 60.0 * pw
-	real[3].look_at(C + pf.p + Vector3(0, 1.1, 0)); real[3].light_energy = 9.0 if pl or cnt < 0 else 0.0; real[4].light_color = Color.from_hsv(hue, 0.75, 1); real[4].light_energy = 5.0 * pw
-	crm.set_shader_parameter("t", bt * 0.5 * 2.0); crm.set_shader_parameter("e", clampf(lv * 1.4, 0.1, 1.0) if pl else 0.05); crm.set_shader_parameter("led", pw); var lc = Color.from_hsv(hue, 0.55, 1); crm.set_shader_parameter("lc", Vector3(lc.r, lc.g, lc.b))
-	if ribm: ribm.set_shader_parameter("a", Color.from_hsv(hue, 0.7, 1)); ribm.set_shader_parameter("sp", 0.25); ribm.set_shader_parameter("pw", 0.6 + 1.6 * bass)
-	real[7].light_color = Color.from_hsv(fposmod(hue + 0.55, 1), 0.45, 1); real[7].light_energy = 1.6 + 1.2 * bass
+		real[k].look_at(C + Vector3(SX - 26 + sin(T * 0.7 + k) * 14, 0, (k - 1) * 13 + sin(T * 0.9 + k * 2) * 9)); real[k].light_color = Color.from_hsv(fposmod(hue + k * 0.17, 1), 0.7, 1); real[k].light_energy = [16.0, 3.0, 70.0][ph_] * pw
+	real[3].look_at(C + pf.p + Vector3(0, 1.1, 0)); real[3].spot_attenuation = 0.5; real[3].light_energy = 24.0 if pl or cnt < 0 else 0.0; real[4].light_color = Color.from_hsv(hue, 0.75, 1); real[4].light_energy = [9.0, 2.5, 15.0][ph_] * pw
+	crm.set_shader_parameter("t", bt * 0.5 * 2.0); crm.set_shader_parameter("e", clampf(lv * 1.4, 0.1, 1.0) if pl else 0.05); crm.set_shader_parameter("led", [0.35, 0.15, 1.6][ph_] * pw); var lc = Color.from_hsv(hue, 0.55, 1); crm.set_shader_parameter("lc", Vector3(lc.r, lc.g, lc.b))
+	if ribm: ribm.set_shader_parameter("a", Color.from_hsv(hue, 0.7, 1)); ribm.set_shader_parameter("sp", 0.25); ribm.set_shader_parameter("pw", [0.12, 0.03, 0.4 + 1.2 * bass][ph_])
+	real[7].light_color = Color.from_hsv(fposmod(hue + 0.55, 1), 0.45, 1); real[7].light_energy = [0.35, 0.12, 1.0 + 1.6 * bass][ph_]
 	sing(dt)
 	if Engine.get_process_frames() % 2 == 0: ledp.queue_redraw(); led.render_target_update_mode = SubViewport.UPDATE_ONCE
 	else: cv.render_target_update_mode = SubViewport.UPDATE_ONCE
-	fwt -= dt
+	fw.step(dt); fwt -= dt
 	if fwt < 0 and pl:
-		fwt = randf_range(2.2, 6.0) if lv > 0.45 else randf_range(6, 11)
-		for k in 1 + randi() % 3: fwq.append(k * 0.3)
-	for i in range(fwq.size() - 1, -1, -1):
-		fwq[i] -= dt
-		if fwq[i] < 0: fwq.remove_at(i); shoot()
-	for q in trl:
-		if q.t < 0: continue
-		q.t += dt / 1.1; q.o.position = q.a + Vector3(0, q.h * (1.0 - pow(1.0 - minf(q.t, 1.0), 1.8)), 0)
-		if q.t >= 1.0:
-			q.t = -1.0; q.o.visible = false; var e = pool.pop_front(); pool.append(e); e.position = q.o.position; e.process_material.color = Color.from_hsv(randf(), randf_range(0.72, 0.95), 1.0); e.restart(); e.emitting = true; var b = bp.pop_front(); bp.append(b); var dd = p.distance_to(C + e.position); b.volume_db = clampf(-4 - dd * 0.06, -40, -6); b.pitch_scale = randf_range(0.8, 1.15); get_tree().create_timer(minf(dd / 340.0, 1.5)).timeout.connect(b.play)
-	var sp_ = pl and lv > 0.55 and fposmod(T, 12.0) < 2.6
+		fwt = randf_range(0.8, 1.7) if ph_ == 2 else 99.0 if ph_ == 1 else randf_range(5, 10)
+		for k in (2 if ph_ == 2 else 1) + randi() % 2: shoot(k * 0.3)
+	var sp_ = pl and ph_ == 2 and (pt_ < 3.0 or fposmod(pt_, 6.0) < 1.8)
 	for e in sparks:
 		if e.emitting != sp_: e.emitting = sp_
 func late(dt): if on: me_(dt)

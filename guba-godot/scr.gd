@@ -49,7 +49,15 @@ func tx(p, s, x, y, z, c := Color.WHITE, al := 1): # al: 0 слева, 1 по ц
 	var w = f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x; p.draw_string(f, Vector2(x - (w / 2 if al else 0.0), y + z * 0.36), s, HORIZONTAL_ALIGNMENT_LEFT, -1, z, c)
 var wv: SubViewport; var pwv; var wd := {}; var wt := 0.0
 func wide(p): # широкий экран простых машин: приборы, магнитола, карта
-	var c = g.cars[g.ci]; var am = Color("#ff8a2a") if g.ci == 0 else Color("#ff3b2c") if g.ci == 1 else Color("#58d6c0"); var v = absf(c.vf) * 3.6; var gy = Color("#93a0ad"); p.draw_rect(Rect2(0, 0, 1216, 192), Color("#05070a"))
+	var c = g.cars[g.ci]; var am = Color("#ff8a2a") if g.ci == 0 else Color("#ff3b2c") if g.ci == 1 else Color("#58d6c0"); var v = absf(c.vf) * 3.6; var gy = Color("#93a0ad"); var R = Rect2(600, 14, 300, 164); var e = R.get_center(); var k = 1.6 / (0.75 + minf(1.2, v * 0.008)); p.draw_rect(R, Color("#24282a")); p.set_meta("t", Transform2D(0, Vector2(k, k), 0, e)); p.draw_set_transform_matrix(p.get_meta("t")); land(p, k); var oo = Vector2(c.o.position.x, c.o.position.z)
+	if g.nav.way.size() > 1:
+		var L := PackedVector2Array()
+		for q in g.nav.way: L.append(q - oo)
+		p.draw_polyline(L, Color("#2f8bff"), 6 / k)
+	if g.menu.way != null: p.draw_circle(g.menu.way - oo, 8 / k, Color("#ff453a"))
+	p.draw_set_transform(Vector2.ZERO)
+	for q in [Rect2(0, 0, 600, 192), Rect2(900, 0, 316, 192), Rect2(0, 0, 1216, 14), Rect2(0, 178, 1216, 14)]: p.draw_rect(q, Color("#05070a"))
+	p.draw_rect(Rect2(606, 20, 136, 28), Color(0, 0, 0, 0.6)); tx(p, place(), 616, 35, 18, Color.WHITE, 0)
 	var rp = clampf(g.aud.rpm / 8000.0, 0, 1)
 	for q in [[110.0, v / 280, str(roundi(v)), "км/ч"], [470.0, rp, "%.1f" % (g.aud.rpm / 1000.0), "x1000"]]:
 		for i in 31:
@@ -57,8 +65,7 @@ func wide(p): # широкий экран простых машин: прибо�
 		tx(p, q[2], q[0], 92, 50); tx(p, q[3], q[0], 132, 17, gy)
 	tx(p, c.sel if c.sel != "D" else str(g.gbx.gr), 290, 70, 70, Color.WHITE); tx(p, {"R": "назад", "D": "передача", "P": "стоянка"}.get(c.sel, ""), 290, 116, 18, gy)
 	tx(p, "Давление в шине!" if c.flat >= 0 else "Проверь двигатель!" if c.hp < 40 else "Зимняя резина" if c.ty.count("w") == 4 else "Летняя резина", 290, 152, 18, Color("#ffb020") if c.flat >= 0 or c.hp < 40 else gy)
-	var o = c.o.position; var z = 88.0 + minf(120, v * 0.9); var M = load("res://tex/gmapd.png"); var R = Rect2(600, 14, 300, 164); var s = Vector2(M.get_size()) / g.menu.MS; var u = (Vector2(o.x, o.z) - g.menu.M0) * s; var h = Vector2(z, z * R.size.y / R.size.x) * s
-	p.draw_texture_rect_region(M, R, Rect2(u - h, h * 2)); var e = R.get_center(); var a = Vector2(sin(c.o.rotation.y), cos(c.o.rotation.y)); var b = Vector2(-a.y, a.x); p.draw_colored_polygon(PackedVector2Array([e + a * 15, e - a * 10 + b * 11, e - a * 4, e - a * 10 - b * 11]), Color("#2f8bff"))
+	var a = Vector2(sin(c.o.rotation.y), cos(c.o.rotation.y)); var b = Vector2(-a.y, a.x); p.draw_colored_polygon(PackedVector2Array([e + a * 15, e - a * 10 + b * 11, e - a * 4, e - a * 10 - b * 11]), Color("#2f8bff"))
 	var d = Time.get_time_dict_from_system(); tx(p, "%d:%02d" % [d.hour, d.minute], 920, 48, 52, Color.WHITE, 0); tx(p, "−4 °C" + (", метель" if g.sm > 0.3 else ""), 1068, 50, 20, gy, 0)
 	if g.rad.on: g.rad.banner(p, Rect2(916, 92, 286, 82), am)
 	else: p.draw_rect(Rect2(916, 92, 286, 82), Color("#10171f")); tx(p, "Радио выключено", 1059, 132, 20, gy)
@@ -72,6 +79,20 @@ func dash(p):
 	var k = c.sel; tx(p, ("M" if g.gbx.manual() else k) + (str(gr) if k == "D" else ""), 384, 84, 72)
 	for i in 4: var h = ["P", "R", "N", "D"][i]; tx(p, h, 318 + i * 44, 146, 24, am if h == k else Color("#55606c"))
 	var bad = c.flat >= 0 or c.hp < 40; tx(p, "Давление в шине!" if c.flat >= 0 else "Проверь двигатель!" if bad else c.K.n + (" · Stage %d" % g.fix.stg(c) if g.fix.stg(c) else ""), 384, 196, 20, Color("#ffb020") if bad else Color("#93a0ad")); tx(p, "−4 °C" + (", метель" if g.sm > 0.3 else ""), 384, 232, 20, Color("#93a0ad"))
+func land(p, k): # вся карта: Измаил, трасса, Буковель, Стамбул, Нюрбургринг. Начало координат в машине
+	var o = g.cars[g.ci].o.position; var oo = Vector2(o.x, o.z); p.draw_rect(Rect2(Vector2(-1640, 770) - oo, Vector2(5410, 2400)), Color("#1a4c5e")); p.draw_texture_rect(load("res://tex/gmapd.png"), Rect2(g.menu.M0 - oo, g.menu.MS), false)
+	if o.z > 500: p.draw_texture_rect(load("res://tex/gm2d.png"), Rect2(Vector2(-1640, 770) - oo, Vector2(2200, 1100)), false); var C = Vector2(g.std.C.x, g.std.C.z) - oo; p.draw_rect(Rect2(C - Vector2(125, 98), Vector2(237, 193)), Color("#34383c")); p.draw_set_transform_matrix(p.get_meta("t") * Transform2D(0, Vector2(1, 0.79), 0, C)); p.draw_circle(Vector2.ZERO, 88, Color("#5a6066")); p.draw_circle(Vector2.ZERO, 57, Color("#24502c")); p.draw_set_transform_matrix(p.get_meta("t"))
+	if o.z < -60:
+		p.draw_rect(Rect2(Vector2(1240, -2210) - oo, Vector2(2210, 1130)), Color("#243c1b"))
+		for P in [g.nur.rmap, g.nur.mini]:
+			var L := PackedVector2Array()
+			for v in P: L.append(v - oo)
+			p.draw_polyline(L, Color("#c9ced4") if P == g.nur.mini else Color("#8a6a1c"), maxf(9.0, 3 / k))
+	if o.z > 500:
+		var q = Vector2(g.ext.boat().x, g.ext.boat().y) - oo if g.ext.has_method("boat") else null
+		if q != null: p.draw_circle(q, 7 / k, Color("#e8eef2"))
+func place() -> String:
+	var o = g.cars[g.ci].o.position; return "Нюрбургринг" if g.w.nz(o.x, o.z) else "Стамбул" if o.z > 1000 and o.x < 440 else "Море" if o.z > 780 and o.x < 440 else "Буковель" if o.x > 2440 else "Трасса" if o.x > 440 else "Измаил"
 func center(p):
 	var W = p.size.x; var H = p.size.y; var cw = W if W < 900 else 746.0; var R0 = W - 276; var c = g.cars[g.ci]; var o = c.o; var am = Color("#ff8a2a") if g.ci == 2 else Color("#3f9bff") if g.ci == 5 else Color("#ff3b2c"); p.draw_rect(Rect2(0, 0, W, H), Color("#080b10"))
 	if g.fun.ms == 2: # камера заднего вида с линиями
@@ -87,8 +108,8 @@ func center(p):
 		if W > 900: tx(p, "%d км/ч" % roundi(absf(c.vf) * 3.6), (cw + W) / 2, 180, 60); tx(p, "Смотри по сторонам", (cw + W) / 2, 250, 24, Color("#93a0ad"))
 		return
 	if not g.opt("cmap", true): clock(p); g.rad.banner(p, Rect2(24, H - 100, minf(W - 48, 560), 76), am); return
-	var z = 0.62 + minf(1.1, absf(c.vf) * 0.03); var k = 1.5 * z; var M = load("res://tex/gmapd.png"); var h = o.rotation.y; var mc = Vector2((W - 276) / 2, 250)
-	p.draw_set_transform(mc, h + PI, Vector2(k, k)); p.draw_texture_rect(M, Rect2(g.menu.M0 - Vector2(o.position.x, o.position.z), g.menu.MS), false)
+	var z = 0.62 + minf(1.1, absf(c.vf) * 0.03); var k = 1.5 * z; var h = o.rotation.y; var mc = Vector2((W - 276) / 2, 250)
+	p.draw_set_transform(mc, h + PI, Vector2(k, k)); p.set_meta("t", Transform2D(h + PI, Vector2(k, k), 0, mc)); land(p, k)
 	if g.fun.goal != null: p.draw_circle(g.fun.goal - Vector2(o.position.x, o.position.z), 9 / k, Color("#ffc83a"))
 	var W2 = g.nav.way; var oo = Vector2(o.position.x, o.position.z)
 	if W2.size() > 1:
@@ -99,7 +120,7 @@ func center(p):
 	p.draw_set_transform(Vector2.ZERO); p.draw_colored_polygon(PackedVector2Array([mc + Vector2(0, -20), mc + Vector2(14, 14), mc + Vector2(0, 6), mc + Vector2(-14, 14)]), Color("#2f8bff"))
 	for r in [Rect2(0, 0, 20, H), Rect2(W - 296, 0, 296, H), Rect2(0, 0, W, 20), Rect2(0, H - 20, W, 20)]: p.draw_rect(r, Color("#080b10"))
 	g.rad.banner(p, Rect2(20, H - 96, W - 316, 76), am)
-	var x = o.position.x; p.draw_rect(Rect2(34, 34, 190, 44), Color(0, 0, 0, 0.6)); tx(p, "Буковель" if x > 2440 else "Трасса" if x > 440 else "Измаил", 50, 57, 24, Color.WHITE, 0)
+	p.draw_rect(Rect2(34, 34, 210, 44), Color(0, 0, 0, 0.6)); tx(p, place(), 50, 57, 24, Color.WHITE, 0)
 	var d = Time.get_time_dict_from_system(); p.draw_rect(Rect2(R0, 20, 256, 140), Color("#10171f")); tx(p, "%d:%02d" % [d.hour, d.minute], R0 + 22, 80, 68, Color.WHITE, 0); tx(p, "−4 °C, метель" if g.sm > 0.3 else "−4 °C, ясно", R0 + 24, 134, 21, Color("#93a0ad"), 0)
 	p.draw_rect(Rect2(R0, 176, 256, 104), Color("#10171f")); tx(p, "Климат", R0 + 24, 204, 20, Color("#93a0ad"), 0); tx(p, "21,5°", R0 + 24, 246, 40, Color.WHITE, 0); p.draw_rect(Rect2(R0 + 148, 242, 84, 8), am); p.draw_rect(Rect2(R0, 296, 256, H - 316), am); tx(p, c.K.n, R0 + 24, 332, 32, Color.WHITE, 0); tx(p, "Двигатель %d%%" % roundi(c.hp), R0 + 24, 368, 19, Color.WHITE, 0)
 func guide(s, u, st, cw, H) -> Vector2: var d = 0.4 + u * 5.4; var w = 1.05 * s - st * d * d * 0.17; var q = 205 / (d + 0.85); return Vector2((256 + w * q) * cw / 512, (300 - minf(1, 1 - 1 / (1 + d * 0.72)) * 238) * H / 300)

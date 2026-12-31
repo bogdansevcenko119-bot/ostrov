@@ -44,6 +44,10 @@ func arrive(): # имя, место старта, музыка лаунчера 
 	if P != null: hero.position = Vector3(P.x, w.floor_at(P.x, P.z), P.z); first = true
 	tag = Label3D.new(); tag.text = String(S.d.get("nick", "")); tag.font = ui.f; tag.font_size = 64; tag.pixel_size = 0.0024; tag.outline_size = 14; tag.modulate = Color(1, 1, 1, 0.92); tag.outline_modulate = Color(0.10, 0.03, 0.22, 0.85); tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED; tag.position = Vector3(0, 2.02, 0); tag.visibility_range_end = 40; hero.add_child(tag)
 var tag = null
+var dark_ := 0.0; var amb0 := 1.0
+func std_dark(k): # полутьма на концерте
+	var d = move_toward(dark_, k, dt_ * 0.8 if k > 0 else 1.0)
+	if d != dark_: dark_ = d; std.lamps(d); amb()
 func mood(k):
 	night = k; RenderingServer.global_shader_parameter_set("night", k); amb()
 func amb():
@@ -52,6 +56,8 @@ func amb():
 	if isb > 0: env.fog_depth_begin = lerpf(env.fog_depth_begin, lerpf(260, 150, k), isb); env.fog_depth_end = lerpf(env.fog_depth_end, lerpf(1050, 620, k), isb); env.fog_light_color = c.lerp(Color("#c4dcec").lerp(Color("#33405e"), k), isb); sun.light_energy *= 1.0 + 0.22 * isb * (1 - k); sun.light_color = sun.light_color.lerp(Color("#ffe9c8"), isb * 0.5 * (1 - k))
 	if sm > 0: env.fog_depth_begin = lerpf(env.fog_depth_begin, 14, sqrt(sm)); env.fog_depth_end = env.fog_depth_end * pow((130.0 if k > 0.5 else 190.0) / env.fog_depth_end, sm); sun.light_energy *= 1 - 0.75 * sm
 	if w and w.room != null: env.tonemap_exposure = 1.0; env.fog_depth_begin = 500; env.fog_depth_end = 900
+	if dark_ > 0.0: sun.light_energy = lerpf(sun.light_energy, 0.05, dark_); env.tonemap_exposure = lerpf(env.tonemap_exposure, 1.25, dark_); env.fog_light_energy *= 1.0 - 0.75 * dark_
+	env.ambient_light_energy = amb0 * (1.0 - 0.22 * dark_); env.background_energy_multiplier = 1.0 - 0.62 * dark_
 	env.fog_sky_affect = sm; skym.set_shader_parameter("mixb", g); ring.visible = g > 0.01; ring.material_override.set_shader_parameter("amt", g)
 func sounds(): aud = load("res://audio.gd").new(); add_child(aud)
 func play(n, db := 0.0, p := 1.0): aud.play(n, db, p)
@@ -362,7 +368,8 @@ func step(dt):
 	elif mode == "seq": sequence(dt)
 	if mode == "foot" or mode == "seq": hero.rotation.z += (clampf(-turn * sp * 0.016, -0.13, 0.13) - hero.rotation.z) * (1 - exp(-dt * 8))
 	for c in cars:
-		drive(c, dt)
+		var ns = clampi(ceili(absf(c.vf) * dt / 0.7), 1, 5) # на скорости считаем мелкими шагами: забор не проскочить
+		for z in ns: drive(c, dt / ns)
 		for k in c.op:
 			var o = c.op[k]
 			if o.x == o.y: continue

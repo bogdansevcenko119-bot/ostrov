@@ -24,8 +24,23 @@ func arr(P, N, U, I, C = null) -> ArrayMesh:
 	A[Mesh.ARRAY_TANGENT] = null; var st := SurfaceTool.new(); st.create_from_arrays(A); st.generate_tangents(); return st.commit()
 func gr(x, z) -> float:
 	var i = clampi(roundi(x - J.x0), 0, int(J.nx) - 1); var j = clampi(roundi(z - J.z0), 0, int(J.nz) - 1); return B.decode_u16((j * int(J.nx) + i) * 4) / 100.0 - 20.0
+func gr2(x, z) -> float:
+	var u = clampf(x - J.x0, 0, J.nx - 2); var v = clampf(z - J.z0, 0, J.nz - 2); var i = int(u); var j = int(v); var a = u - i; var b = v - j; var o = (j * int(J.nx) + i) * 4; var p = o + int(J.nx) * 4; return lerpf(lerpf(B.decode_u16(o), B.decode_u16(o + 4), a), lerpf(B.decode_u16(p), B.decode_u16(p + 4), a), b) / 100.0 - 20.0
+func fill(): # заплатки там, где в модели нет земли: по высоте столкновений
+	if not FileAccess.file_exists(D + "fill.json"): return
+	var F = JSON.parse_string(FileAccess.get_file_as_string(D + "fill.json")); var f := FileAccess.get_file_as_bytes(D + "fill.bin"); var c := 0
+	for q in F:
+		var P := f.slice(int(q.o), int(q.o) + int(q.nv) * 12).to_vector3_array(); var o2 = int(q.o) + int(q.nv) * 12; var N := f.slice(o2, o2 + int(q.nv) * 12).to_vector3_array(); o2 += int(q.nv) * 12; var X := f.slice(o2, o2 + int(q.ni) * 4).to_int32_array(); var U := PackedVector2Array()
+		for v in P: U.append(Vector2(v.x + q.c[0], v.z + q.c[2]) / 6.0)
+		var m := StandardMaterial3D.new(); m.roughness = 0.95; m.metallic_specular = 0.2; m.albedo_texture = load("res://tex/%s.webp" % ["nu_11", "n_asph", "nu_18"][int(q.k)]); m.albedo_color = [Color(0.72, 0.76, 0.66), Color(0.75, 0.75, 0.75), Color(0.8, 0.8, 0.8)][int(q.k)]
+		if int(q.k) == 2 and m.albedo_texture == null: m.albedo_color = Color("#a99a80")
+		add("gf%d" % c, arr(P, N, U, X), Vector3(q.c[0], q.c[1], q.c[2]), m); c += 1
+	print("заплаток ", c)
 func _init():
 	R.name = "Nur"; J = JSON.parse_string(FileAccess.get_file_as_string("res://data/nur.json")); B = FileAccess.get_file_as_bytes("res://data/nur.bin")
+	var cq := Curve3D.new()
+	for i in PT.size(): var a = PT[maxi(i - 1, 0)]; var b = PT[mini(i + 1, PT.size() - 1)]; var t = Vector3(b[0] - a[0], 0, b[1] - a[1]) / 6.0; cq.add_point(Vector3(PT[i][0], 0, PT[i][1]), -t, t)
+	for p in cq.get_baked_points(): if p.x > 1230 and p.x < 1450: CR.append(Vector2(p.x, p.z))
 	var I = JSON.parse_string(FileAccess.get_file_as_string(D + "nur.idx")); var f := FileAccess.open(D + "nur.geo", FileAccess.READ); var n := 0
 	for q in I:
 		f.seek(int(q.o)); var nv = int(q.nv); var P := f.get_buffer(nv * 12).to_vector3_array(); var N := f.get_buffer(nv * 12).to_vector3_array(); var U := f.get_buffer(nv * 8).to_vector2_array(); var X := f.get_buffer(int(q.ni) * 4).to_int32_array()
@@ -36,19 +51,37 @@ func _init():
 				if h < 5.0: Y.append_array([X[t], X[t + 1], X[t + 2]])
 			X = Y
 			if X.is_empty(): continue
+		if not q.t in ["22", "18", "26", "24", "41", "38"]:
+			var o0 = Vector3(q.c[0], q.c[1], q.c[2])
+			if o0.x < 1900 and CR.size():
+				var Y := PackedInt32Array()
+				for t in range(0, X.size(), 3):
+					var hit = false
+					for v in 3: var w0 = P[X[t + v]] + o0; hit = hit or w0.x > 1240 and w0.x < 1440 and cd_(w0.x, w0.z) < 6.4
+					if not hit: Y.append_array([X[t], X[t + 1], X[t + 2]])
+				X = Y
+				if X.is_empty(): continue
+		if q.im in ["Image_15", "Image_39", "Image_37", "Image_14"]: # предметы, стоящие прямо на гоночной полосе
+			var Y := PackedInt32Array(); var o1 = Vector3(q.c[0], q.c[1], q.c[2])
+			for t in range(0, X.size(), 3):
+				var c0 = (P[X[t]] + P[X[t + 1]] + P[X[t + 2]]) / 3.0 + o1; var h0 = c0.y - gr2(c0.x, c0.z)
+				if h0 > 0.12 and h0 < 3.0 and ld_(c0) < 5.0: continue
+				Y.append_array([X[t], X[t + 1], X[t + 2]])
+			X = Y
+			if X.is_empty(): continue
 		var big = q.t in ["22", "18", "26", "24"]; var o = add("%s%d" % ["g" if big else "b" if q.t != "34" else "s", n], arr(P, N, U, X), Vector3(q.c[0], q.c[1], q.c[2]), mat(q.im, q.al, q.t, q.f), not big and q.al == "O"); n += 1
 		if q.t == "34": o.visibility_range_end = 260.0
 		if q.t == "38": o.position.y += 0.02
-	road(); hills()
+	road(); hills(); fill()
 	var ps := PackedScene.new(); ps.pack(R); print("сохранено ", ResourceSaver.save(ps, "res://scn/nur.scn", ResourceSaver.FLAG_COMPRESS), " кусков ", n, " материалов ", M.size()); quit()
 # ---------- дорога и тоннель
-const PT := [[11, -196], [11, -250], [11, -330], [24, -470], [80, -680], [230, -940], [480, -1240], [760, -1530], [1000, -1755], [1170, -1846], [1290, -1856], [1322, -1846], [1333, -1820], [1350, -1799], [1380, -1793.5], [1412, -1789]]
+const PT := [[11, -196], [11, -250], [11, -330], [24, -470], [80, -680], [230, -940], [480, -1240], [760, -1530], [960, -1728], [1100, -1812], [1220, -1826], [1330, -1810], [1412, -1789], [1470, -1777]]
 func road():
 	var c := Curve3D.new()
 	for i in PT.size(): var a = PT[maxi(i - 1, 0)]; var b = PT[mini(i + 1, PT.size() - 1)]; var t = Vector3(b[0] - a[0], 0, b[1] - a[1]) / 6.0; c.add_point(Vector3(PT[i][0], 0, PT[i][1]), -t, t)
 	c.bake_interval = 1.0; var L = c.get_baked_length(); var n = int(L / 5.0); var e = PT[-1]; var y1 = gr(e[0], e[1]); var Q := []
 	for i in n + 1:
-		var p = c.sample_baked(L * i / n); var s = L * i / n; var k = smoothstep(120.0, L - 200.0, s); p.y = lerpf(0.17, y1, k)
+		var p = c.sample_baked(L * i / n); var s = L * i / n; var k = smoothstep(120.0, L - 200.0, s); p.y = lerpf(0.02, y1, k)
 		if p.x > J.x0 + 6: p.y = lerpf(p.y, gr(p.x, p.z), smoothstep(J.x0 + 6, J.x0 + 40, p.x))
 		Q.append(p)
 	print("дорога ", L, " м, высота ", y1); var W := []
@@ -62,37 +95,45 @@ func road():
 			var m = -1e9
 			for u in 27: m = maxf(m, gr(Q[i].x + W[i].x * (-6.5 + 0.5 * u), Q[i].z + W[i].z * (-6.5 + 0.5 * u)))
 			gg[i] = m + 0.05
-			if i > n - 14: Q[i].y = gr(Q[i].x, Q[i].z) + 0.03
+			if i > n - 14: Q[i].y = gr(Q[i].x, Q[i].z)
 	for it in 900:
 		for i in range(ie, n - 13): Q[i].y = maxf((Q[i - 1].y + Q[i + 1].y) / 2, gg[i])
 	var s0 = int(140.0 / 5); var s1 = n - int(265.0 / 5); J.road = Q.map(func(q): return [snappedf(q.x, .01), snappedf(q.y, .01), snappedf(q.z, .01)]); J.t0 = s0; J.t1 = s1
 	var h = FileAccess.open("/home/claude/godot/p/data/nur.json", FileAccess.WRITE); h.store_string(JSON.stringify(J)); h.close()
 	var asp := StandardMaterial3D.new(); asp.albedo_texture = load("res://tex/n_asph.webp"); asp.normal_enabled = true; asp.normal_texture = load("res://tex/n_asph_n.webp"); asp.roughness = 0.88; var wh := StandardMaterial3D.new(); wh.albedo_color = Color("#d9dad4"); wh.roughness = 0.8
-	var con := StandardMaterial3D.new(); con.albedo_texture = load("res://tex/i_con.webp"); con.normal_enabled = true; con.normal_texture = load("res://tex/i_con_n.webp"); con.roughness = 0.9; con.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var con := StandardMaterial3D.new(); con.albedo_texture = load("res://tex/i_con.webp"); con.normal_enabled = true; con.normal_texture = load("res://tex/i_con_n.webp"); con.albedo_color = Color("#969da8"); con.roughness = 0.9; con.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var lam := StandardMaterial3D.new(); lam.albedo_color = Color("#fff1d2"); lam.emission_enabled = true; lam.emission = Color("#ffe2ad"); lam.emission_energy_multiplier = 3.0; var met := StandardMaterial3D.new(); met.albedo_color = Color("#aeb4ba"); met.metallic = 0.8; met.roughness = 0.4; met.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var step = 40
 	for a in range(0, n, step): # куски по 200 м
-		var b = mini(a + step, n); strip(Q, W, a, b, [[-5.9, 0.03], [5.9, 0.03]], asp, "r", 6.0)
+		var b = mini(a + step, n); strip(Q, W, a, b, [[-5.9, 0.03], [-4.0, 0.03], [-2.0, 0.03], [0.0, 0.03], [2.0, 0.03], [4.0, 0.03], [5.9, 0.03]], asp, "r", 6.0)
 		for x in [-5.3, 5.3]: strip(Q, W, a, mini(b, n - 9), [[x - 0.07, 0.045], [x + 0.07, 0.045]], wh, "l", 1.0)
 		dash(Q, W, a, mini(b, n - 12), wh)
+	var tm := ShaderMaterial.new(); tm.shader = load("res://shd/tunnel.gdshader"); tm.set_shader_parameter("con", load("res://tex/i_con.webp")); tm.set_shader_parameter("cn", load("res://tex/i_con_n.webp")); tm.set_shader_parameter("nz", load("res://tex/noise.png"))
+	var tr = tm.duplicate(); tr.set_shader_parameter("con", load("res://tex/n_asph.webp")); tr.set_shader_parameter("cn", load("res://tex/n_asph_n.webp")); tr.set_shader_parameter("road", 1.0)
 	var pr := [] # свод тоннеля
 	for k in 17: var u = PI * k / 16; pr.append([-cos(u) * 6.7, 2.6 + sin(u) * 4.3])
 	pr.push_front([-6.7, 1.0]); pr.push_front([-6.0, 0.95]); pr.push_front([-5.9, 0.0]); pr.append([6.7, 1.0]); pr.append([6.0, 0.95]); pr.append([5.9, 0.0])
-	for a in range(s0, s1, step): var b = mini(a + step, s1); strip(Q, W, a, b, pr, con, "t", 5.0, true); strip(Q, W, a, b, [[-6.55, 1.55], [-6.60, 1.72]], met, "t", 1.0); strip(Q, W, a, b, [[6.60, 1.72], [6.55, 1.55]], met, "t", 1.0); lamps(Q, W, a, b, lam)
+	var pl := 0.0
+	for k in range(1, pr.size()): pl += Vector2(pr[k][0] - pr[k - 1][0], pr[k][1] - pr[k - 1][1]).length()
+	tm.set_shader_parameter("len", pl)
+	for a in range(s0, s1, step): var b = mini(a + step, s1); strip(Q, W, a, b, pr, tm, "t", 5.0, true); strip(Q, W, a, b, [[-5.88, 0.04], [5.88, 0.04]], tr, "r2", 6.0); strip(Q, W, a, b, [[-6.55, 1.55], [-6.60, 1.72]], met, "t", 1.0); strip(Q, W, a, b, [[6.60, 1.72], [6.55, 1.55]], met, "t", 1.0); lamps(Q, W, a, b, lam)
 	for r in [[4, s0], [s1, n - 18]]: # отбойники на открытых участках
 		for sg in [-1.0, 1.0]: strip(Q, W, r[0], r[1], [[sg * 6.45, 0.42], [sg * 6.40, 0.58], [sg * 6.45, 0.74]], met, "m", 1.0); posts(Q, W, r[0], r[1], sg, met)
 	J.q = Q; J.w = W; portal(Q[s0], W[s0], con, false); portal(Q[s1], W[s1], con, true); J.q = Q; J.w = W
 func strip(Q, W, a, b, pr, m, nm, uv, inn := false):
+	if b <= a: return
 	var P := PackedVector3Array(); var N := PackedVector3Array(); var U := PackedVector2Array(); var X := PackedInt32Array(); var o = Q[a]; var k = pr.size(); var L := [0.0]
 	for i in range(1, k): L.append(L[-1] + Vector2(pr[i][0] - pr[i - 1][0], pr[i][1] - pr[i - 1][1]).length())
 	for i in range(a, b + 1):
 		for j in k:
-			P.append(Q[i] + W[i] * pr[j][0] + Vector3(0, pr[j][1], 0) - o); var d = Vector2(pr[mini(j + 1, k - 1)][0] - pr[maxi(j - 1, 0)][0], pr[mini(j + 1, k - 1)][1] - pr[maxi(j - 1, 0)][1]).normalized(); var nn = W[i] * -d.y + Vector3(0, d.x, 0)
+			var v3 = Q[i] + W[i] * pr[j][0]; if absf(pr[j][0]) < 6.0: v3.y = lerpf(v3.y, gr2(v3.x, v3.z), smoothstep(Q.size() - 27.0, Q.size() - 13.0, float(i))) # в конце дорога ложится на рельеф трассы
+			P.append(v3 + Vector3(0, pr[j][1], 0) - o); var d = Vector2(pr[mini(j + 1, k - 1)][0] - pr[maxi(j - 1, 0)][0], pr[mini(j + 1, k - 1)][1] - pr[maxi(j - 1, 0)][1]).normalized(); var nn = W[i] * -d.y + Vector3(0, d.x, 0)
 			N.append(-nn if inn else nn); U.append(Vector2(L[j] / uv, i * 5.0 / uv))
 	for i in b - a:
 		for j in k - 1: var s = i * k + j; X.append_array([s, s + 1, s + k, s + 1, s + k + 1, s + k] if inn else [s, s + k, s + 1, s + 1, s + k, s + k + 1])
 	add("%s_%d_%d" % [nm, a, roundi(pr[0][0] * 10) + 99], arr(P, N, U, X), o, m)
 func dash(Q, W, a, b, m):
+	if b <= a: return
 	var s := SurfaceTool.new(); s.begin(Mesh.PRIMITIVE_TRIANGLES); var o = Q[a]; var c := 0
 	for i in range(a, b, 2):
 		var p = Q[i] - o; var q = Q[i].lerp(Q[i + 1], 0.8) - o
@@ -167,6 +208,23 @@ func road_y(x, z) -> Array:
 		var d = Vector2(q.x - x, q.z - z).length_squared()
 		if d < b: b = d; y = q.y
 	return [y, sqrt(b)]
+var LH := {}
+func ld_(p) -> float: # до осевой линии круга
+	if LH.is_empty():
+		for q in J.line:
+			for a in range(-1, 2):
+				for b in range(-1, 2):
+					var k = Vector2i(floori(q[0] / 10) + a, floori(q[2] / 10) + b)
+					if not LH.has(k): LH[k] = []
+					LH[k].append(Vector2(q[0], q[2]))
+	var m = 1e9
+	for q in LH.get(Vector2i(floori(p.x / 10), floori(p.z / 10)), []): m = minf(m, q.distance_to(Vector2(p.x, p.z)))
+	return m
+var CR := []
+func cd_(x, z) -> float:
+	var b = 1e9
+	for q in CR: b = minf(b, Vector2(x, z).distance_squared_to(q))
+	return sqrt(b)
 var hole := func(_x, _z): return false
 func grid(nm, x0, z0, nx, nz, st, f, m, fo):
 	var H := PackedFloat32Array(); H.resize((nx + 1) * (nz + 1))
