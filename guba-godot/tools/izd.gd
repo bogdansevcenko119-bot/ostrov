@@ -41,7 +41,7 @@ func go():
 		if ch:
 			if M.get_surface_count() == 0: o.mesh = null; o.free(); continue
 			var im := ImporterMesh.from_mesh(M); im.generate_lods(60.0, 25.0, []); o.mesh = im.get_mesh()
-	var yb = ResourceLoader.load("res://gen/m/180.res", "", 0).duplicate(); yb.resource_name = "gYbr"; yb.set_shader_parameter("t_map", load("res://tex/izbr.webp")); ResourceSaver.save(yb, "res://gen/m/900.res"); mats["gYbr"] = load("res://gen/m/900.res")
+	var yb = ResourceLoader.load("res://gen/m/180.res", "", 0).duplicate(); yb.resource_name = "gYbr"; yb.set_shader_parameter("t_map", load("res://tex/izbr.webp")); ResourceSaver.save(yb, "res://gen/m/5000.res"); mats["gYbr"] = load("res://gen/m/5000.res")
 	print("убрано треугольников ", cut, " осталось ", kept); save(R, "city"); R.free()
 	var f := FileAccess.open(K + "geo.bin", FileAccess.READ); var S := Node3D.new(); S.name = "Izd"; var ce := {}; var CELL := 120.0
 	for n in f.get_32():
