@@ -1,8 +1,8 @@
 extends Node3D
 # коробка передач: рычаг в каждой машине, правая рука переключает, руль с перехватом, парктроник, кубики на зеркале
 const RATIO := 13.1 # руль поворачивается на 450° в каждую сторону
-const AT := [Vector3(0, 0.530, 0.22), Vector3(0, 0.530, 0.22), Vector3(0.045, 0.785, 0.125), Vector3(0, 0.530, 0.22), Vector3(0.045, 0.545, 0.125), Vector3(0, 0.713, 0.20), Vector3(0, 1.066, 0.15)]
-const MIR := [Vector3(-0.02, 1.285, 0.375), Vector3(-0.02, 1.295, 0.37), Vector3(-0.02, 1.545, 0.31), Vector3(-0.02, 1.295, 0.37), Vector3(-0.02, 1.262, 0.215), Vector3(-0.02, 1.19, 0.435), Vector3(-0.02, 1.655, 0.475)]
+const AT := [Vector3(0, 0.530, 0.22), Vector3(0, 0.530, 0.22), Vector3(0.045, 0.785, 0.125), Vector3(0, 0.530, 0.22), Vector3(0.045, 0.545, 0.125), Vector3(0, 0.713, 0.20), Vector3(0, 1.066, 0.15), Vector3(0.005, 0.645, 0.17)]
+const MIR := [Vector3(-0.02, 1.285, 0.375), Vector3(-0.02, 1.295, 0.37), Vector3(-0.02, 1.545, 0.31), Vector3(-0.02, 1.295, 0.37), Vector3(-0.02, 1.262, 0.215), Vector3(-0.02, 1.19, 0.435), Vector3(-0.02, 1.655, 0.475), Vector3(-0.005, 1.135, 0.20)]
 const MAN := [0, 1, 3] # механика, у остальных автомат
 const H := 0.128
 const G6 := {"1": Vector2(0.30, 0.26), "2": Vector2(0.30, -0.26), "3": Vector2(0, 0.26), "4": Vector2(0, -0.26), "5": Vector2(-0.30, 0.26), "6": Vector2(-0.30, -0.26), "R": Vector2(0.46, 0.26), "P": Vector2.ZERO, "N": Vector2.ZERO}
@@ -28,7 +28,7 @@ func setup(m):
 		if man: r.add_child(turn([[0.0, 0.096], [0.013, 0.098], [0.022, 0.108], [0.0255, 0.121], [0.024, 0.134], [0.018, 0.144], [0.009, 0.149], [0.0, 0.150]], lea)); r.add_child(turn([[0.011, 0.150], [0.0, 0.1505]], chr)); r.add_child(turn([[0.0135, 0.092], [0.0155, 0.096], [0.0135, 0.100]], red))
 		else:
 			var k = turn([[0.0, 0.094], [0.016, 0.096], [0.021, 0.106], [0.022, 0.124], [0.019, 0.140], [0.010, 0.147], [0.0, 0.148]], lea); k.scale = Vector3(0.85, 1, 1.35); r.add_child(k); var e = turn([[0.0165, 0.093], [0.0185, 0.098], [0.0165, 0.103]], chr); e.scale = Vector3(0.9, 1, 1.35); r.add_child(e); var b = turn([[0.0055, 0.1475], [0.0, 0.1495]], red, 12); r.add_child(b)
-		lev.append({"r": r, "b": boot, "a": Vector2.ZERO, "n": n}); c.sel = "P"; c.sang = 0.0; cuba.append(dice(c, i))
+		lev.append({"r": r, "b": boot, "a": Vector2.ZERO, "n": n}); c.sel = "P"; c.sang = 0.0; cuba.append(dice(c, i)); paddles(c, i)
 	bp = AudioStreamPlayer.new(); bp.bus = "Fx"; var s := AudioStreamWAV.new(); s.format = AudioStreamWAV.FORMAT_16_BITS; s.mix_rate = 22050; var D := PackedByteArray(); var N = 1760; D.resize(N * 2)
 	for q in N: var e = minf(1, minf(q / 60.0, (N - q) / 240.0)); D.encode_s16(q * 2, int((sin(q * TAU * 1180 / 22050.0) * 0.8 + sin(q * TAU * 2360 / 22050.0) * 0.2) * e * 9000))
 	s.data = D; bp.stream = s; bp.volume_db = -5; add_child(bp)
@@ -54,6 +54,10 @@ func gate(i, c) -> Vector2:
 	return G6.get(str(gr) if c.sel == "D" else c.sel, Vector2.ZERO)
 func step(dt):
 	var on = g.mode == "drive"; var c = g.cars[g.ci]; var i = g.ci
+	mt = maxf(0, mt - dt) if not (on and g.gas > 0.6 and mt > 0) else mt - dt * 0.35
+	for k in 2: pk[k] = maxf(0, pk[k] - dt * 4.5)
+	if pads.has(i): for k in 2: var h = pads[i][k]; h.rotation = Vector3.ZERO; var N = Vector3(0, -sin(0.42), cos(0.42)); var U = Vector3(0, cos(0.42), sin(0.42)); h.basis = Basis(U, (0.20 if k == 0 else -0.20) * sin(minf(1.0, pk[k] * 1.6) * PI * 0.5)) * Basis(Vector3.RIGHT, U, N)
+	if on and absf(c.vf) < 0.8: mg = 1
 	if on:
 		if i in MAN and c.sel == "D" and g.aud.gear != gr:
 			gr = g.aud.gear; shift(c)
@@ -71,6 +75,41 @@ func step(dt):
 		var t = gate(k, g.cars[k]) if not (k == i and act != null and act.k == "lever" and act.t < 0.22) else q.a
 		q.a = q.a.move_toward(t, dt * 4.2); q.r.basis = Basis(Vector3.RIGHT, q.a.y) * Basis(Vector3.BACK, -q.a.x); q.b.basis = Basis(Vector3.RIGHT, q.a.y * 0.55) * Basis(Vector3.BACK, -q.a.x * 0.55)
 	beep(dt, on, c); swing(dt)
+# ---------- руль и лепестки
+const PDL := [5, 7] # у M5 и Порше
+var mg := 1; var mt := 0.0; var pk := [0.0, 0.0]; var pads := {}
+func vis(c) -> float: return c.sang if g.opt("spin", false) else 1.45 * tanh(c.sang / RATIO / 0.60 * 1.15) # спокойный руль: до 80°, руки не отрываются
+func manual() -> bool: return g.mode == "drive" and g.ci in PDL and g.cars[g.ci].sel == "D" and (g.opt("pm", false) or mt > 0)
+func paddle(d):
+	if not g.ci in PDL:
+		g.hint("Лепестки есть у M5 и Порше"); return
+	pk[0 if d < 0 else 1] = 1.0; g.play("latchl", -13, 1.9)
+	if not manual(): mg = clampi(g.aud.gear, 1, 6)
+	mt = 7.0; var v = absf(g.cars[g.ci].vf); var n = clampi(mg + d, 1, 6)
+	if d < 0 and v > tg(n) * 1.12: g.hint("Слишком быстро для %d передачи" % n); return
+	if n != mg: mg = n; if d > 0 and g.gas > 0.5: g.play("bang", -17, randf_range(1.7, 2.2))
+func tg(n) -> float: return g.aud.TOP[n] * g.cars[g.ci].K.top * g.fix.top(g.cars[g.ci]) / 80.0 if n < 6 else 999.0
+func pull(c) -> float: # тяга на выбранной передаче
+	if not manual() or c != g.cars[g.ci]: return 1.0
+	var v = absf(c.vf)
+	if v > tg(mg): return 0.0
+	return [1.0, 1.28, 1.18, 1.10, 1.02, 0.94, 0.86][mg] * lerpf(0.40, 1.0, smoothstep(0.0, 0.55, v / tg(mg)) if mg > 1 else 1.0)
+func paddles(c, i): # пластины за рулём
+	var W = c.N.SteeringWheel; if W == null or not i in PDL: return
+	var U = Vector3(0, cos(0.42), sin(0.42)); var N = Vector3(0, -sin(0.42), cos(0.42)); var L := []; var al = mat("#b9bfc7", 0.30, 0.9); var bk = mat("#0d0e10", 0.45)
+	for s in [1.0, -1.0]:
+		var h := Node3D.new(); W.add_child(h); h.transform = Transform3D(Basis(Vector3.RIGHT, U, N), Vector3(s * 0.060, 0, 0) + U * 0.022 + N * 0.034); var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var P := [[0.0, 0.020, -0.018], [0.030, 0.034, -0.020], [0.062, 0.052, -0.026], [0.082, 0.050, -0.040], [0.088, 0.030, -0.046]]
+		for z in 2:
+			for k in P.size():
+				for e in 2: st.set_uv(Vector2(k, e)); st.add_vertex(Vector3(s * P[k][0], P[k][1 + e], 0.012 * pow(k / 4.0, 2) * -1.0 + z * 0.003))
+		var n = P.size() * 2
+		for z in 2:
+			for k in P.size() - 1: var a = z * n + k * 2; for q in [a, a + 1, a + 2, a + 1, a + 3, a + 2]: st.add_index(q)
+		for k in P.size() - 1: for e in 2: var a = k * 2 + e; for q in [a, a + 2, a + n, a + 2, a + n + 2, a + n]: st.add_index(q)
+		st.generate_normals(); var o := MeshInstance3D.new(); o.mesh = st.commit(); var m = (al if i == 5 else bk).duplicate(); m.cull_mode = BaseMaterial3D.CULL_DISABLED; o.material_override = m; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; h.add_child(o)
+		var t := Label3D.new(); t.text = "−" if s > 0 else "+"; t.font = g.ui.f; t.font_size = 64; t.pixel_size = 0.00020; t.position = Vector3(s * 0.066, 0.034, -0.0055); t.rotation.y = PI; t.modulate = Color("#1a1c20") if i == 5 else Color("#e8ecf2"); t.outline_size = 0; h.add_child(t); L.append(h)
+	pads[i] = L
 func knob(i) -> Vector3: return lev[i].r.global_transform * Vector3(0, H, 0)
 # ---------- парктроник
 func back(c) -> float: # метры до препятствия сзади

@@ -249,7 +249,7 @@ func drone_cam():
 	else: var e = p - Vector3(sin(D.yaw), 0, cos(D.yaw)) * 2.4 + Vector3(0, 0.75 - D.gp * 0.8, 0); e.y = maxf(e.y, w.floor_at(e.x, e.z) + 0.3); g.cam.position = g.cam.position.lerp(e, 0.25) if not g.first else e; g.first = false; g.cam.look_at(p + f * 1.5); g.cam.fov = 55
 # ---------- дом на колёсах
 var V = {"x": -7.0, "z": 39.2, "h": PI / 2, "hi": -1, "gap": 0.0, "gx": 0.0, "gz": 0.0, "sp": 0.0, "spin": 0.0, "awn": 0, "in": 0, "door": 0.0, "lh": null, "y": 0.0}; var vo: Node3D; var vp = {}
-const RE := [2.66, 2.76, 2.62, 2.70, 2.70, 2.72, 2.50]
+const RE := [2.66, 2.76, 2.62, 2.70, 2.70, 2.72, 2.50, 2.36]
 const VI := [[0.50, 1.4, -1.5, 1.5], [-1.4, -0.28, -1.5, 0.47], [-1.4, 1.4, -3.5, -1.44], [0.40, 1.4, 1.6, 3.6], [-1.4, -0.40, 1.6, 3.6], [-0.36, 0.36, 1.84, 2.7], [1.08, 1.6, -4, 4], [-1.6, -1.08, -4, 4]]
 func van_init():
 	var q = S.d.get("van")

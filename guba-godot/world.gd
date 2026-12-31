@@ -52,6 +52,7 @@ func buk_floor(x, z) -> float:
 	return 0.0
 func bound(x, z) -> Vector2:
 	if room != null: return Vector2(x, z)
+	if nur != null and z < -200.0 and nur.has(x, z): return Vector2(x, z)
 	if ext != null and z > 734.0 and x < 340.0 and ext.deck_floor(x, z) != null: return Vector2(x, z)
 	if z > 900.0 and x < 441.0: return Vector2(x, z)
 	if x < 441.0: return Vector2(maxf(x, -590), clampf(z, -245, 734.6))
@@ -71,6 +72,8 @@ func ad(g, a, b, c, d, m, r):
 func at(g, x, z) -> Array: return g.get(Vector2i(floori(x / GS), floori(z / GS)), [])
 func idx(x, z) -> int:
 	var i = clampi(roundi((x - x0) * 2.0), 0, W - 1); var j = clampi(roundi((z - z0) * 2.0), 0, H - 1); return (j * W + i) * 2
+var std = null; var nur = null
+func nz(x, z) -> bool: return z < -1000.0 or z < -334.0 and x < 1300.0 # трасса: своя погода и покрытие
 var ist = null; var ext = null; var van = null; var room = null; var gate := 0.0
 func room_y(x, z) -> float:
 	if room.has("grid"):
@@ -83,12 +86,19 @@ func room_y(x, z) -> float:
 func floor_at(x, z) -> float:
 	if room != null: return room_y(x, z)
 	if van != null: return van.y + 0.62
+	if nur != null and z < -198.0:
+		var q = nur.fl(x, z)
+		if q != null: return q
 	if ext != null and z > 734.0 and x < 340.0:
 		var q = ext.deck_floor(x, z)
+		if q != null: return q
+	if std != null and z > 1700.0:
+		var q = std.fl(x, z)
 		if q != null: return q
 	if z > 900.0 and x < 440.0: return ist.fl(x, z) if ist != null else 0.18
 	return fl[idx(x, z)] / 50.0 - 0.5 if x < 440.0 else buk_floor(x, z)
 func road(x, z) -> bool:
+	if nur != null and z < -198.0 and nur.has(x, z): return nur.kind(x, z) == 1
 	if z > 900.0 and x < 440.0: return ist != null and ist.road(x, z)
 	if x < 440.0: return fl[idx(x, z) + 1] > 0
 	var r = near_road(x, z)
@@ -108,6 +118,10 @@ func push(p: Vector2, R: float, over := false) -> Array:
 			var cx = (q[0] + q[1]) / 2 + room.c.x; var cz = (q[2] + q[3]) / 2 + room.c.z; var h = box(p.x - cx, p.y - cz, (q[1] - q[0]) / 2, (q[3] - q[2]) / 2, R)
 			if h != null: p += Vector2(h.x, h.y) * h.z; hit = h
 		return [p, hit]
+	if nur != null and p.y < -200.0 and nur.has(p.x, p.y):
+		var c = nur.push(p, R)
+		return c if c != null else [p, null]
+	if std != null and p.y > 1700.0 and std.has(p.x, p.y): return std.push(p, R)
 	for q in at(gd, p.x, p.y):
 		if q[4] > 0.5:
 			var d := Vector2(p.x - q[0], p.y - q[1]); var l := d.length(); var r = q[2] + R
@@ -125,8 +139,15 @@ func push(p: Vector2, R: float, over := false) -> Array:
 		if c != null: p = c[0]; hit = c[1]
 	return [p, hit]
 func shore(p: Vector2, m: float) -> Array:
-	if p.x > 480.0 or room != null: return [p, null]
+	if p.x > 480.0 or room != null or p.y < -200.0: return [p, null]
 	if p.y > 900.0:
+		if ext != null and ext.F.s == 0 and ext.F.at == 1: # трап парома в Стамбуле: берег тут не держит
+			var q = ext.pl(p.x, p.y)
+			if absf(q.x) < 4.4 and q.y > 36.0 and q.y < 48.0: return [p, null]
+		if std != null and p.y > 1725.0: # площадка стадиона
+			var sq = std.edge(p, m)
+			if sq == null: return [p, null]
+			if sq[1].z < 5.0 and not ist.inside(p): return sq
 		var k = ist.keep(p, m) if ist != null and not ist.tower else null
 		return k if k != null else [p, null]
 	var best = 1e9; var q = null
@@ -143,6 +164,8 @@ func solid(x, y, z) -> bool:
 		for q in room.get("walls", room.r):
 			if X > q[0] and X < q[1] and Z > q[2] and Z < q[3] and y < room.y + 3.2: return true
 		return false
+	if nur != null and z < -300.0 and nur.solid(x, y, z): return true
+	if std != null and z > 1730.0 and std.has(x, z): return std.solid(x, y, z)
 	if z > 900.0 and x < 440.0 and ist != null and ist.csolid(x, y, z): return true
 	for b in at(gb, x, z):
 		if y > b[6] and y < b[7]:

@@ -18,8 +18,15 @@ func crash(c, v): # v — скорость удара, м/с
 	if v > 21 and c.flat < 0 and randf() < 0.15: c.flat = randi() % 4; g.play("pop", -2, 0.6); g.hint("Пробито колесо: " + WN[c.flat])
 	elif o >= 40 and c.hp < 40: g.hint("Двигатель повреждён. Открой капот и почини")
 	save()
-func acc(c) -> float: return (1.0 if c.hp > 60 else 0.5 + 0.5 * c.hp / 60) * (0.55 if c.flat >= 0 else 1.0)
-func top(c) -> float: return 0.38 if c.flat >= 0 else 1.0
+const STG := [[0, 1.0, 1.0], [25000, 1.14, 1.05], [70000, 1.30, 1.10], [180000, 1.52, 1.18]] # стейджи: цена, разгон, максималка
+func stg(c) -> int: return int(S.d.get("stg", {}).get(str(g.cars.find(c)), 0))
+func stage_up(i):
+	var n = int(S.d.get("stg", {}).get(str(i), 0)) + 1
+	if n > 3 or not g.life.pay(STG[n][0]): return
+	if not S.d.has("stg"): S.d.stg = {}
+	S.d.stg[str(i)] = n; S.save(); g.play("done", -6); g.hint("%s: Stage %d. Разгон +%d%%, максималка +%d%%" % [g.cars[i].K.n, n, roundi(STG[n][1] * 100 - 100), roundi(STG[n][2] * 100 - 100)])
+func acc(c) -> float: return STG[stg(c)][1] * (1.0 if c.hp > 60 else 0.5 + 0.5 * c.hp / 60) * (0.55 if c.flat >= 0 else 1.0)
+func top(c) -> float: return 0.38 if c.flat >= 0 else STG[stg(c)][2]
 func pull(c) -> float: return 0.0 if c.flat < 0 else 0.035 if c.flat % 2 == 0 else -0.035
 func start(t, dur, f, n = null, p := Vector3.ZERO):
 	job = {"t": 0.0, "d": dur, "f": f, "n": t}; g.hd.work(dur, n, p)

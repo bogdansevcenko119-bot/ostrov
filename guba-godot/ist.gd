@@ -236,8 +236,12 @@ func cstep(p: Vector3):
 	if c == null: inc = false; return
 	if inc: inc = c[2] > int(D.cave.s0) - 3
 	else: inc = p.y < D.cave.y + 2.0 and c[2] >= int(D.cave.s0) - 2
-func road(x, z) -> bool: return (kind(x, z) & 15) == 1
-func hard(x, z) -> bool: return (kind(x, z) & 15) in [1, 2]
+func road(x, z) -> bool:
+	if g.std != null and z > 1730.0 and g.std.has(x, z): return absf(z - g.std.C.z) < 4.8
+	return (kind(x, z) & 15) == 1
+func hard(x, z) -> bool:
+	if g.std != null and z > 1730.0 and g.std.has(x, z): return g.std.ring(x - g.std.C.x, z - g.std.C.z) > 56.8
+	return (kind(x, z) & 15) in [1, 2]
 func inside(p) -> bool: return Geometry2D.is_point_in_polygon(p, P[0]) or Geometry2D.is_point_in_polygon(p, P[1])
 func keep(p: Vector2, m) -> Variant: # держать на суше: [точка, толчок]
 	if inc:

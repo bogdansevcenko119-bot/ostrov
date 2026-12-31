@@ -1,7 +1,7 @@
 extends Node3D
 # летняя и зимняя резина, багажник на крышу, авто-отдел в «ТАВРИИ В»
 const IT := {"tw": {"n": "Зимняя шина", "c": 1200, "m": "TW", "r": 0.36, "s": 0.4, "h": 0.6}, "ts": {"n": "Летняя шина", "c": 950, "m": "TS", "r": 0.36, "s": 0.4, "h": 0.6}, "rack": {"n": "Багажник на крышу", "c": 3500, "m": "Rack", "r": 0.6, "s": 0.3, "h": 0.5}, "dice": {"n": "Кубики на зеркало", "c": 190, "m": "Dice", "r": 0.2, "s": 1.0, "h": 1.0}}
-const ROOF := [1.436, 1.454, 1.854, 1.462, 1.456, 1.478, 1.953]; const RZ := [-0.42, -0.45, -0.55, -0.45, -0.45, -0.40, -0.55]
+const ROOF := [1.436, 1.454, 1.854, 1.462, 1.456, 1.478, 1.953, 1.372]; const RZ := [-0.42, -0.45, -0.55, -0.45, -0.45, -0.40, -0.55, -0.40]
 const WK := ["FL", "FR", "RL", "RR"]; const RN := {"w": "зимн", "s": "летн"}
 const SHX := {"tw": 23.45, "ts": 24.75, "rack": 26.05, "dice": 27.25}; const SHZ := -2.35
 var g; var S; var rk := []; var tr := []
@@ -102,6 +102,7 @@ func k(c) -> Array:
 	var n = 0.0
 	for q in c.ty: n += 0.25 if q == "w" else 0.0
 	var p = c.o.position; if p.z > 900 and p.x < 440: return [1.0, lerpf(1.0, 0.94, n), lerpf(1.0, 0.94, n)] # в Стамбуле снега нет
+	if g.w.nz(p.x, p.z): return [1.05, lerpf(1.32, 1.15, n), lerpf(1.25, 1.10, n)] if g.w.road(p.x, p.z) else [0.75, 0.55, 0.5] # сухая трасса
 	var sn = 1.0 if p.x > 1600 or not g.w.road(p.x, p.z) else 0.35; sn = minf(1.0, sn + g.sm * 0.6)
 	return [lerpf(lerpf(1.0, 0.74, sn), 1.0 + 0.04 * sn, n), lerpf(lerpf(1.0, 0.62, sn), 1.0 + 0.06 * sn, n), lerpf(lerpf(1.0, 0.58, sn), 1.0, n)]
 func ready_(c) -> bool: return not null in c.ty

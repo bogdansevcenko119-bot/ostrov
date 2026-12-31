@@ -10,9 +10,49 @@ const FOOD := {"Vogon": [["Борщ", 160], ["Банош", 190], ["Чай", 60]]
 const RENT := [["ski", "Лыжи", 500, -5.3, 0.2, 2.6], ["board", "Сноуборд", 600, 5.3, -1.2, 2.6], ["sled", "Снегоход", 1200, 0.0, -0.9, 2.0]]
 func prop(n, vis := true) -> MeshInstance3D:
 	var o := MeshInstance3D.new(); o.mesh = load("res://scn/p_%s.res" % n); o.visible = vis; return o
-func hp() -> Vector3: return g.hero.position - O
+const VM := 69.45 # 250 км/ч
+var fo := Vector3.ZERO; var en := 1.0; var bo := false; var chg := -1.0; var flp := 0.0; var flv := 0.0; var grab := 0.0; var pts := 0; var bq := Quaternion.IDENTITY; var ram := []; var skl := []
+func hp() -> Vector3: return g.hero.position - O - fo
+func bst() -> bool: return g.ui.B.bst.on >= 0 or g.pad.boost() or Input.is_physical_key_pressed(KEY_SHIFT)
+func held() -> bool: return g.ui.B.jump.on >= 0 or g.pad.id >= 0 and g.pad.val("jump") > 0.5 or Input.is_physical_key_pressed(KEY_SPACE)
+func ramp(x, z) -> float: # высота трамплинов над склоном
+	for q in ram:
+		var dx = x - q.x; var dz = z - q.z
+		if absf(dx) > 18 or absf(dz) > 18: continue
+		var u = dx * q.fx + dz * q.fz; var s = absf(dx * q.fz - dz * q.fx)
+		if u > 0 and u < q.l and s < q.w: return q.h * pow(u / q.l, 1.7) * smoothstep(q.w, q.w - 0.25, s)
+	return 0.0
+func ramps(): # снежные трамплины вдоль трасс: их видно, на них взлетаешь
+	for q in [["red", 0.30, 5.0, 2.0], ["red", 0.62, -5.5, 2.8], ["blue", 0.24, -4.5, 1.5], ["blue", 0.50, 4.5, 2.0], ["blue", 0.78, -4.5, 2.3], ["black", 0.34, 4.5, 2.6], ["black", 0.68, -4.0, 3.2], ["red2", 0.45, 4.0, 2.4], ["black2", 0.48, 4.5, 3.0], ["blue2", 0.50, 4.5, 1.7]]:
+		var a = along(q[0], LN[q[0]][-1].z * q[1]); ram.append({"x": a[0] - a[3] * q[2], "z": a[1] + a[2] * q[2], "fx": a[2], "fz": a[3], "l": 9.0 + q[3], "w": 3.4, "h": q[3]})
+	var sn := StandardMaterial3D.new(); sn.albedo_texture = load("res://tex/n_snow.webp"); sn.normal_enabled = true; sn.normal_texture = load("res://tex/n_snow_n.webp"); sn.uv1_triplanar = true; sn.uv1_world_triplanar = true; sn.uv1_scale = Vector3.ONE * 0.35; sn.roughness = 0.8; sn.albedo_color = Color(0.93, 0.95, 1.0); var bl := StandardMaterial3D.new(); bl.albedo_color = Color("#1f55c8"); bl.roughness = 0.7
+	for q in ram:
+		var s := SurfaceTool.new(); s.begin(Mesh.PRIMITIVE_TRIANGLES); var t := SurfaceTool.new(); t.begin(Mesh.PRIMITIVE_TRIANGLES); var gy = func(u, v): return g.w.buk_floor(q.x + q.fx * u + q.fz * v + O.x, q.z + q.fz * u - q.fx * v + O.z)
+		var pt = func(u, v, h): return Vector3(q.x + q.fx * u + q.fz * v, gy.call(u, v) + h, q.z + q.fz * u - q.fx * v)
+		var N := 14; var vs := [-q.w - 0.7, -q.w, -q.w / 2, 0.0, q.w / 2, q.w, q.w + 0.7]
+		for i in N + 1:
+			var u = q.l * i / N; var h = q.h * pow(u / q.l, 1.7)
+			for j in 7: s.add_vertex(pt.call(u, vs[j], -0.25 if j in [0, 6] else h))
+		for j in 7: s.add_vertex(pt.call(q.l + 0.45, vs[j], -0.35))
+		for i in N + 1:
+			for j in 6:
+				var a = i * 7 + j
+				for v in [a, a + 7, a + 1, a + 1, a + 7, a + 8]: s.add_index(v)
+		s.generate_normals(); sn.cull_mode = BaseMaterial3D.CULL_DISABLED; var o := MeshInstance3D.new(); o.mesh = s.commit(); o.material_override = sn; o.position = O; o.visibility_range_end = 700; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(o); var k := 0
+		for v in [-q.w + 0.35, q.w - 0.35]:
+			for i in N + 1:
+				var u = q.l * i / N; var h = q.h * pow(u / q.l, 1.7) + 0.02
+				for e in [-0.07, 0.07]: t.set_normal(Vector3.UP); t.add_vertex(pt.call(u, v + e, h))
+			for i in N:
+				for e in [0, 2, 1, 1, 2, 3]: t.add_index(k + i * 2 + e)
+			k += (N + 1) * 2
+		var h = q.h + 0.02
+		for v in [Vector2(q.l - 0.35, -q.w + 0.35), Vector2(q.l - 0.35, q.w - 0.35), Vector2(q.l - 0.2, -q.w + 0.35), Vector2(q.l - 0.2, q.w - 0.35)]: t.set_normal(Vector3.UP); t.add_vertex(pt.call(v.x, v.y, h * pow(v.x / q.l, 1.7) + 0.02))
+		for e in [0, 2, 1, 1, 2, 3]: t.add_index(k + e)
+		bl.cull_mode = BaseMaterial3D.CULL_DISABLED; o = MeshInstance3D.new(); o.mesh = t.commit(); o.material_override = bl; o.position = O; o.visibility_range_end = 300; add_child(o)
+
 func P(x, z) -> Vector2: return Vector2(x + O.x, z + O.z)
-func fl(x, z) -> float: return w.floor_at(x + O.x, z + O.z)
+func fl(x, z) -> float: return w.floor_at(x + O.x, z + O.z) + (ramp(x, z) if z < -46 else 0.0)
 func setup(m):
 	g = m; w = g.w; S = g.S; B = w.B; position = Vector3.ZERO
 	for k in B.LN:
@@ -34,7 +74,8 @@ func setup(m):
 	for i in 2:
 		var q = prop("MGateL" if i == 0 else "MGateR"); add_child(q); mz["g%d" % i] = q; gate_pos(q, i, null, 0.0)
 	spray = GPUParticles3D.new(); spray.amount = 160; spray.lifetime = 0.8; spray.local_coords = false; spray.emitting = false; var pm := ParticleProcessMaterial.new(); pm.direction = Vector3(0, 0.6, -1); pm.spread = 35; pm.initial_velocity_min = 1.0; pm.initial_velocity_max = 3.2; pm.gravity = Vector3(0, -4.5, 0); pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX; pm.emission_box_extents = Vector3(0.35, 0.05, 0.3); pm.scale_min = 0.5; pm.scale_max = 1.6; spray.process_material = pm; var qm: QuadMesh = g.flakes.draw_pass_1.duplicate(); qm.size = Vector2(0.12, 0.12); var mt = qm.material.duplicate(); mt.albedo_color = Color(0.95, 0.97, 1.0, 0.55); qm.material = mt; spray.draw_pass_1 = qm; add_child(spray)
-	lifts(0.0); people(0.0)
+	ramps(); lifts(0.0); people(0.0)
+	for k in 2: var q = prop("SledSki"); sled.add_child(q); q.position = Vector3(-0.46 + 0.92 * k, 0, 0.98); skl.append(q)
 func along(k, s) -> Array:
 	var L = LN[k]; s = clampf(s, 0, L[-1].z - 0.01); var a := 0; var b: int = L.size() - 1
 	while b - a > 1:
@@ -155,8 +196,9 @@ func enter(k):
 		g.hero.position = p; g.hero.rotation = Vector3(0, PI if k else 0.0, 0); g.yaw = g.hero.rotation.y + PI; g.sp = 0; g.first = true)
 func do_ski(k):
 	gear = k; g.mode = "ski"; skis.visible = k == "ski"; board.visible = k == "board"; for q in poles: q.visible = k == "ski"
-	vel = Vector3.ZERO; spin = 0; air = 0; fall = 0; lastDy = 0; rest = {}; g.dist = maxf(g.dist, 5.4); g.play("wd0", -10); g.hint("Наклоняйся джойстиком. В прыжке крути: за вращение платят" if k == "board" else "Веди джойстиком влево и вправо. Вперёд разгоняет, «Тормоз» останавливает")
+	vel = Vector3.ZERO; spin = 0; air = 0; fall = 0; lastDy = 0; rest = {}; g.dist = maxf(g.dist, 5.4); g.play("wd0", -10); g.hint("Наклоняйся джойстиком. Молния справа даёт ускорение. Держи прыжок, чтобы взлететь выше, в воздухе крути стик" if k == "board" else "Молния справа даёт ускорение до 250. Держи прыжок, чтобы взлететь выше, в воздухе крути стик")
 func unski():
+	g.hero.position -= fo; fo = Vector3.ZERO; flp = 0.0; chg = -1.0
 	g.mode = "foot"; skis.visible = false; board.visible = false; for q in poles: q.visible = false
 	g.sp = 0; vel = Vector3.ZERO; g.hero.rotation = Vector3(0, head(), 0); g.hero.get_child(0).rotation.y = 0; g.air = false
 func head() -> float: var f = g.hero.basis.z; return atan2(f.x, f.z)
@@ -214,6 +256,43 @@ func tilt(gr: Vector2, q: Basis, dt, k):
 func hit(R) -> bool:
 	var p := Vector2(g.hero.position.x, g.hero.position.z); var r = w.push(p, R); var q = w.bound(r[0].x, r[0].y); g.hero.position.x = q.x; g.hero.position.z = q.y; return r[1] != null or q.distance_to(p) > 0.05
 func ski(dt):
+	g.hero.position -= fo; fo = Vector3.ZERO
+	if flp != 0.0: g.hero.quaternion = bq
+	var v0 = Vector2(vel.x, vel.z).length()
+	if v0 > VM: vel.x *= VM / v0; vel.z *= VM / v0
+	var n = clampi(ceili(Vector2(vel.x, vel.z).length() * dt / 0.45), 1, 5)
+	for i in n:
+		if g.mode == "ski": ski1(dt / n)
+	if air: trick(dt)
+	elif flp != 0.0: flp = 0.0
+	var h = g.hero; bq = h.quaternion
+	if absf(flp) > 0.001: h.quaternion = bq * Quaternion(Vector3.RIGHT, flp); fo = bq * Vector3(0, 0.95, 0) - h.quaternion * Vector3(0, 0.95, 0); h.position += fo
+	var v = Vector2(vel.x, vel.z).length(); g.shake = maxf(g.shake, clampf((v - 32) / 40, 0, 1) * 0.035 if not air else 0.0)
+	# прыжок: держи дольше, взлетишь выше
+	if chg < 0 and not air and fall <= 0 and held(): chg = 0.0
+	if chg >= 0:
+		chg = minf(chg + dt, 0.6)
+		if fall > 0 or air and (airT > 0.35 or not held()): chg = -1.0
+		elif not held(): var k = chg / 0.6; chg = -1.0; air = 1; airT = 0.0; spin = 0.0; flp = 0.0; flv = 0.0; grab = 0.0; vy = clampf(lastDy, -30, 14) + 3.6 + 4.6 * k; g.hero.position.y += 0.05; g.play("soft0", -10)
+var frt := 6.0
+func left_(p) -> float: # сколько ещё лететь до склона
+	var t := 0.0
+	while t < 5.0:
+		t += 0.08
+		if p.y + vy * t - 4.905 * t * t <= fl(p.x + vel.x * t, p.z + vel.z * t): return t
+	return t
+func trick(dt): # сальто стиком вверх и вниз, вращение влево и вправо, грэб кнопкой ускорения
+	var a = g.axis(); var y = a.y if absf(a.y) > 0.35 else 0.0
+	if airT > 0.08 and y != 0 and absf(flp - roundf(flp / TAU) * TAU) < 0.25 and absf(flv) < 3.0: # хватит ли высоты на оборот
+		var p = hp(); var t = left_(p); frt = clampf(TAU / maxf(0.1, t * 0.82), 5.4, 11.5) if t > 0.62 else 0.0
+	if airT > 0.08 and y != 0 and frt > 0: flv = lerpf(flv, -signf(y) * frt, 1 - exp(-dt * 9))
+	else:
+		var t = roundf(flp / TAU) * TAU
+		if absf(flv) > 3.0 and absf(flp - t) > 0.7: flv = signf(flv) * maxf(minf(5.4, frt), absf(flv) - dt * 1.0) # докручивает сам
+		else: flv = clampf((t - flp) * 7.0, -7, 7)
+	flp += flv * dt
+	if bst(): grab += dt
+func ski1(dt):
 	var a = g.axis(); var x = a.x; var y = a.y; var p = hp(); var h = hd; var gr = grad(p.x, p.z); var y0 = fl(p.x, p.z); var bd = gear == "board"
 	if fall > 0:
 		fall -= dt; vel *= exp(-dt * 2.2); x = 0; y = 0
@@ -222,7 +301,8 @@ func ski(dt):
 	if wk or pla > 0.1:
 		var o = plp; plp = fmod(plp + dt * (1.25 if bd else 0.95 + 0.05 * v), 1.0)
 		if wk and plp >= 0.12 and o < 0.12: g.play("st_snow%d" % (randi() % 5), -14)
-	brk = 1 if (g.brake > 0 or y > 0.55) and not air else 0; tuck += ((1.0 if y < -0.4 and v > 5 and not brk else 0.42 if v > 5 else 0.0) - tuck) * (1 - exp(-dt * 3.6)); edge += ((0.0 if fall > 0 else x) * clampf(v / 6, 0.15, 1) - edge) * (1 - exp(-dt * 6))
+	bo = bst() and en > 0.0 and fall <= 0 and not air; en = clampf(en + (-dt / 9.0 if bo else dt / (5.0 if not bst() else 1e9)), 0, 1)
+	brk = 1 if (g.brake > 0 or y > 0.55) and not air else 0; tuck += ((1.0 if (y < -0.4 or bo or chg > 0) and (v > 5 or chg > 0) and not brk else 0.42 if v > 5 else 0.0) - tuck) * (1 - exp(-dt * 3.6)); edge += ((0.0 if fall > 0 else x) * clampf(v / 6, 0.15, 1) - edge) * (1 - exp(-dt * 6))
 	if fall <= 0:
 		var q = x * dt * ((4.6 if bd else 3.4) if air else (2.5 if bd else 2.9) / (1 + v * 0.034)); h -= q
 		if air: spin += q
@@ -230,17 +310,27 @@ func ski(dt):
 	if air:
 		vy -= 9.81 * dt; p.y += vy * dt; p.x += vel.x * dt; p.z += vel.z * dt; airT += dt; var n = fl(p.x, p.z)
 		if p.y <= n:
-			p.y = n; air = 0; g.play("soft0", -6); var tr = roundi(absf(spin) / PI) * 180; spin = 0; g.fun.tricks += 1 if tr >= 360 else 0
-			if airT > 0.55: var b = roundi(airT * 60) + tr / 3; earn(b); g.hint(("Вращение %d°. " % tr if tr >= 180 else "") + "Прыжок %.1f с: +%s" % [airT, S.money(b)])
-			vy = 0
+			p.y = n; air = 0; g.play("soft0", -6); var tr = roundi(absf(spin) / PI) * 180; var rs = absf(absf(spin) - tr / 180.0 * PI); var fn = roundi(absf(flp) / TAU); var fr = absf(absf(flp) - fn * TAU); spin = 0; g.fun.tricks += 1 if tr >= 360 or fn > 0 else 0
+			var vh = Vector2(vel.x, vel.z).length()
+			if fr > 1.05 or rs > 1.15 and airT > 0.5 and vh > 6: fall = 1.9; g.hero.shot("Crouch", 1.9); vel *= 0.45; g.play("soft1", 0); g.hint("Приземлился боком. Докручивай до ровного" if fr <= 1.05 else "Не докрутил сальто")
+			elif airT > 0.55:
+				var L := []; var b = airT * 60 + tr / 3.0 + fn * 220 + grab * 60
+				if fn > 0: L.append(["", "Сальто", "Двойное сальто", "Тройное сальто"][mini(fn, 3)])
+				if tr >= 180: L.append("вращение %d°" % tr)
+				if grab > 0.25: L.append("грэб")
+				b = roundi(b * (1.0 + 0.5 * maxi(0, L.size() - 1))); en = minf(1.0, en + 0.15 + 0.2 * L.size()); earn(b); var t_ = " + ".join(L); g.hint((t_.left(1).to_upper() + t_.substr(1) + ". " if t_ != "" else "") + "Прыжок %.1f с, %d м: +%s" % [airT, roundi(airT * vh), S.money(b)])
+			if vh > 3 and fall <= 0: h = atan2(vel.x, vel.z); hd = h # лыжи сами встают по ходу
+			vy = 0; grab = 0.0; flp = 0.0; flv = 0.0
 	else:
 		var k = 9.81 / (1 + gr.length_squared()); vel.x -= gr.x * k * dt; vel.z -= gr.y * k * dt; var A = vel.x * fx + vel.z * fz; var b = vel.x * fz - vel.z * fx; oft -= 1
 		if oft <= 0: oft = 6; offp = piste(p.x, p.z)
 		var off = offp[0] > 1.5 and p.z < -46; b *= exp(-dt * (2.2 if brk else 4.4 + 1.8 * absf(edge)) * (0.86 if bd else 1.0)); A -= signf(A) * minf(absf(A), ((1.0 if bd else 1.5) if off else 0.38 if bd else 0.32) * dt + ((0.02 if off else 0.0030 - 0.0011 * tuck) * A * A + absf(edge) * 0.5 + (5.6 if brk else 0.0) + (1.1 if p.z > -46 else 0.0)) * dt)
+		if bo and A > -1: A += 17.0 * (1.0 - pow(clampf(A / 77.0, 0, 1), 4)) * dt + 0.0009 * A * A * dt
+		A = minf(A, VM)
 		if y < -0.3 and A < 6 and not brk: var u = plp; A += ((7.0 if u < 0.3 else 0.0) if bd else 13 * sin((u - 0.10) / 0.42 * PI) if u > 0.10 and u < 0.52 else 0.2) * dt
 		if A < 0 and gr.x * fx + gr.y * fz < 0.02: A *= exp(-dt * 3)
 		vel.x = A * fx + b * fz; vel.z = A * fz - b * fx; p.x += vel.x * dt; p.z += vel.z * dt; var n = fl(p.x, p.z); var dy = (n - y0) / maxf(dt, 0.001)
-		if dy < lastDy - 3.2 and v > 6 and lastDy > -1.5 or p.y - n > 0.5: air = 1; airT = 0; spin = 0; vy = maxf(lastDy, dy) + 0.4; p.y = maxf(p.y, n)
+		if dy < lastDy - 3.2 - v * 0.09 and v > 6 and lastDy > -1.5 - v * 0.12 or p.y - n > 0.5: air = 1; airT = 0; spin = 0; flp = 0.0; flv = 0.0; grab = 0.0; vy = minf(maxf(lastDy, dy) + 0.4, 15.0); p.y = maxf(p.y, n)
 		else: p.y = n
 		lastDy += (dy - lastDy) * clampf(dt * 18, 0, 1)
 	g.hero.position = p + O
@@ -248,7 +338,7 @@ func ski(dt):
 		if v > 6: fall = 1.7; g.hero.shot("Crouch", 1.7); vel *= 0.25; g.play("soft1", -2); g.hint("Упал. Тормози раньше")
 		else: vel *= 0.4
 	tilt(gr, Basis.from_euler(Vector3(0.35 * sin(fall * 4) if fall > 0 else 0.0, h + (0.7 * signf(edge if edge else 1.0) * clampf(v / 6, 0, 1) if brk else 0.0), (minf(1.35, fall * 1.6) if fall > 0 else 0.0) - edge * (0.62 if bd else 0.46) * clampf(v / 9, 0, 1))), dt, 14); g.sp = v; run(dt, v, p)
-	puff(not air and v > 5 and (brk or absf(edge) > 0.5), 0.8)
+	puff(not air and v > 5 and (brk or bo or absf(edge) > 0.5 or v > 30), 0.8)
 func run(dt, v, p):
 	if rn == null and (p.z < -735 and p.z > -788 or Vector2(p.x + 226, p.z + 452).length() < 26) and v > 2.5: rn = {"t": 0.0, "max": 0.0, "d": {}}
 	if rn == null: return
@@ -291,8 +381,8 @@ func sledge(dt):
 	var a = g.axis(); var x = a.x; var gs = maxf(g.gas, 1.0 if a.y < -0.6 and g.inp == Vector2.ZERO else 0.0); var b = 1 if g.brake > 0 or g.hb else 0; var p = sled.position; var fx = sin(SL.h); var fz = cos(SL.h); var e = 0.9; var f = func(X, Z): return w.floor_at(X, Z)
 	var gA = f.call(p.x + fx * e, p.z + fz * e); var gB = f.call(p.x - fx * e, p.z - fz * e); var gL = f.call(p.x + fz * 0.5, p.z - fx * 0.5); var gR = f.call(p.x - fz * 0.5, p.z + fx * 0.5); var sl = (gA - gB) / (2 * e); SL.st += (-x - SL.st) * (1 - exp(-dt * 8))
 	if not SL.air:
-		var v = SL.vx * fx + SL.vz * fz; var l = (SL.vx * fz - SL.vz * fx) * exp(-dt * 3.6); var top = 15.0 if w.road(p.x, p.z) else 25.0
-		v += (gs * 8.6 * (1 - maxf(0, v) / top) - (12.0 if b and v > 0.4 else 3.2 if b and v > -4 else 0.0) - signf(v) * minf(absf(v) / dt, 0.75) - 0.0028 * v * absf(v) - 9.4 * sl / sqrt(1 + sl * sl)) * dt
+		var v = SL.vx * fx + SL.vz * fz; var l = (SL.vx * fz - SL.vz * fx) * exp(-dt * 3.6); bo = bst() and en > 0.0 and gs > 0; en = clampf(en + (-dt / 8.0 if bo else dt / 6.0), 0, 1); var top = (15.0 if w.road(p.x, p.z) else 27.0) + (19.0 if bo else 0.0)
+		v += (gs * (15.0 if bo else 9.4) * (1 - maxf(0, v) / top) - (12.0 if b and v > 0.4 else 3.2 if b and v > -4 else 0.0) - signf(v) * minf(absf(v) / dt, 0.75) - (0.0014 if bo else 0.0028) * v * absf(v) - 9.4 * sl / sqrt(1 + sl * sl)) * dt
 		if gs == 0 and not b and absf(v) < 0.7 and absf(sl) < 0.45: v = 0.0
 		SL.h -= x * dt * 1.75 * clampf(v / 5, -1, 1) / (1 + absf(v) * 0.022); SL.v = v; SL.vx = v * fx + l * fz; SL.vz = v * fz - l * fx; p.x += SL.vx * dt; p.z += SL.vz * dt; var n = w.floor_at(p.x, p.z); var dy = (n - p.y) / maxf(dt, 0.001)
 		if dy < SL.vy - 3.4 and v > 7 or p.y - n > 0.6: SL.air = 1; SL.at = 0.0; SL.vy = maxf(SL.vy, dy) + 0.3
@@ -308,7 +398,8 @@ func sledge(dt):
 		SL.vx *= -0.18; SL.vz *= -0.18; p.x = z.x; p.z = z.y
 	sled.position = p; var n := Vector3(-(gA - gB) / (2 * e) * fx - (gL - gR) * fz, 1, -(gA - gB) / (2 * e) * fz + (gL - gR) * fx).normalized(); if SL.air: n = n.lerp(Vector3.UP, 0.6).normalized()
 	sled.quaternion = sled.quaternion.slerp((Basis(Quaternion(Vector3.UP, n)) * Basis.from_euler(Vector3(-0.05 * gs + 0.05 * b, SL.h, SL.st * clampf(SL.v / 14, -1, 1) * -0.10))).get_rotation_quaternion(), 1 - exp(-dt * 12)); hd = SL.h; vel = Vector3(SL.vx, 0, SL.vz); g.sp = absf(SL.v); g.hero.quaternion = sled.quaternion; g.hero.position = p + sled.basis * Vector3(0, 0.27, -0.32)
-	puff(gs > 0 and absf(SL.v) > 1.5 and not SL.air, 0.6)
+	puff(gs > 0 and absf(SL.v) > 1.5 and not SL.air, 1.0 if bo else 0.6)
+	for z_ in skl: z_.rotation.y = lerpf(z_.rotation.y, SL.st * 0.38, 1 - exp(-dt * 9))
 func pose():
 	var h = g.hero; var m = g.mode; var sd = [["L", 1], ["R", -1]]
 	if m == "tube" or m == "busy" and busy and busy.t == "slide":
@@ -316,6 +407,9 @@ func pose():
 	elif m == "busy" and busy and busy.t == "lift": h.low(0.42); for k in sd: h.ik("thigh" + k[0], "shin" + k[0], "foot" + k[0], Vector3(k[1] * 0.14, 0.12, 0.5), Vector3(0, 0.4, 1))
 	elif m == "busy" and busy and busy.t == "zip": for k in sd: h.ik("upperArm" + k[0], "foreArm" + k[0], "hand" + k[0], Vector3(k[1] * 0.1, 1.72, 0.2), Vector3(k[1] * 0.6, -1, 0.1))
 	elif m == "sled": for k in sd: h.ik("upperArm" + k[0], "foreArm" + k[0], "hand" + k[0], Vector3(k[1] * 0.36 + SL.st * 0.06, 0.79, 0.41 - k[1] * SL.st * 0.10), Vector3(k[1] * 0.9, -0.7, -0.4)); h.ik("thigh" + k[0], "shin" + k[0], "foot" + k[0], Vector3(k[1] * 0.33, 0.16, 0.54), Vector3(k[1] * 0.35, 1, 0.4))
+	elif m == "ski" and gear == "ski" and air and (grab > 0.05 and bst() or absf(flv) > 2.0):
+		var c = 0.42 if absf(flv) > 2.0 else 0.34; h.low(c, 0.10); h.bend("spine", Vector3.RIGHT, 0.55)
+		for k in sd: h.ik("thigh" + k[0], "shin" + k[0], "foot" + k[0], Vector3(k[1] * 0.13, 0.14, -0.02), Vector3(k[1] * 0.12, 0, 1)); h.ik("upperArm" + k[0], "foreArm" + k[0], "hand" + k[0], Vector3(0.20 if k[1] > 0 else -0.10, 0.22, 0.42) if k[1] < 0 or absf(flv) > 2.0 else Vector3(0.62, 1.25, 0.05), Vector3(k[1] * 0.7, -0.4, -0.6)); var q = poles[0 if k[1] > 0 else 1]; q.position = Vector3(k[1] * 0.42, 0.62, 0.15); q.basis = Basis.from_euler(Vector3(1.5, 0, k[1] * 0.2))
 	elif m == "ski" and gear == "ski":
 		if rest.is_empty(): for k in sd: rest[k[0]] = h.rot("foot" + k[0]); rest["p" + k[0]] = h.pos("foot" + k[0])
 		var u = plp; var pk = pla * (1 - tuck); var ps = g.ease_(u / 0.12) if u < 0.12 else 1 - g.ease_((u - 0.12) / 0.40) if u < 0.52 else 0.0; var bk = 0.0 if u < 0.12 else g.ease_((u - 0.12) / 0.40) if u < 0.52 else 1 - g.ease_((u - 0.52) / 0.48); var cr = pk * sin(PI * clampf((u - 0.05) / 0.6, 0, 1)); var c = 0.10 + 0.19 * tuck + 0.05 * absf(edge) + 0.13 * cr; h.low(c, c * 0.42); var ln = 0.28 + 0.40 * tuck + 0.34 * cr; h.bend("spine", Vector3.RIGHT, ln * 0.6); h.bend("chest", Vector3.RIGHT, ln * 0.4); h.bend("head", Vector3.RIGHT, -ln * 0.72)
@@ -342,4 +436,5 @@ func step(dt):
 func gate_pos(q, i, gp, k): q.position = O + Vector3(-1737.2 if i == 0 else -1730.8, 1.6, -160); q.rotation.y = (1 if i == 0 else -1) * k * 1.5
 func hop():
 	if air or fall > 0: return
+	if g.mode == "ski": chg = maxf(chg, 0.0); return
 	air = 1; airT = 0; spin = 0; vy = lastDy + (4.4 if g.mode == "ski" else 3.4); g.hero.position.y += 0.05; g.play("soft0", -12)

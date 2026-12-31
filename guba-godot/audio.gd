@@ -1,6 +1,6 @@
 extends Node3D
 # весь звук: моторы по типам машин, шины, ветер, места со своими звуками, шаги
-const O := Vector3(2742, 0, 39.5); const TOP := [0.0, 13.0, 23.0, 34.0, 46.0, 59.0, 80.0]; const VO := ["e_r4", "e_v8", "e_d6", "e_r6", "e_v8", "e_v8", "e_v8"]; const TN := [1.0, 1.02, 0.86, 1.04, 0.98, 0.92, 0.86]; const RED := [6400.0, 7100.0, 4600.0, 6800.0, 6900.0, 7000.0, 6600.0]; const IDL := [820.0, 850.0, 680.0, 800.0, 820.0, 760.0, 700.0]
+const O := Vector3(2742, 0, 39.5); const TOP := [0.0, 13.0, 23.0, 34.0, 46.0, 59.0, 80.0]; const VO := ["e_r4", "e_v8", "e_d6", "e_r6", "e_v8", "e_v8", "e_v8", "e_r6"]; const TN := [1.0, 1.02, 0.86, 1.04, 0.98, 0.92, 0.86, 1.22]; const RED := [6400.0, 7100.0, 4600.0, 6800.0, 6900.0, 7000.0, 6600.0, 9000.0]; const IDL := [820.0, 850.0, 680.0, 800.0, 820.0, 760.0, 700.0, 900.0]
 var g; var pool := []; var pi := 0; var st := {}; var L := {}; var E := []; var fx := {}; var rpm := 800.0; var gear := 1; var sh := 0.0; var cur := -1; var t0 := 0.0; var was := false; var n := 0; var near := []
 func bus(nm, to := "Master", ef := []):
 	var i = AudioServer.bus_count; AudioServer.add_bus(i); AudioServer.set_bus_name(i, nm); AudioServer.set_bus_send(i, to)
@@ -75,7 +75,10 @@ func car(dt):
 	if cur != i:
 		cur = i; rpm = 700; t0 = T
 		for k in ["r1", "r2"]: L[k].p.stream = stream("e_r4" if sled else VO[i], true)
-	if vf < -0.2 or v < 0.5: gear = 1
+	if g.gbx.manual() and not sled:
+		if gear != g.gbx.mg: sh = 0.12
+		gear = g.gbx.mg
+	elif vf < -0.2 or v < 0.5: gear = 1
 	else:
 		var r = v / TOP[gear]
 		if r > (0.93 if gas > 0 else 0.72) and gear < 6:
@@ -85,6 +88,9 @@ func car(dt):
 				play("bang", -20, randf_range(1.8, 2.4))
 		elif gear > 1 and v < TOP[gear - 1] * (0.62 if gas > 0 else 0.42): gear -= 1; sh = 0.08
 	sh = maxf(0, sh - dt)
+	var st_ = 0 if sled else g.fix.stg(c)
+	if st_ > 1 and lg_ > 0.5 and gas < 0.2 and v > 9 and T - lb_ > 0.9: lb_ = T; for q in st_: g.get_tree().create_timer(q * randf_range(0.07, 0.13)).timeout.connect(play.bind("bang", -17 + st_ * 2, randf_range(1.6, 2.4)))
+	lg_ = gas
 	var red = RED[i]
 	var idle = IDL[i]
 	var t = idle + (red - idle) * clampf(v / TOP[gear], 0, 1)
@@ -94,9 +100,9 @@ func car(dt):
 	rpm += (t - rpm) * (1 - exp(-dt * (22.0 if sh > 0 else 9.0))); var k = rpm / red; var rt = rpm / 3000 * TN[i]; var ld = 0.25 if sh > 0 else gas; var inn = g.view == 1 and not sled; fx.cab.cutoff_hz = lerpf(fx.cab.cutoff_hz, 1900.0 if inn else 16000.0, 1 - exp(-dt * 10))
 	lv("r1", (0.16 + 0.30 * ld + 0.20 * k) * (0.72 if inn else 0.85), dt, 16, rt); fx.lo.cutoff_hz = 260 + k * 1700 + ld * 1000; lv("r2", (0.03 + 0.16 * ld * k + 0.06 * k) * (0.6 if inn else 1.0), dt, 16, rt); fx.hi.cutoff_hz = 900 + k * 2300
 	lv("id", (0.12 + 0.42 * clampf(1 - (rpm - 900) / 2600, 0, 1)) * (0.65 if inn else 0.9), dt, 10, 0.8 + rpm / 1500 * 0.42)
-	var p = g.focus(); var road = 1.0 if g.w.road(p.x, p.z) and not sled else 0.0; var snow = (road < 0.5 or p.x > 1600) and not (p.z > 900 and p.x < 440); var w = clampf(v / 22, 0, 1); lv("sn", (0.10 + 0.42 * pow(w, 0.7)) * (1.1 if road < 0.5 else 0.6) if snow and v > 0.25 else 0.0, dt, 10, 0.55 + w * 0.75); fx.sn.cutoff_hz = 600 + v * 95
+	var p = g.focus(); var road = 1.0 if g.w.road(p.x, p.z) and not sled else 0.0; var snow = (road < 0.5 or p.x > 1600) and not (p.z > 900 and p.x < 440) and not g.w.nz(p.x, p.z); var w = clampf(v / 22, 0, 1); lv("sn", (0.10 + 0.42 * pow(w, 0.7)) * (1.1 if road < 0.5 else 0.6) if snow and v > 0.25 else 0.0, dt, 10, 0.55 + w * 0.75); fx.sn.cutoff_hz = 600 + v * 95
 	lv("as", 0.40 * w * w + 0.07 * w if road > 0.5 else 0.03 * w, dt, 10, 0.8 + w * 0.5); fx.as.cutoff_hz = 420 + v * 32; lv("wi", pow(clampf((v - 7) / 38, 0, 1), 1.6) * 0.6, dt, 8); fx.wi.cutoff_hz = 320 + v * 26; lv("sk", clampf((absf(c.vl) - 1.1) / 5, 0, 0.36) * (1.0 if not snow else 0.45) if not sled else 0.0, dt, 14, 1.3); fx.sk.cutoff_hz = 800 + v * 9 if not snow else 400
-var T := 0.0
+var T := 0.0; var lg_ := 0.0; var lb_ := 0.0
 func ss(a, b, x) -> float: return smoothstep(a, b, x)
 func step(dt):
 	car(dt); n += 1; var sk = 0.0

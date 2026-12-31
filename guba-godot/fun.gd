@@ -52,7 +52,7 @@ func skate(dt): # лёд: разгон и поворот с заносом
 	if ice and sl.length() > 1.2 and hk > 1.9: hk = 0.0; g.play("st_snow%d" % (randi() % 5), -20, 1.7)
 # ---------- «Полонина»
 func swing_off():
-	var v = sw * SR; var h = g.hero; on = ""; g.mode = "foot"; h.rotation = Vector3(0, 0.0 if v > 0 else PI, 0); g.air = true; g.leap = true; g.vy = maxf(0, absf(v) * sin(absf(sa))) * 0.95 + 1.6; g.sp = absf(v) * cos(sa) * 0.95; jp = lp(); jt = 0.2; h.position.z += 0.35 if v > 0 else -0.35; g.play("soft0", -6, 0.8)
+	var v = sw * SR; var h = g.hero; on = ""; g.mode = "foot"; h.rotation = Vector3(0, 0.0 if v > 0 else PI, 0); g.air = true; g.leap = true; g.vy = maxf(0, absf(v) * sin(absf(sa))) * 1.05 + 2.0; g.sp = absf(v) * cos(sa) * 1.10; jp = lp(); jt = 0.2; h.position.z += 0.35 if v > 0 else -0.35; g.play("soft0", -6, 0.8)
 func pol(dt):
 	var p = lp()
 	var near = p.distance_to(Vector2(190, 426)) < 170
@@ -61,13 +61,13 @@ func pol(dt):
 	for q in sheep: q.o.visible = near
 	if not near: return
 	fl.scale = Vector3(1 + 0.10 * sin(g.T * 9), 1 + 0.18 * sin(g.T * 7.3 + 1), 1 + 0.10 * sin(g.T * 8.1 + 2)); wm.uv1_offset = Vector3(g.T * 0.03, g.T * 0.021, 0); var push = 0.0
-	if on == "swing" and g.inp.y < -0.25 or on == "swing" and Input.is_physical_key_pressed(KEY_W): push = 2.0 * (signf(sw) if sw != 0 else 1.0) * (1.0 if absf(sa) < 0.75 else 0.2)
+	if on == "swing" and g.inp.y < -0.25 or on == "swing" and Input.is_physical_key_pressed(KEY_W): push = 2.9 * (signf(sw) if sw != 0 else 1.0) * (1.0 if absf(sa) < 0.95 else 0.25)
 	var w0 = sw; sw += (-9.81 / SR * sin(sa) + push / SR * 3.2) * dt; sw *= exp(-dt * (0.07 if on == "swing" else 0.45)); sa += sw * dt
-	if absf(sa) > 1.12: sa = signf(sa) * 1.12; sw *= -0.1
+	if absf(sa) > 1.42: sa = signf(sa) * 1.42; sw *= -0.1
 	seat.rotation.x = -sa
 	if on == "swing":
 		if signf(w0) != signf(sw) and absf(sa) > 0.3: g.play("soft1", -16, 0.55)
-		g.hero.position = O + Vector3(SWG.x, PY + SWH - 0.12 - cos(sa) * SR - 0.30, SWG.y + sin(sa) * SR); g.hero.rotation = Vector3(sa * 0.85, PI, 0)
+		g.hero.position = O + Vector3(SWG.x, PY + SWH - 0.12 - cos(sa) * SR - 0.30, SWG.y + sin(sa) * SR); g.hero.rotation = Vector3(sa * 0.95, PI, 0); g.hero.position -= g.hero.basis.z * 0.11
 	elif on == "chan": var c = CHN[ci]; g.hero.position = O + Vector3(c[0], PY + 0.50 + 0.02 * sin(g.T * 1.6), c[1])
 	for q in sheep:
 		q.t -= dt
@@ -96,8 +96,8 @@ func race(dt):
 			var d = lp().distance_to(jp); jp = null
 			if d > 1.5 and g.mode == "foot":
 				var b = float(S.d.get("swb", 0))
-				if d > b + 0.05: S.d.swb = snappedf(d, 0.1); S.save(); g.hint("Прыжок с качели: %.1f м, твой рекорд" % d)
-				else: g.hint("Прыжок с качели: %.1f м, рекорд %.1f м" % [d, b])
+				if d > b + 0.05: S.d.swb = snappedf(d, 0.1); S.save(); g.hint("Прыжок с тарзанки: %.1f м, твой рекорд" % d)
+				else: g.hint("Прыжок с тарзанки: %.1f м, рекорд %.1f м" % [d, b])
 	if rc == null: return
 	if g.mode != "drive": rc = null; g.hint("Спуск прерван"); return
 	var P = w.B.PT[3]; var c = g.cars[g.ci].o.position; var q = road_near(P, Vector2(c.x - O.x, c.z - O.z)); rc.t += dt
@@ -139,7 +139,7 @@ func acts() -> Array:
 	if at_("Kiosk", 3.4) and fw == 0: a.append(["Салют, 300 ₴", func(): if g.buk.pay(300, "Смотри в небо над склоном"): fw = 12; ft = 1.5, 0])
 	if absf(p.x - 190) > 60 or absf(p.y - 426) > 50: return a
 	for i in 2: if nr(Vector2(CHN[i][0], CHN[i][1] - 2.6), 2.2): a.append(["Залезть в чан", func(): g.fade(func(): on = "chan"; ci = i; g.mode = "busy"; g.buk.busy = null; g.hero.one = null; g.hero.rotation = Vector3(0, PI, 0); g.yaw = PI * 0.9; g.pit = 0.42; g.dist = maxf(g.dist, 4.2); g.first = true; g.play("splash", -6); g.hint("Горячая вода с травами. Силы возвращаются")), 1])
-	if nr(SWG, 2.6) and absf(sa) < 0.5: a.append(["Сесть на качелю", func(): on = "swing"; g.mode = "busy"; g.buk.busy = null; sw += 0.35; g.hero.one = null; g.yaw = PI * 0.62; g.pit = 0.10; g.dist = maxf(g.dist, 6.0); g.first = true; g.hint("Держи джойстик вперёд, чтобы раскачаться"), 1])
+	if nr(SWG, 2.6) and absf(sa) < 0.5: a.append(["Сесть на тарзанку", func(): on = "swing"; g.mode = "busy"; g.buk.busy = null; sw += 0.35; g.hero.one = null; g.yaw = PI * 0.62; g.pit = 0.10; g.dist = maxf(g.dist, 6.0); g.first = true; g.hint("Держи джойстик вперёд, чтобы раскачаться"), 1])
 	if nr(TRM + Vector2(0, 1.6), 2.2) and g.T > tr: a.append(["Затрубить в трембиту", func(): tr = g.T + 9; g.play("tremb", 2); get_tree().create_timer(5.2).timeout.connect(func(): g.play("sheep0", -8)), 1])
 	if nr(FLD + Vector2(0, 2.4), 4.4): a.append(["Покормить овец", func():
 		for q in sheep: q.go = true; q.t = 9.0; q.tx = FLD.x - 2.2 + randf_range(-1.4, 1.4); q.tz = FLD.y - 0.7
@@ -247,6 +247,6 @@ func pose():
 	if on == "" or on == "kino": return
 	h.low(0.42 if on == "swing" else 0.02)
 	for k in sd:
-		h.ik("thigh" + k[0], "shin" + k[0], "foot" + k[0], Vector3(k[1] * 0.14, 0.12, 0.5), Vector3(0, 0.4, 1))
+		h.ik("thigh" + k[0], "shin" + k[0], "foot" + k[0], Vector3(k[1] * (0.10 if on == "swing" else 0.14), 0.12 - (0.10 * sin(sa * 1.2) if on == "swing" else 0.0), 0.46), Vector3(k[1] * (0.5 if on == "swing" else 0.0), 0.4, 1))
 		if on == "swing":
-			h.ik("upperArm" + k[0], "foreArm" + k[0], "hand" + k[0], Vector3(k[1] * 0.34, 1.28, 0.14), Vector3(k[1], -1, -0.2))
+			h.ik("upperArm" + k[0], "foreArm" + k[0], "hand" + k[0], Vector3(k[1] * 0.035, 1.42 if k[1] < 0 else 1.22, 0.20), Vector3(k[1], -0.8, -0.2))

@@ -187,24 +187,31 @@ func pose():
 		inside(c, v)
 		for q in sl:
 			q[0].visible = v
+	if g.hero.ski == 0: hm.visible = not (v and (g.vw.v("z") < -0.04 or g.vw.hood())) # далеко назад: чтобы не смотреть изнутри головы
+	hands.visible = v and not g.vw.hood(); for q in sl: q[0].visible = hands.visible
 	if not v: return
 	var W = c.N.SteeringWheel
 	if W == null:
 		return
-	var ax = Vector3(0, sin(TL), -cos(TL)); var U = Vector3(0, cos(TL), sin(TL)); var N = Vector3(0, -sin(TL), cos(TL)); var sk = g.hero.sk; var up = c.o.global_transform.basis.orthonormalized(); var B = c.N.cab.global_transform * Transform3D(Basis(), W.position); var da = c.sang - la; la = c.sang; var dt = g.dt_
+	var ax = Vector3(0, sin(TL), -cos(TL)); var U = Vector3(0, cos(TL), sin(TL)); var N = Vector3(0, -sin(TL), cos(TL)); var sk = g.hero.sk; var up = c.o.global_transform.basis.orthonormalized(); var B = c.N.cab.global_transform * Transform3D(Basis(), W.position); var spin = g.opt("spin", false); var gp_ = int(g.opt("grip", 0)); var ga_ = g.gbx.vis(c); var da = ga_ - la; la = ga_; var dt = g.dt_
 	if absf(da) > 2.0: da = 0.0; hr = [0.0, 0.0]
 	for i in 2: # рука едет с рулём, потом перехватывает
 		var o = hands.get_child(i); var s = sl[i][1]; var r = rg[i]
-		if r != null:
+		if not spin: r = null; rg[i] = null; hr[i] = ga_
+		if not spin: pass
+		elif r != null:
 			r.t += dt / 0.14; hr[i] = lerpf(r.a, r.b, smoothstep(0, 1, r.t))
 			if r.t >= 1.0: hr[i] = r.b; rg[i] = null
 		else:
 			hr[i] = clampf(hr[i] + da, -1.35, 1.35)
-			if absf(c.sang) < 0.9: hr[i] = move_toward(hr[i], c.sang, dt * 2.6)
+			if absf(ga_) < 0.9: hr[i] = move_toward(hr[i], ga_, dt * 2.6)
 			elif absf(hr[i]) > (0.80 if s * hr[i] > 0 else 0.45) and (rg[1 - i] == null or rg[1 - i].t > 0.7) and g.gbx.w < 0.05 and signf(da) == signf(hr[i]): rg[i] = {"a": hr[i], "b": -0.85 * signf(hr[i]), "t": 0.0}
 		var li = sin(PI * clampf(r.t, 0, 1)) * 0.055 if r != null else 0.0
-		var T: Transform3D = B * Transform3D(Basis(ax, hr[i]), ax * li) * Transform3D(Basis(Vector3(s, 0, 0), U, N), Vector3.ZERO)
-		if s < 0 and g.gbx.w > 0.0: T = reach(T, c, smoothstep(0, 1, g.gbx.w), up)
+		var T: Transform3D = B * Transform3D(Basis(ax, hr[i] + ([0.0, 0.88, 0.0][gp_] * s)), ax * li) * Transform3D(Basis(Vector3(s, 0, 0), U, N), Vector3.ZERO)
+		if s < 0 and gp_ == 2 and g.gbx.w < 1.0: # правая лежит на рычаге
+			if g.gbx.act == null: hold_(c, up)
+			T = reach(T, c, 1.0, up)
+		elif s < 0 and g.gbx.w > 0.0: T = reach(T, c, smoothstep(0, 1, g.gbx.w), up)
 		o.global_transform = T; var q = sl[i]; var n = "L" if s > 0 else "R"; var P = func(b): return sk.global_transform * sk.get_bone_global_pose(sk.find_bone(b + n)).origin
 		var A0 = P.call("upperArm"); var b0 = P.call("foreArm"); var h0 = P.call("hand"); var e = T * GW; var A = A0.distance_to(b0); var E = b0.distance_to(h0); var ac = e - A0; var d = ac.length(); var k = maxf(1, d / ((A + E) * 0.985)); A *= k; E *= k; ac = ac.normalized()
 		var pl = -up.y + up.x * s * 0.55; pl = (pl - ac * pl.dot(ac)).normalized(); var ca = clampf((A * A + d * d - E * E) / (2 * A * d), -1, 1); var el = A0 + ac * A * ca + pl * A * sqrt(maxf(0, 1 - ca * ca)); var z = ac.cross(pl).normalized()
@@ -219,6 +226,8 @@ func reach(T: Transform3D, c, w, up: Basis) -> Transform3D: # правая ру�
 	var D := up_(up) * rt_; var q = T.basis * Basis(Vector3(-1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, 1)); var q2 = D.basis * Basis(Vector3(-1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, 1))
 	var m = Basis(q.orthonormalized().get_rotation_quaternion().slerp(q2.orthonormalized().get_rotation_quaternion(), w)) * Basis(Vector3(-1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, 1)); var o0 = T * GP; var o1 = D * GP; var o2 = o0.lerp(o1, w) + up.y * sin(w * PI) * 0.035 - up.z * sin(w * PI) * 0.05
 	return Transform3D(m, o2 - m * GP)
+func hold_(_c, up: Basis):
+	var r = Basis.from_euler(HL) * Basis(Vector3(-1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, 1)); rt_ = up_(up).affine_inverse() * Transform3D(up * r, g.gbx.knob(g.ci) - up * (r * GP))
 func up_(u: Basis) -> Transform3D: return Transform3D(u, g.cars[g.ci].N.cab.global_position)
 var HL := Vector3(-0.35, 0.10, -1.15); var HK := Vector3(-0.2, 0.0, -0.9); var GP := Vector3(0.19, 0, 0); var GK := Vector3(0.18, 0, 0.055)
 func seg(o, t, z, k) -> Transform3D: var y = (t - o).normalized(); var zz = (z - y * y.dot(z)).normalized(); return Transform3D(Basis(y.cross(zz), y * k, zz), o)

@@ -28,7 +28,7 @@ func open(t := "home"):
 	for k in g.ui.B:
 		g.ui.B[k].on = -1
 	ctr = Vector2(g.focus().x, g.focus().z); build(); frame.pivot_offset = frame.size / 2; frame.scale = Vector2(0.94, 0.94); frame.modulate.a = 0; var w = create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT); w.tween_property(frame, "scale", Vector2.ONE, 0.18); w.tween_property(frame, "modulate:a", 1.0, 0.14)
-func close(): root.visible = false; g.S.save()
+func close(): root.visible = false; sub_ = ""; g.pad.wait = ""; g.S.save()
 func build():
 	var v = root.size
 	var w = minf(v.x - 150, 1000)
@@ -131,6 +131,11 @@ func outl(p, s, z, c, a := 0.0): # подпись с белой обводкой
 	var w = f1.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x; mapv.draw_set_transform(p, a); mapv.draw_string_outline(f1, Vector2(-w / 2, z * 0.36), s, HORIZONTAL_ALIGNMENT_LEFT, -1, z, 5, Color(1, 1, 1, 0.94)); mapv.draw_string(f1, Vector2(-w / 2, z * 0.36), s, HORIZONTAL_ALIGNMENT_LEFT, -1, z, c); mapv.draw_set_transform(Vector2.ZERO)
 func draw_map():
 	var R = Rect2(Vector2.ZERO, mapv.size); mapv.draw_rect(R, Color("#f3f1ea")); mapv.draw_rect(Rect2(w2s(-1640, 770), Vector2(5410, 2400) * zoom), Color("#93d6ec")); mapv.draw_texture_rect(tex, Rect2(w2s(M0.x, M0.y), MS * zoom), false); mapv.draw_texture_rect(tx2, Rect2(w2s(-1640, 770), Vector2(2200, 1100) * zoom), false)
+	mapv.draw_rect(Rect2(w2s(1240, -2210), Vector2(2210, 1130) * zoom), Color("#cfe6bd"))
+	for P in [g.nur.rmap, g.nur.mini]:
+		var L := PackedVector2Array()
+		for v in P: L.append(w2s(v.x, v.y))
+		mapv.draw_polyline(L, Color("#8a9099"), maxf(4.0, 15 * zoom), true); mapv.draw_polyline(L, Color("#ffd35c") if P == g.nur.rmap else Color("#4a4f57"), maxf(2.5, 11 * zoom), true)
 	if zoom > 0.62:
 		for q in poi.n:
 			var p = w2s(q[1], q[2])
@@ -190,7 +195,7 @@ func p_taxi():
 		for q in s[1]: var c := VBoxContainer.new(); c.size_flags_horizontal = Control.SIZE_EXPAND_FILL; gr.add_child(c); row(c, q[0], "%.1f км" % (Vector2(q[1], q[2]).distance_to(Vector2(g.focus().x, g.focus().z)) / 1000.0), [[g.S.money(g.life.cost(q[1])), func(): g.life.taxi(q), true]])
 func p_garage():
 	var v = page()
-	for i in g.cars.size(): var c = g.cars[i]; row(v, c.K.n, "Двигатель %d%%%s · %d м отсюда" % [roundi(c.hp), ", пробито колесо" if c.flat >= 0 else "", roundi(c.o.position.distance_to(g.focus()))], [["Цвет", func(): g.life.next_paint(i)], ["Метка", func(): way = Vector2(c.o.position.x, c.o.position.z); g.hint("Метка на карте"); close()], ["Пригнать, 200 ₴", func(): g.life.bring(i), true]])
+	for i in g.cars.size(): var c = g.cars[i]; row(v, c.K.n, "Двигатель %d%%%s · %d м отсюда" % [roundi(c.hp), ", пробито колесо" if c.flat >= 0 else "", roundi(c.o.position.distance_to(g.focus()))], [[("Stage %d · " % (g.fix.stg(c) + 1) + g.S.money(g.fix.STG[g.fix.stg(c) + 1][0])) if g.fix.stg(c) < 3 else "Stage 3 ✓", func(): g.fix.stage_up(i); build(), false, g.fix.stg(c) >= 3], ["Цвет", func(): g.life.next_paint(i)], ["Метка", func(): way = Vector2(c.o.position.x, c.o.position.z); g.hint("Метка на карте"); close()], ["Пригнать, 200 ₴", func(): g.life.bring(i), true]])
 	row(v, "Дом на колёсах", "Прицеп с кухней и кроватью", [["Пригнать, 200 ₴", func(): g.life.bring_van(), true]])
 func p_food():
 	var v = page()
@@ -228,6 +233,10 @@ func p_donate(): # магазин: всё бесплатно и без огра�
 	var v = page(); var d = g.S.d; row(v, "Кристаллы: %d" % int(d.cry), "Всё бесплатно и сколько угодно раз. Настоящие деньги не списываются")
 	var gr := GridContainer.new(); gr.columns = 2; gr.add_theme_constant_override("h_separation", 8); gr.add_theme_constant_override("v_separation", 8); v.add_child(gr)
 	for q in PACK: var c := VBoxContainer.new(); c.size_flags_horizontal = Control.SIZE_EXPAND_FILL; gr.add_child(c); row(c, "%d кристаллов" % q[0], "и ещё %d в подарок" % q[1], [["0 ₴", func(): d.cry += q[0] + q[1]; g.S.save(); g.play("coin", -6); build(), true]])
+	v.add_child(lab("Концерт на стадионе Бешикташ", 15, 0.7)); var A = g.std.artist(); var L = g.std.songs(); var own_ = L[0].a != "ONYX FM"
+	row(v, ("Концерт: " + A) if A != "" and own_ else "Концерт на стадионе", "Сцена, прожекторы, салют и толпа. Играют песни из папки ONYX RP: %d" % L.size() if own_ else "Положи свои mp3 в папку ONYX RP в «Файлах», тогда на сцене заиграют они", [["Идёт", func(): pass, true, true]] if g.std.on else [["300 кристаллов", func(): buy(300, func(): close(); g.std.buy()), true]])
+	if own_ and L.size() > 1:
+		for k in mini(L.size(), 6): row(v, L[k].t, "Начать концерт с этой песни", [["300 кристаллов", func(): buy(300, func(): close(); g.std.buy(k)), true]])
 	v.add_child(lab("Оружие", 15, 0.7))
 	for n in g.gun.G: var q = g.gun.G[n]; var h = d.guns.has(n); row(v, q.n, "%d патронов в магазине%s" % [q.mag, ", стреляет очередью" if q.auto else ""], [["В руки", func(): close(); g.gun.equip(n), true]] if h else [["%d кристаллов" % q.c, func(): buy(q.c, func(): d.guns[n] = 1; g.gun.equip(n)), true]])
 	row(v, "Патроны, 300 штук", "Сейчас %d" % int(d.amo), [["20 кристаллов", func(): buy(20, func(): d.amo += 300), true]])
@@ -253,8 +262,16 @@ func p_moon():
 func slider(p, t, k, a, b, d):
 	var h = row(p, t, ""); var s := HSlider.new(); s.min_value = a; s.max_value = b; s.step = 0.05; s.value = g.S.d.set.get(k, d); s.custom_minimum_size = Vector2(300, 40); s.size_flags_vertical = Control.SIZE_SHRINK_CENTER; s.add_theme_stylebox_override("slider", st(Color(1, 1, 1, 0.16), 4, 0, 0, 4)); s.add_theme_stylebox_override("grabber_area", st(AM, 4, 0, 0, 4)); s.add_theme_stylebox_override("grabber_area_highlight", st(AM, 4, 0, 0, 4)); h.add_child(s); var v = lab("%d%%" % roundi(s.value * 100)); v.custom_minimum_size.x = 56; v.size_flags_vertical = Control.SIZE_SHRINK_CENTER; v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; h.add_child(v); s.value_changed.connect(func(x): v.text = "%d%%" % roundi(x * 100); g.S.d.set[k] = x; g.apply())
 func tog(p, t, s, k, d): var on = g.S.d.set.get(k, d); row(p, t, s, [["Вкл" if on else "Выкл", func(): g.S.d.set[k] = not on; g.apply(); build(), on]])
+var sub_ := ""
+func vw_():
+	if g.mode != "drive": g.hint("Сначала сядь в машину"); return
+	close(); g.vw.start()
 func p_set():
-	var v = page(); row(v, "Версия " + str(Engine.get_meta("ver", "0.11")), "Обновления кладутся в «Файлы» → «На iPhone» → ONYX RP"); row(v, "Лаунчер ONYX RP", "Имя, сервер, герой и место старта. Прогресс сохранится", [["Выйти", func(): g.S.save(); g.save_cars(); get_tree().change_scene_to_file("res://lau.tscn")]]); tog(v, "Имя над героем", String(g.S.d.get("nick", "")), "tag", true); row(v, "Расстановка кнопок", "Перетащи кнопки ходьбы, стрельбы и машины, поменяй размер", [["Настроить", func(): close(); g.ui.edit(), true]]); slider(v, "Быстрота руля", "sr", 0.4, 1.8, 1.0); slider(v, "Угол поворота", "sa", 0.6, 1.4, 1.0); slider(v, "Разгон машин", "acc", 0.4, 1.4, 1.0); slider(v, "Громкость", "vol", 0.0, 1.0, 0.8); slider(v, "Чёткость картинки", "res", 0.5, 1.0, 0.85)
+	var v = page()
+	if sub_ == "pad": row(v, "К настройкам", "", [["Назад", func(): sub_ = ""; g.pad.wait = ""; build()]]); g.pad.page(v); return
+	row(v, "Версия " + str(Engine.get_meta("ver", "0.11")), "Обновления кладутся в «Файлы» → «На iPhone» → ONYX RP"); row(v, "Лаунчер ONYX RP", "Имя, сервер, герой и место старта. Прогресс сохранится", [["Выйти", func(): g.S.save(); g.save_cars(); get_tree().change_scene_to_file("res://lau.tscn")]]); tog(v, "Имя над героем", String(g.S.d.get("nick", "")), "tag", true); row(v, "Расстановка кнопок", "Перетащи кнопки ходьбы, стрельбы и машины, поменяй размер", [["Настроить", func(): close(); g.ui.edit(), true]]); row(v, "Геймпад", "8BitDo и другие. Можно назначить любую кнопку", [["Настроить", func(): sub_ = "pad"; build(), true]]); row(v, "Вид из салона", "Положение глаз, наклон и угол обзора, своё для каждой машины", [["Настроить", vw_, true]]); var GR := []
+	for i in 3: GR.append([["По бокам", "Снизу", "Одной рукой"][i], func(): g.S.d.set.grip = i; g.S.save(); build(), int(g.opt("grip", 0)) == i])
+	row(v, "Руки на руле", "Одной рукой: правая лежит на рычаге", GR); tog(v, "Руль крутится на 450°", "Как в жизни, руки перехватывают. Выключено: руки держат руль спокойно", "spin", false); tog(v, "Лепестки всегда", "M5 и Порше переключаются только вручную. Выключено: после лепестка автомат сам вернётся", "pm", false); slider(v, "Быстрота руля", "sr", 0.4, 2.2, 1.0); slider(v, "Мягкость у центра", "sc", 1.0, 2.4, 1.35); slider(v, "Угол поворота", "sa", 0.6, 1.5, 1.0); slider(v, "Спокойнее на скорости", "ss", 0.4, 2.0, 1.0); slider(v, "Разгон машин", "acc", 0.4, 1.4, 1.0); slider(v, "Громкость", "vol", 0.0, 1.0, 0.8); slider(v, "Чёткость картинки", "res", 0.5, 1.0, 0.85)
 	tog(v, "Мини-карта севером вверх", "Карта стоит, крутится только стрелка", "north", false)
 	tog(v, "Тени", "Без них FPS выше", "shad", true); tog(v, "Машины на дорогах", "Встречные и попутные", "npc", true); tog(v, "Прохожие", "Люди на тротуарах и в Буковеле", "ped", true); tog(v, "Сугробы", "Лопата, отвал или разгон", "drift", true); tog(v, "Поломки", "Двигатель и колёса от сильных ударов", "dmg", true); tog(v, "Парктроник", "Пищит, когда сдаёшь назад", "park", true); tog(v, "Карта на экране машины", "Или заставка с часами. Можно нажать на сам экран в салоне", "cmap", true); tog(v, "Счётчик FPS", "", "fps", true); tog(v, "Предел 60 FPS", "Меньше греется и дольше держит заряд", "f60", false)
-	var l = lab("Звуки: Kenney, SFX Kit by Wyzowl, Freesound (CC0). M5: JUST GAME, Sketchfab, CC BY 4.0, изменена. G63: Outlaw Games, Sketchfab, CC BY-NC 4.0, изменён. Текстуры Poly Haven (CC0). Руки: WebXR Input Profiles (MIT). Шрифт Inter (OFL). Движок Godot (MIT).", 12, 0.6); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(l)
+	var l = lab("Звуки: Kenney, SFX Kit by Wyzowl, Freesound (CC0). M5: JUST GAME, Sketchfab, CC BY 4.0, изменена. G63: Outlaw Games, Sketchfab, CC BY-NC 4.0, изменён. Porsche GT3 RS: Black Snow, Sketchfab, CC BY 4.0, изменён. Трасса Nürburgring GP: Dave Love, Sketchfab, CC BY 4.0, изменена. Текстуры Poly Haven (CC0). Руки: WebXR Input Profiles (MIT). Шрифт Inter (OFL). Движок Godot (MIT).", 12, 0.6); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(l)

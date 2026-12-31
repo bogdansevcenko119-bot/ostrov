@@ -63,15 +63,15 @@ func wide(p): # широкий экран простых машин: прибо�
 	if g.rad.on: g.rad.banner(p, Rect2(916, 92, 286, 82), am)
 	else: p.draw_rect(Rect2(916, 92, 286, 82), Color("#10171f")); tx(p, "Радио выключено", 1059, 132, 20, gy)
 func dash(p):
-	var c = g.cars[g.ci]; var am = Color("#ff8a2a") if g.ci == 2 else Color("#3f9bff") if g.ci == 5 else Color("#ff3b2c"); var v = absf(c.vf) * 3.6; var gr = clampi(1 + int(v / 32), 1, 8); var rp = 0.8 + fmod(v / 32.0, 1.0) * 4.4 + minf(v / 90, 1.4) if v > 1 else 0.8 + g.gas * 1.6
+	var c = g.cars[g.ci]; var am = Color("#ff8a2a") if g.ci == 2 else Color("#3f9bff") if g.ci == 5 else Color("#ff3b2c"); var v = absf(c.vf) * 3.6; var gr = g.gbx.mg if g.gbx.manual() else clampi(1 + int(v / 32), 1, 8); var rp = 0.8 + fmod(v / 32.0, 1.0) * 4.4 + minf(v / 90, 1.4) if v > 1 else 0.8 + g.gas * 1.6; if g.gbx.manual(): rp = g.aud.rpm / 1000.0
 	p.draw_rect(Rect2(0, 0, 768, 288), Color("#05070a"))
 	for q in [[150.0, v / 280, str(roundi(v)), "км/ч"], [618.0, rp / 8, "%.1f" % rp, "x1000 об/мин"]]:
 		for i in 41:
 			var a = deg_to_rad(140 + i * 6.5); var d = Vector2(cos(a), sin(a)); var o = Vector2(q[0], 144); p.draw_line(o + d * (104 if i % 5 else 97), o + d * 116, am if i / 40.0 <= q[1] else Color("#5c6672"), 3 if i % 5 else 5, true)
 		tx(p, q[2], q[0], 128, 66); tx(p, q[3], q[0], 178, 19, Color("#93a0ad"))
-	var k = c.sel; tx(p, k + (str(gr) if k == "D" else ""), 384, 84, 72)
+	var k = c.sel; tx(p, ("M" if g.gbx.manual() else k) + (str(gr) if k == "D" else ""), 384, 84, 72)
 	for i in 4: var h = ["P", "R", "N", "D"][i]; tx(p, h, 318 + i * 44, 146, 24, am if h == k else Color("#55606c"))
-	var bad = c.flat >= 0 or c.hp < 40; tx(p, "Давление в шине!" if c.flat >= 0 else "Проверь двигатель!" if bad else c.K.n, 384, 196, 20, Color("#ffb020") if bad else Color("#93a0ad")); tx(p, "−4 °C" + (", метель" if g.sm > 0.3 else ""), 384, 232, 20, Color("#93a0ad"))
+	var bad = c.flat >= 0 or c.hp < 40; tx(p, "Давление в шине!" if c.flat >= 0 else "Проверь двигатель!" if bad else c.K.n + (" · Stage %d" % g.fix.stg(c) if g.fix.stg(c) else ""), 384, 196, 20, Color("#ffb020") if bad else Color("#93a0ad")); tx(p, "−4 °C" + (", метель" if g.sm > 0.3 else ""), 384, 232, 20, Color("#93a0ad"))
 func center(p):
 	var W = p.size.x; var H = p.size.y; var cw = W if W < 900 else 746.0; var R0 = W - 276; var c = g.cars[g.ci]; var o = c.o; var am = Color("#ff8a2a") if g.ci == 2 else Color("#3f9bff") if g.ci == 5 else Color("#ff3b2c"); p.draw_rect(Rect2(0, 0, W, H), Color("#080b10"))
 	if g.fun.ms == 2: # камера заднего вида с линиями
@@ -172,7 +172,7 @@ func step(dt):
 		if wt < 0: wt = 0.07; pwv.queue_redraw(); wv.render_target_update_mode = SubViewport.UPDATE_ONCE
 	if g.mode != "drive" or g.view != 1 or not has.has(g.ci): t = 0; return
 	if ci != g.ci:
-		ci = g.ci; var z = Vector2i(1180, 420) if ci == 5 else Vector2i(768, 432); ce.size = z; pce.size = z; sec = -1
+		ci = g.ci; var z = Vector2i(1180, 420) if ci in [5, 7] else Vector2i(768, 432); ce.size = z; pce.size = z; sec = -1
 	t -= dt
 	if t < 0: t = 0.07; pcl.queue_redraw(); cl.render_target_update_mode = SubViewport.UPDATE_ONCE
 	var n = Time.get_ticks_msec() / 1000 # карта и камера каждый кадр, заставка раз в секунду
