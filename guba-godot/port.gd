@@ -208,7 +208,7 @@ func map_mini(c: Control, o: Vector2, f: Callable, rr: float, m: Vector2):
 		var P := PackedVector2Array(); for v in e[0]: P.append(f.call(v - o))
 		for q in Geometry2D.intersect_polygons(P, K):
 			for i in q.size(): q[i] += m
-			c.draw_colored_polygon(q, e[1])
+			if not Geometry2D.triangulate_polygon(q).is_empty(): c.draw_colored_polygon(q, e[1])
 	var P := PackedVector2Array(); for v in rmap: P.append(f.call(v - o))
 	for q in Geometry2D.intersect_polyline_with_polygon(P, K):
 		for i in q.size(): q[i] += m
