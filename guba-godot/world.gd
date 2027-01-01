@@ -73,6 +73,23 @@ func at(g, x, z) -> Array: return g.get(Vector2i(floori(x / GS), floori(z / GS))
 func idx(x, z) -> int:
 	var i = clampi(roundi((x - x0) * 2.0), 0, W - 1); var j = clampi(roundi((z - z0) * 2.0), 0, H - 1); return (j * W + i) * 2
 var std = null; var nur = null
+# старые места Измаила -> места в уменьшенном городе (куски и сдвиги в data/tiles.json)
+var TL
+func tl(x, z) -> int:
+	if TL == null:
+		TL = JSON.parse_string(FileAccess.get_file_as_string("res://data/tiles.json"))
+		for q in TL.t: for i in q.p.size(): q.p[i] = PackedVector2Array(q.p[i].map(func(v): return Vector2(v[0], v[1])))
+	for q in TL.t:
+		for p in q.p:
+			if Geometry2D.is_point_in_polygon(Vector2(x, z), p): return int(q.i)
+	return -1
+func mv(x, z) -> Vector2:
+	if x > 441 or z > 760 or z < -250: return Vector2(x, z)
+	var t = tl(x, z)
+	if t < 0: t = 2 if x < -160 else 1
+	if t == 4: return Vector2(TL.M[0] + x * TL.M[2] - z * TL.M[3], TL.M[1] + x * TL.M[3] + z * TL.M[2])
+	return Vector2(x + TL.d[t][0], z + TL.d[t][1])
+func mvh(x, z, h) -> float: return h - atan2(TL.M[3], TL.M[2]) if x < 441 and z < 760 and z > -250 and tl(x, z) == 4 else h
 func nz(x, z) -> bool: return z < -1000.0 or z < -334.0 and x < 1300.0 # трасса: своя погода и покрытие
 var ist = null; var ext = null; var van = null; var room = null; var gate := 0.0
 func room_y(x, z) -> float:

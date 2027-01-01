@@ -12,6 +12,10 @@ func setup(m):
 		var y = 0.15 if q.i else maxf(q.y, w.floor_at(q.x, q.z)); o.position = Vector3(q.x, y + 0.05, q.z); o.visible = q.i == 0
 	for k in D.ORD.size(): # товары на стендах
 		var t = D.ORD[k]; var M := MeshInstance3D.new(); M.mesh = mesh("K_" + D.KT[t].m) if D.KT[t].has("m") else mesh("K_Gift"); K[2].add_child(M); var sc = float(D.KT[t].get("s", 1.0)); M.position = Vector3(D.SX[k % 3], 0.15 + 0.32, D.SZ[k / 3]); M.scale = Vector3.ONE * (0.85 if sc < 0.6 else 1.0); M.rotation.y = 0.4
+	if not S.d.get("iz2", 0): # город перестроен: украшения и прицеп переезжают вместе с кварталами
+		for q in S.d.get("deco", []): var p = w.mv(q.x, q.z); q.a = w.mvh(q.x, q.z, q.a); q.x = p.x; q.z = p.y
+		var v = S.d.get("van"); if v is Array and v.size() > 2: var p = w.mv(v[0], v[1]); v[2] = w.mvh(v[0], v[1], v[2]); v[0] = p.x; v[1] = p.y
+		S.d.iz2 = 1; S.save()
 	for q in S.d.get("deco", []): put(q)
 func put(q):
 	var o := Node3D.new(); var M := MeshInstance3D.new(); M.mesh = mesh("K_" + D.KT[q.t].m) if D.KT[q.t].has("m") else mesh("K_Gift"); o.add_child(M); add_child(o); o.position = Vector3(q.x, q.y, q.z); o.rotation.y = q.a; q.o = o; deco.append(q); dress(q)

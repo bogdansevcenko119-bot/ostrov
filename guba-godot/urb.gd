@@ -18,11 +18,12 @@ func cyl(st, a: Vector3, b: Vector3, r0: float, r1: float, c: Color, n := 10, ca
 			for q in [b, b + v * r1, b + u * r1]: st.set_normal(d); st.add_vertex(q)
 func model(f: Callable) -> ArrayMesh: var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); f.call(st); st.set_material(cm); return st.commit()
 func posters(): # световые короба на фасаде «Таврии»
+	var hp := Node3D.new(); add_child(hp); var p0 = g.w.mv(0, 0); hp.position = Vector3(p0.x, 0, p0.y); hp.rotation.y = g.w.mvh(0, 0, 0.0)
 	var sh := Shader.new(); sh.code = "shader_type spatial; global uniform float night; uniform sampler2D t : source_color, filter_linear_mipmap_anisotropic, repeat_disable; uniform vec2 o; void fragment(){ vec3 c = texture(t, o + UV * 0.5).rgb; ALBEDO = c * 0.8; ROUGHNESS = 0.35; EMISSION = c * mix(0.06, 0.75, night); }"
 	var fr := StandardMaterial3D.new(); fr.albedo_color = Color("#17191d"); fr.metallic = 0.5; fr.roughness = 0.4
 	for i in 4:
-		var x = [-29.0, -13.5, 2.0, 17.5][i]; var b := MeshInstance3D.new(); var bm_ := BoxMesh.new(); bm_.size = Vector3(4.56, 2.36, 0.14); bm_.material = fr; b.mesh = bm_; b.position = Vector3(x, 2.05, 0.09); b.visibility_range_end = 260; add_child(b)
-		var q := MeshInstance3D.new(); var qm := QuadMesh.new(); qm.size = Vector2(4.40, 2.20); var mt := ShaderMaterial.new(); mt.shader = sh; mt.set_shader_parameter("t", load("res://tex/tavria.png")); mt.set_shader_parameter("o", Vector2(i % 2, i / 2) * 0.5); qm.material = mt; q.mesh = qm; q.position = Vector3(x, 2.05, 0.165); q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; q.visibility_range_end = 260; add_child(q)
+		var x = [-29.0, -13.5, 2.0, 17.5][i]; var b := MeshInstance3D.new(); var bm_ := BoxMesh.new(); bm_.size = Vector3(4.56, 2.36, 0.14); bm_.material = fr; b.mesh = bm_; b.position = Vector3(x, 2.05, 0.09); b.visibility_range_end = 260; hp.add_child(b)
+		var q := MeshInstance3D.new(); var qm := QuadMesh.new(); qm.size = Vector2(4.40, 2.20); var mt := ShaderMaterial.new(); mt.shader = sh; mt.set_shader_parameter("t", load("res://tex/tavria.png")); mt.set_shader_parameter("o", Vector2(i % 2, i / 2) * 0.5); qm.material = mt; q.mesh = qm; q.position = Vector3(x, 2.05, 0.165); q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; q.visibility_range_end = 260; hp.add_child(q)
 func setup(m):
 	g = m; S = JSON.parse_string(FileAccess.get_file_as_string("res://data/signs.json")); var D = JSON.parse_string(FileAccess.get_file_as_string("res://data/urb.json"))
 	posters()

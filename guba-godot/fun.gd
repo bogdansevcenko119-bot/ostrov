@@ -188,6 +188,12 @@ func missions():
 		{"id": "spin", "n": "Фристайл", "r": 3000, "d": "Вращение 360° в прыжке", "s": [["Разгонись, прыгни и сделай полный оборот", null, func(b): return tricks > b.k]]},
 		{"id": "sled", "n": "Обед на вершине", "r": 3500, "d": "Доставка на снегоходе", "s": [["Арендуй снегоход", bk(-91.5, 1, 0), func(_b): return S.d.sled], ["Сядь на снегоход", null, func(_b): return g.mode == "sled"], ["Довези продукты до «Панорамы»", bk(14, -816, 18), func(_b): return g.mode == "sled"]]},
 		{"id": "snow", "n": "Расчистить дорогу", "r": 1500, "d": "Убрать два сугроба лопатой или отвалом", "s": [["Убери два сугроба на дорогах", null, func(b): return e.cleared - b.c >= 2]]}]
+	for m in L:
+		for q in m.s:
+			if q[1] is Array and q[1][0] < 441:
+				var p = w.mv(q[1][0], q[1][1])
+				q[1][0] = p.x
+				q[1][1] = p.y
 func base() -> Dictionary: return {"j": jumps, "t": trees(), "r": S.d.runs, "k": tricks, "c": g.ext.cleared}
 func begin(m):
 	cur = {"m": m, "i": 0, "t": float(m.get("time", 0)), "b": base()}

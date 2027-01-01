@@ -103,7 +103,7 @@ var cleared := 0; var DR = []; var sh_on = false; var du = 0.0; var shovel: Node
 const NX := 18; const NZ := 14; const LZ := 8.4
 func drift_init():
 	smat = StandardMaterial3D.new(); smat.albedo_texture = load("res://tex/n_snow.webp"); smat.albedo_color = Color(1.02, 1.0, 0.98); smat.normal_enabled = true; smat.normal_texture = load("res://tex/n_snow_n.webp"); smat.roughness = 0.95; smat.uv1_triplanar = true; smat.uv1_world_triplanar = true; smat.uv1_scale = Vector3.ONE * 0.35
-	for q in [[-187, 426.5, -0.13, 4], [25.2, 579.5, 1.55, 4], [-123.6, 239, -0.04, 4], [78.2, 66.1, 1.57, 4.25], [-259.4, 358.2, 1.52, 4], [95.4, 411.6, -0.06, 4], [-199.1, 12.5, -0.13, 4.5], [245.5, 156.5, 0.11, 4.5]]: DR.append({"x": float(q[0]), "z": float(q[1]), "h": float(q[2]), "w": float(q[3])})
+	for q in [[-187, 426.5, -0.13, 4], [25.2, 579.5, 1.55, 4], [-123.6, 239, -0.04, 4], [78.2, 66.1, 1.57, 4.25], [-259.4, 358.2, 1.52, 4], [95.4, 411.6, -0.06, 4], [-199.1, 12.5, -0.13, 4.5], [245.5, 156.5, 0.11, 4.5]]: var p = w.mv(q[0], q[1]); if w.road(p.x, p.y): DR.append({"x": p.x, "z": p.y, "h": float(q[2]), "w": float(q[3])})
 	for q in [[1, 60], [1, 170], [2, 205], [2, 640], [2, 1010], [2, 1390], [2, 1690], [3, 420], [3, 760], [3, 1330]]:
 		var P = w.B.PT[q[0]]; var i = roundi(q[1] / 2.0)
 		if i < P.n - 6: DR.append({"x": P.X[i] + w.OX, "z": P.Z[i] + w.OZ, "h": atan2(P.X[i + 1] - P.X[i - 1], P.Z[i + 1] - P.Z[i - 1]), "w": 4.1 if q[0] >= 2 else 4.6})
@@ -252,6 +252,7 @@ var V = {"x": -7.0, "z": 39.2, "h": PI / 2, "hi": -1, "gap": 0.0, "gx": 0.0, "gz
 const RE := [2.66, 2.76, 2.62, 2.70, 2.70, 2.72, 2.50, 2.36]
 const VI := [[0.50, 1.4, -1.5, 1.5], [-1.4, -0.28, -1.5, 0.47], [-1.4, 1.4, -3.5, -1.44], [0.40, 1.4, 1.6, 3.6], [-1.4, -0.40, 1.6, 3.6], [-0.36, 0.36, 1.84, 2.7], [1.08, 1.6, -4, 4], [-1.6, -1.08, -4, 4]]
 func van_init():
+	var v0 = w.mv(V.x, V.z); V.h = w.mvh(V.x, V.z, V.h); V.x = v0.x; V.z = v0.y
 	var q = S.d.get("van")
 	if q:
 		V.x = q[0]
