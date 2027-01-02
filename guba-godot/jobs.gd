@@ -28,7 +28,7 @@ func page():
 	elif tab == "work": work(v)
 	elif tab == "crs": courses(v)
 	return v if tab == "mis" else null
-func uni(v): m.row(v, "Курсы проходят в Университете", "Приезжай и встань на зелёный круг у входа", [["Метка на карте", func(): m.way = g.ckp.pos("uni"); m.close(); g.hint("Метка на карте")], ["Такси", func(): g.ckp.taxi("uni"), true]])
+func uni(v): m.row(v, "Курсы проходят в Университете", "Поднимись по ступенькам к главному входу и встань на зелёный круг у дверей", [["Метка на карте", func(): m.way = g.ckp.pos("uni"); m.close(); g.hint("Метка на карте")], ["Такси", func(): g.ckp.taxi("uni"), true]])
 func courses(v):
 	var here = g.ckp.at == "uni"
 	if les >= 0: lesson(v); return

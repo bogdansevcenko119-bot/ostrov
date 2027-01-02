@@ -165,7 +165,7 @@ func go_(): # выехали
 	R.st = "go"; R.t = 0.0; var q = target(); g.menu.way = Vector2(q[0], q[1]); mark(q); g.hint("В путь! %s, %s. Поворачивай шире: прицеп срезает угол" % ["На базу" if R.back else DEST[R.o.d][0], g.nav.dist(len_(R.o.d))])
 func mark(q): # светящаяся рамка стоянки
 	if bay == null:
-		bay = Node3D.new(); add_child(bay); var sh = ShaderMaterial.new(); sh.shader = g.ckp.shd; sh.set_shader_parameter("c", Color("#e0862a"))
+		bay = Node3D.new(); add_child(bay); var sh = ShaderMaterial.new(); sh.shader = g.ckp.shd; sh.set_shader_parameter("c", Color("#e0862a")); sh.set_shader_parameter("H", 1.3)
 		for z in [[-1.9, 0.0, 19.0, PI / 2], [1.9, 0.0, 19.0, PI / 2], [0.0, -9.5, 3.8, 0.0], [0.0, 9.5, 3.8, 0.0]]: var o := MeshInstance3D.new(); var b := QuadMesh.new(); b.size = Vector2(z[2], 1.3); o.mesh = b; o.material_override = sh; o.position = Vector3(z[0], 0.66, z[1]); o.rotation.y = z[3]; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; bay.add_child(o)
 	bay.visible = true; bay.position = Vector3(q[0], w.floor_at(q[0], q[1]) + 0.02, q[1]); bay.rotation.y = q[2]
 func inbay() -> String: # пусто: прицеп стоит в рамке
