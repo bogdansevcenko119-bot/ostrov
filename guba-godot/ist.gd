@@ -114,7 +114,8 @@ func sea(): # море продолжается за старой водой
 				w = k
 	if w == null: var k := StandardMaterial3D.new(); k.albedo_color = Color("#1d3a46"); k.roughness = 0.08; k.metallic = 0.2; w = k
 	for q in [[-5000, 1699, 10000, 3300], [-5000, 700, 3500, 999], [1500, 1699, 2500, 0.1]]:
-		var o := MeshInstance3D.new(); var p := PlaneMesh.new(); p.size = Vector2(q[2], q[3]); o.mesh = p; o.material_override = w; o.position = Vector3(q[0] + q[2] / 2.0, -1.2, q[1] + q[3] / 2.0); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(o)
+		var o := MeshInstance3D.new(); var p := PlaneMesh.new(); p.size = Vector2(q[2], q[3]); var A := p.get_mesh_arrays(); for i in A[0].size(): A[4][i] = Vector2((A[0][i].x + q[0] + q[2] / 2.0 + 1500.0) * 0.03833, (1699.0 - A[0][i].z - q[1] - q[3] / 2.0) * 0.03818)
+		var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, A); o.mesh = am; o.material_override = w; o.position = Vector3(q[0] + q[2] / 2.0, -1.2, q[1] + q[3] / 2.0); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(o)
 func bx(p, s, o, c, r := 0.7, em := 0.0):
 	var m := MeshInstance3D.new()
 	var b := BoxMesh.new()

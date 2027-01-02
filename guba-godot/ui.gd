@@ -17,7 +17,7 @@ func safe():
 		return Rect2(Vector2.ZERO, s)
 	var w = Vector2(DisplayServer.window_get_size()); var a = DisplayServer.get_display_safe_area(); var k = s.x / maxf(w.x, 1); return Rect2(Vector2(a.position) * k, Vector2(a.size) * k)
 func _process(dt):
-	ft = lerpf(ft, dt, 0.05) if ft > 0 else dt; var A = safe(); var e = Vector2(minf(A.end.x, R.size.x - 16), R.size.y - 8); var tl = Vector2(maxf(A.position.x, 14), 10); var dv = g.mode == "drive"; var dn = g.mode == "drone"; var sl = g.mode in ["ski", "tube", "sled"]
+	ft = lerpf(ft, dt, 0.05) if ft > 0 else dt; var A = safe(); var e = Vector2(minf(A.end.x, R.size.x - 16), R.size.y - 8); var tl = Vector2(maxf(A.position.x, 14), 10); var dv = g.mode == "drive"; var dn = g.mode in ["drone", "crane"]; var sl = g.mode in ["ski", "tube", "sled"]
 	var mo = g.menu != null and g.menu.root.visible; photo = maxf(0, photo - dt); R.visible = not mo and photo <= 0
 	B.jump.p = e - Vector2(70, 72); B.run.p = e - Vector2(162, 54); B.hb.p = e - Vector2(238, 48); B.fist.p = e - Vector2(236, 46); B.cam.p = Vector2(e.x - 38, tl.y + 28); B.phone.p = B.cam.p - Vector2(60, 0); B.horn.p = B.phone.p - Vector2(60, 0); B.wip.p = B.horn.p - Vector2(60, 0); B.rad.p = B.wip.p - Vector2(60, 0)
 	B.jump.i = "up" if dn else "gas" if dv or g.mode == "sled" else "jump"; B.run.i = "dn" if dn else "brake" if dv or sl else "run"; var s = not g.mode in ["seq", "busy", "helm"]; B.jump.v = s; B.run.v = s; B.hb.v = dv; B.horn.v = dv; B.wip.v = dv; B.rad.v = dv; B.pdn.v = dv and g.ci in g.gbx.PDL; B.pup.v = B.pdn.v; B.pup.p = e - Vector2(306, 118); B.pdn.p = e - Vector2(372, 118); B.fist.v = g.mode == "foot" and not g.fun.skt
@@ -112,6 +112,7 @@ func mico(p, q, r): # значок места
 	mk.draw_texture_rect(mi[q[3]], Rect2(p - Vector2(r, r) * 0.86, Vector2(r, r) * 1.72), false)
 func marks():
 	var o = mo_; var z = mk.size.x * 0.4275 / (98.0 if g.mode != "drive" else 150.0); var c = mk.size / 2; var rr = mk.size.x * 0.395; var W = g.nav.way
+	g.port.map_mini(mk, o, func(d): return pt(d, z), rr + 5.0, c)
 	if o.y < -120.0: # дорога и круг Нюрбургринга
 		for P in [g.nur.rmap, g.nur.mini]:
 			for i in range(0, P.size() - 1):

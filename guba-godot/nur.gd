@@ -23,10 +23,7 @@ func setup(m):
 		var mm = o.multimesh; var T = o.global_transform if o.is_inside_tree() else o.transform
 		for i in mm.instance_count:
 			var t = mm.get_instance_transform(i); var q = T * t.origin
-			if q.z < -214 and q.z > -640 and q.x > -20 and q.x < 110:
-				var c = conn(q.x, q.z)
-				if c != null and absf(c[0]) < 9 or q.z < -300: mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * 0.0001), t.origin - Vector3(0, 50, 0)))
-			elif q.x > 276 and q.x < 775 and q.z > 560 and q.z < 770 and g.prt.grow_(q.x, q.z): mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * 0.0001), t.origin - Vector3(0, 50, 0)))
+			if q.z < -214 and q.z > -640 and q.x > -20 and q.x < 110: var c = conn(q.x, q.z); if c != null and absf(c[0]) < 9 or q.z < -300: mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * 0.0001), t.origin - Vector3(0, 50, 0)))
 	prof(); w.nur = self; var A = g.nav.A; var i0 = A.get_closest_point(Vector2(11, -196)); var id = 900000
 	for i in range(0, Q.size(), 6): A.add_point(id, Vector2(Q[i].x, Q[i].z)); A.connect_points(i0, id); i0 = id; id += 1
 	var f0 = id

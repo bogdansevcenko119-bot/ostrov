@@ -1,8 +1,8 @@
 extends SceneTree
-# сборка порта и контейнеровоза из выгрузки conv.py
+# сборка контейнеровоза и контейнеров на палубу из выгрузки conv.py
 const D := "/home/claude/port/out/"
 var B: PackedByteArray; var ML; var M := {}
-func tx(pre, n): return load("res://tex/%s_%s.webp" % [pre, n])
+func tx(pre, n): return load("res://tex/%s_%s.webp" % [pre, n]) if pre == "sh" else load("res://port/port_%s.jpg" % n)
 func mat(pre, nm, col) -> Material:
 	var k = pre + "_" + nm + ("v" if col else "")
 	if M.has(k): return M[k]
@@ -29,7 +29,7 @@ func mesh(q, into: ArrayMesh = null, mt = null) -> ArrayMesh:
 	st.set_material(mt); return st.commit(into)
 func _init():
 	B = FileAccess.get_file_as_bytes(D + "geo.bin"); ML = JSON.parse_string(FileAccess.get_file_as_string(D + "mat.json")); var L = JSON.parse_string(FileAccess.get_file_as_string(D + "geo.json")); var R := {}
-	for s in ["port", "ship"]: R[s] = Node3D.new(); R[s].name = s.capitalize()
+	for s in ["ship"]: R[s] = Node3D.new(); R[s].name = s.capitalize()
 	var cont := {}; var n := {}
 	for q in L:
 		var mt = mat("sh" if q.s == "ship" else "pt", q.m, q.c)

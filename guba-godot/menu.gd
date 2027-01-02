@@ -132,6 +132,7 @@ func outl(p, s, z, c, a := 0.0): # подпись с белой обводкой
 func draw_map():
 	var R = Rect2(Vector2.ZERO, mapv.size); mapv.draw_rect(R, Color("#f3f1ea")); mapv.draw_rect(Rect2(w2s(-1640, 770), Vector2(5410, 2400) * zoom), Color("#93d6ec")); mapv.draw_texture_rect(tex, Rect2(w2s(M0.x, M0.y), MS * zoom), false); mapv.draw_texture_rect(tx2, Rect2(w2s(-1640, 770), Vector2(2200, 1100) * zoom), false)
 	mapv.draw_rect(Rect2(w2s(1240, -2210), Vector2(2210, 1130) * zoom), Color("#cfe6bd"))
+	g.port.map_big(mapv, w2s, zoom)
 	for P in [g.nur.rmap, g.nur.mini]:
 		var L := PackedVector2Array()
 		for v in P: L.append(w2s(v.x, v.y))
