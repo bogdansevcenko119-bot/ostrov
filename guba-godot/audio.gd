@@ -1,6 +1,6 @@
 extends Node3D
 # весь звук: моторы по типам машин, шины, ветер, места со своими звуками, шаги
-const O := Vector3(2742, 0, 39.5); const TOP := [0.0, 13.0, 23.0, 34.0, 46.0, 59.0, 80.0]; const VO := ["e_r4", "e_v8", "e_d6", "e_r6", "e_v8", "e_v8", "e_v8", "e_r6"]; const TN := [1.0, 1.02, 0.86, 1.04, 0.98, 0.92, 0.86, 1.22]; const RED := [6400.0, 7100.0, 4600.0, 6800.0, 6900.0, 7000.0, 6600.0, 9000.0]; const IDL := [820.0, 850.0, 680.0, 800.0, 820.0, 760.0, 700.0, 900.0]
+const O := Vector3(2742, 0, 39.5); const TOP := [0.0, 13.0, 23.0, 34.0, 46.0, 59.0, 80.0]; const VO := ["e_r4", "e_v8", "e_d6", "e_r6", "e_v8", "e_v8", "e_v8", "e_r6", "e_d6"]; const TN := [1.0, 1.02, 0.86, 1.04, 0.98, 0.92, 0.86, 1.22, 1.05]; const RED := [6400.0, 7100.0, 4600.0, 6800.0, 6900.0, 7000.0, 6600.0, 9000.0, 2500.0]; const IDL := [820.0, 850.0, 680.0, 800.0, 820.0, 760.0, 700.0, 900.0, 620.0]; const TOPB := [0.0, 4.0, 7.5, 12.0, 17.0, 23.0, 34.0]
 var g; var pool := []; var pi := 0; var st := {}; var L := {}; var E := []; var fx := {}; var rpm := 800.0; var gear := 1; var sh := 0.0; var cur := -1; var t0 := 0.0; var was := false; var n := 0; var near := []
 func bus(nm, to := "Master", ef := []):
 	var i = AudioServer.bus_count; AudioServer.add_bus(i); AudioServer.set_bus_name(i, nm); AudioServer.set_bus_send(i, to)
@@ -75,25 +75,26 @@ func car(dt):
 	if cur != i:
 		cur = i; rpm = 700; t0 = T
 		for k in ["r1", "r2"]: L[k].p.stream = stream("e_r4" if sled else VO[i], true)
+	var TP = TOPB if i == 8 else TOP
 	if g.gbx.manual() and not sled:
 		if gear != g.gbx.mg: sh = 0.12
 		gear = g.gbx.mg
 	elif vf < -0.2 or v < 0.5: gear = 1
 	else:
-		var r = v / TOP[gear]
+		var r = v / TP[gear]
 		if r > (0.93 if gas > 0 else 0.72) and gear < 6:
 			gear += 1
 			sh = 0.16
 			if gas > 0 and i in [1, 5] and rpm > 5200:
 				play("bang", -20, randf_range(1.8, 2.4))
-		elif gear > 1 and v < TOP[gear - 1] * (0.62 if gas > 0 else 0.42): gear -= 1; sh = 0.08
+		elif gear > 1 and v < TP[gear - 1] * (0.62 if gas > 0 else 0.42): gear -= 1; sh = 0.08
 	sh = maxf(0, sh - dt)
 	var st_ = 0 if sled else g.fix.stg(c)
 	if st_ > 1 and lg_ > 0.5 and gas < 0.2 and v > 9 and T - lb_ > 0.9: lb_ = T; for q in st_: g.get_tree().create_timer(q * randf_range(0.07, 0.13)).timeout.connect(play.bind("bang", -17 + st_ * 2, randf_range(1.6, 2.4)))
 	lg_ = gas
 	var red = RED[i]
 	var idle = IDL[i]
-	var t = idle + (red - idle) * clampf(v / TOP[gear], 0, 1)
+	var t = idle + (red - idle) * clampf(v / TP[gear], 0, 1)
 	if gas > 0 and v < 5:
 		t = maxf(t, idle + (red - idle) * 0.38)
 	if T - t0 < 0.7: t = idle * (1 + 1.1 * sin((T - t0) / 0.7 * PI))

@@ -26,7 +26,7 @@ func setup(m):
 		var A = w.gd[k]; if A.any(func(e): return e[4] > 0.5 and inb(e[0], e[1]) and w.floor_at(e[0], e[1]) < 1.0): w.gd[k] = A.filter(func(e): return not (e[4] > 0.5 and inb(e[0], e[1])))
 	for k in w.gs.keys():
 		if w.gs[k].any(func(e): return e[2] < 1.0 and e[3] < 1.0 and inb(e[0], e[1])): w.gs[k] = w.gs[k].filter(func(e): return not (e[2] < 1.0 and e[3] < 1.0 and inb(e[0], e[1])))
-	for i in g.cars.size(): var k = g.cars[i].K; k.drv = SP[i][4]; k.yr = clampf(pow(1750.0 / SP[i][3], 0.6), 0.75, 1.15) # тяжёлая машина поворачивает ленивее
+	for i in 8: var k = g.cars[i].K; k.drv = SP[i][4]; k.yr = clampf(pow(1750.0 / SP[i][3], 0.6), 0.75, 1.15) # тяжёлая машина поворачивает ленивее
 	w.sal = self; house(); room_(); panel_(); cars_()
 	g.ckp.add({"k": "sal", "t": "sal", "p": wl(0, 11.6), "n": "Автосалон", "c": wl(0, 11.6), "R": 1.3}); var p = wl(0, 0); g.menu.poi.p.append(["Автосалон", p.x, p.y, "car", "#ff9f0a", "", 0])
 # ---------- площадка и здание
@@ -50,7 +50,7 @@ func txt(par: Node3D, t: String, p: Vector3, size: float, c := Color.WHITE, ry :
 	if bill: l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	par.add_child(l); return l
 func house():
-	var h := Node3D.new(); h.position = Vector3(O.x, 0.2, O.y); h.rotation.y = H0; add_child(h); var gl := mt("#0d1a24", 0.04); gl.metallic_specular = 0.9; var dk := mt("#1c1f24", 0.45, 0.3); var wh := mt("#aeb4b9", 0.6); var V := []; var z0 := 9.0
+	var h := Node3D.new(); h.position = Vector3(O.x, 0.2, O.y); h.rotation.y = H0; add_child(h); var gl := mt("#0d1a24", 0.04); gl.metallic_specular = 0.9; glm.append(gl); var dk := mt("#1c1f24", 0.45, 0.3); var wh := mt("#aeb4b9", 0.6); var V := []; var z0 := 9.0
 	mk(h, [[Vector3(34, 0.5, 18), Vector3(0, 0.15, 0)]], mt("#4b4f55", 0.9)); mk(h, [[Vector3(33.4, 5.6, 17.4), Vector3(0, 3.0, 0)]], gl)
 	mk(h, [[Vector3(34.6, 1.7, 18.8), Vector3(0, 6.6, 0.1)], [Vector3(0.7, 6.0, 18.2), Vector3(-17.0, 3.0, 0)], [Vector3(0.7, 6.0, 18.2), Vector3(17.0, 3.0, 0)], [Vector3(34, 6.0, 0.5), Vector3(0, 3.0, -8.9)]], dk)
 	for i in 12: var x = -15.4 + i * 2.8; if absf(x) > 2.0: V.append([Vector3(0.10, 5.6, 0.14), Vector3(x, 3.0, 8.76)])
@@ -98,11 +98,11 @@ func room_():
 	var r := ReflectionProbe.new(); r.size = Vector3(49, RH + 0.6, 28); r.position = Vector3(0, RH / 2, 0); r.origin_offset = Vector3(0, -1.2, 0); r.interior = true; r.box_projection = true; r.update_mode = ReflectionProbe.UPDATE_ONCE; r.ambient_mode = ReflectionProbe.AMBIENT_COLOR; r.ambient_color = Color("#d2c9bb"); r.ambient_color_energy = 0.5; r.max_distance = 60; hall.add_child(r)
 	var e = g.ckp.ring(Vector2(C.x, C.z + 11.6), Color("#5fd98a"), 0.9, "Выход"); remove_child(e) if e.get_parent() == self else null; e.reparent(hall); e.position = Vector3(0, 0.02, 11.6)
 func cars_(): # непроданные машины стоят в зале
-	for i in g.cars.size():
+	for i in 8:
 		var c = g.cars[i]; c.own = has_(i)
 		if c.own: continue
 		var q = ST[ORD.find(i)]; c.o.position = C + Vector3(q.x, 0.08, q.y); c.o.rotation = Vector3(0, q.z, 0); c.vf = 0.0; c.vl = 0.0; c.snow = 0.0; c.dirt = 0.0; c.low = 0.0; c.gs = 0.0; c.gw = 0.0; c.ga = 0.0; c.gy = C.y + 0.08; c.o.visible = inn; g.paint_(c)
-	for i in g.cars.size(): var l = hall.get_node("tag%d" % i); l.text = "ПРОДАНО" if has_(i) else "%s\n%s" % [g.cars[i].K.n, S.money(SP[i][1])]
+	for i in 8: var l = hall.get_node("tag%d" % i); l.text = "ПРОДАНО" if has_(i) else "%s\n%s" % [g.cars[i].K.n, S.money(SP[i][1])]
 # ---------- вход и выход
 func enter():
 	if inn: return
@@ -154,7 +154,11 @@ func sellp(i) -> float: return roundf(SP[i][1] * 0.6 * lerpf(0.6, 1.0, clampf(g.
 func sell(i): # продать обратно салону
 	if g.mode == "drive" and g.ci == i or g.ext.V.hi == i: g.hint("Сначала выйди из машины и отцепи прицеп"); return
 	var v = sellp(i); S.d.own = own().filter(func(q): return int(q) != i); g.menu.bank.add(v, "Продажа: " + g.cars[i].K.n); S.save(); cars_(); g.play("cash", -4); g.hint("%s продан: %s на карту" % [g.cars[i].K.n, S.money(v)])
+var glm := []; var ln := -1.0 # стёкла, за которыми ночью горит свет
 func step(dt):
+	if absf(g.night - ln) > 0.02:
+		ln = g.night
+		for m in glm: m.emission_enabled = ln > 0.03; m.emission = Color("#ffdfae"); m.emission_energy_multiplier = 0.30 * ln
 	if not inn: return
 	var p = g.hero.position - C; st_ -= dt
 	if st_ < 0: sure = -1

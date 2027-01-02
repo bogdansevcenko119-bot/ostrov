@@ -151,7 +151,7 @@ func reg(it):
 		if not cell.has(k):
 			cell[k] = []
 		cell[k].append([Vector2(p.x, p.z), q[2], it])
-func push(p: Vector2, R, v: float) -> Variant: # v < 0 — пешеход
+func push(p: Vector2, R, v: float, hv := false) -> Variant: # v < 0 — пешеход
 	var hit = null
 	for a in range(floori((p.x - 1.6) / 6), floori((p.x + 1.6) / 6) + 1):
 		for b in range(floori((p.y - 1.6) / 6), floori((p.y + 1.6) / 6) + 1):
@@ -160,7 +160,7 @@ func push(p: Vector2, R, v: float) -> Variant: # v < 0 — пешеход
 				var l = d.length()
 				if l >= R + q[1] or l < 1e-4 or q[2].f > 0:
 					continue
-				if v >= 0 and not SOL.has(q[2].t):
+				if v >= 0 and (not SOL.has(q[2].t) or hv and q[2].t in ["bench", "bins3", "light"]): # фура сносит и лавки
 					if v > 2.0: down(q[2], -d / l); continue
 				p += d / l * (R + q[1] - l); hit = Vector3(d.x / l, d.y / l, R + q[1] - l)
 	return [p, hit] if hit != null else null

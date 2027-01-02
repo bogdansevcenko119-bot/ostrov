@@ -30,7 +30,7 @@ func late(): # навигатор строится позже карты
 	for i in rd.size():
 		if i % 4 and i < rd.size() - 1: continue
 		A.add_point(id, wld(rd[i])); A.connect_points(p, id); p = id; id += 1
-	for q in [Vector2(49, 138), Vector2(49, 122), Vector2(49, 86), Vector2(45, 83.2), Vector2(-7, 83.2), Vector2(-10, 79), Vector2(-13, 27), Vector2(-13, 12), Vector2(-4, 9)]: # через ворота к трапу судна
+	for q in [Vector2(52, 139), Vector2(52, 118), Vector2(49, 102), Vector2(49, 86), Vector2(45, 83.2), Vector2(-7, 83.2), Vector2(-10, 79), Vector2(-13, 27), Vector2(-13, 12), Vector2(-4, 9)]: # через ворота к трапу судна
 		var e = A.get_point_position(p); var v = wld(q); var n = ceili(e.distance_to(v) / 12.0)
 		for i in range(1, n + 1): A.add_point(id, e.lerp(v, float(i) / n)); A.connect_points(p, id); p = id; id += 1
 func smooth() -> PackedVector2Array: # дорога с закруглёнными углами, шаг около 3 м
@@ -97,7 +97,7 @@ func clean(): # деревья не растут на площадке и на �
 		var mm = o.multimesh; var T = o.global_transform if o.is_inside_tree() else o.transform
 		for i in mm.instance_count:
 			var t = mm.get_instance_transform(i); var v = T * t.origin; var q = loc(v.x, v.z)
-			if q.x > -175 and q.x < 155 and q.y > -8 and q.y < 131 or q.x < 60 and on_road(q, 1.5) and q.x > -188 or v.x > 250 and v.x < 346 and sal.inb(v.x, v.z): mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * 0.0001), t.origin - Vector3(0, 50, 0)))
+			if q.x > -175 and q.x < 155 and q.y > -8 and q.y < 131 or q.x < 60 and on_road(q, 1.5) and q.x > -188 or v.x > 250 and v.x < 346 and sal.inb(v.x, v.z) or v.x < -600 and v.z < 455 and load("res://trk.gd").inb(v.x, v.z): mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * 0.0001), t.origin - Vector3(0, 50, 0)))
 func posts(): # фонари: мачты порта и столбы вдоль новой дороги
 	for m in [[-20, 31], [-20, 84.5], [64, 31.2], [64, 58.5], [134.6, 31], [134.6, 84.5], [-76, 31], [-150, 29]]: var v = wld(Vector2(m[0], m[1])); var l = [v.x, v.y, 23.8]; w.C.lamps.append(l); mast.append(l)
 	for x in range(-30, 140, 24): var v = wld(Vector2(x, 90.0)); w.C.lamps.append([v.x, v.y, 7.2])

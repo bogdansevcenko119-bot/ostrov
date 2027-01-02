@@ -173,9 +173,13 @@ func ride(id := -1):
 	if g.life.pay(450): g.menu.close(); g.fade(func(): ashore(); g.hint("Приехали: морской порт. Трап судна перед тобой" if vm == "berth" else "Приехали: морской порт. Судно в рейсе, вернётся через %s" % F.dur(F.f().t1 - F.now()) if F.own() else "Приехали: морской порт"))
 # ---------- где сейчас судно
 var sid := -1; var road_ := [] # sid: номер судна, которое сейчас показано у причала; road_: остальные стоят на рейде
+var jb = null # судно работодателя на время смены капитана
+func shift(co, pay_): jb = {"id": -9, "cls": 1, "name": ["АРГО", "МИРАЖ", "ДЕЛЬТА", "ЗАРЯ", "ОРИОН"][randi() % 5], "st": "port", "chk": {}, "hull": 96.0, "eng": 90.0, "auto": 0, "ct": {"n": 560, "p": 1, "b": 0}, "ask": null, "evs": [], "mor": 70.0, "co": co, "pay": pay_, "new": 0}; sid = -9; vm = "berth"; spots_ = {}; lastt = ""; dress(); show_(); g.hint("Смена началась. Судно «%s» ждёт у причала: проверь двигатель и крепления" % jb.name)
 func D() -> Dictionary: # показанное судно
+	if jb != null: return jb
 	var q = F.by(sid); return q if q != null else F.f()
 func turn(): # если у причала пусто, подходит следующее судно
+	if jb != null: sid = -9; return
 	if not F.own(): sid = -1; return
 	if F.by(sid) == null: sid = -1
 	if sid >= 0 and (D().st != "sea" or vm in ["out", "in", "helm", "wait"]): return
@@ -208,7 +212,7 @@ func start_():
 	dress(); show_()
 func calm(q) -> bool: return q.ask == null and not q.evs.any(func(e): return not e.get("ok", 0))
 func dress(): # имя и груз
-	var o = F.own(); var q = D(); var t = String(q.name).to_upper() if o else "ONYX STAR"
+	var o = F.own() or jb != null; var q = D(); var t = String(q.name).to_upper() if o else "ONYX STAR"
 	paint_(sn, int(q.cls) if o else 1)
 	if t != lastt:
 		lastt = t
@@ -227,7 +231,7 @@ func track(t, out): # путь по времени в осях причала: �
 	else: var R := 119.0; a = minf((d - 40) / R, PI); u = 10 - R * sin(a) + maxf(0, d - 40 - R * PI); v = 52 + R - R * cos(a); a = -a
 	var p := lw(u, v); p.y = BP.y + 0.10 * sin(g.T * 0.5) * k; place(p, BH + a, 0.008 * sin(g.T * 0.6) * k, 0.004 * sin(g.T * 0.45) * k); wmat.set_shader_parameter("k", k)
 func ships(dt):
-	turn(); var o = F.own(); var q = D(); var far_ = g.hero.position.distance_to(BP) > 1100 and g.mode != "helm"
+	turn(); var o = F.own() or jb != null; var q = D(); var far_ = g.hero.position.distance_to(BP) > 1100 and g.mode != "helm"
 	if vm == "helm": helm(dt); return
 	if vm == "wait": return
 	var v0 = vm
@@ -288,6 +292,11 @@ func mark_(d): # подпись над выходом, за краем экра�
 func done(ok):
 	mark.visible = false
 	hs.done = true; var q = D(); var t := "Дальше судно ведёт капитан"
+	if jb != null:
+		var v = jb.pay * (1.0 if hs.hit == 0 else maxf(0.5, 1.0 - 0.12 * hs.hit)) if ok else 0.0; var J = g.menu.jobs
+		if ok: var n = J.salary(v, "Зарплата: " + jb.co); J.worked("cap"); S.d.xp += 200; S.save(); g.play("done", -4); t = "%s Зарплата на карту %s, налог %s" % ["Чистый выход!" if hs.hit == 0 else "Касаний берега: %d, часть зарплаты удержали." % hs.hit, S.money(n), S.money(roundf(v / 10) * 10 - n)]
+		else: t = "Смена не зачтена: судно вывел другой капитан"
+		g.play("horn", -3, 0.35); g.fade(func(): buoy.visible = false; jb = null; sid = -1; vm = "away"; ashore(); turn(); show_(); g.hint(t)); return
 	if ok: var b = 15000 if hs.hit == 0 else 5000; g.menu.bank.add(b, "Премия за выход в море"); S.d.xp += 120; F.rp(1.5 if hs.hit == 0 else 0.3); q.mor = minf(100, q.mor + 4); S.save(); t = ("Чисто вышел в море! +%s, репутация растёт" if hs.hit == 0 else "Вышел в море, но задел берег. +%s") % S.money(b); g.play("done", -4)
 	g.play("horn", -3, 0.35); g.fade(func(): buoy.visible = false; vm = "away"; show_(); ashore(); g.hint(t + ". Лоцманский катер вернул тебя на причал"))
 func quit_(): if not hs.done: done(false)
@@ -302,9 +311,9 @@ func by(l: Vector3, x, y, z, d) -> bool: return Vector3(l.x - x, (l.y - y) * 1.6
 func acts() -> Array:
 	if g.mode == "helm": return [["Дать гудок", func(): g.play("horn", 0, 0.3), 0], ["Вид сверху" if hv else "Вид с мостика", func(): hv = 1 - hv; g.pit = 0.05 if hv else 0.3; g.yaw = hs.h + PI; g.first = true, 0], ["Отдать штурвал капитану", quit_, 0]] if not hs.done else []
 	if not on or g.mode != "foot" or w.room != null: return []
-	var a := []; var p: Vector3 = g.hero.position; var v = O.loc(p.x, p.z); var o = F.own(); var f = D(); var foot_ = Vector2(v.x - 1.3, v.y - 4).length()
+	var a := []; var p: Vector3 = g.hero.position; var v = O.loc(p.x, p.z); var o = F.own() or jb != null; var f = D(); var foot_ = Vector2(v.x - 1.3, v.y - 4).length()
 	if vm != "berth":
-		if foot_ < 12 and o: a.append(["Где судно?", func(): F.pick(sid); g.menu.flt.sub = "ship"; g.menu.open("fleet"), 0])
+		if foot_ < 12 and o and jb == null: a.append(["Где судно?", func(): F.pick(sid); g.menu.flt.sub = "ship"; g.menu.open("fleet"), 0])
 		return a
 	var l := sl(p); var st = o and f.st == "port"
 	if not o and (foot_ < 9 or deck(l)): a.append(["Купить это судно", func(): g.menu.open("shop"), 1])
@@ -314,7 +323,7 @@ func acts() -> Array:
 		if st and not f.chk.get("eng", 0) and l.z < -54 and absf(l.x) < 2.7: a.append(["Осмотреть двигатель", func(): f.chk.eng = 1; g.hero.shot("Reach"); g.play("met0", -6); S.d.xp += 20; S.save(); g.hint("Двигатель %d%%. Масло и давление в норме, в рейсе меньше риск поломки" % f.eng), 1])
 	if l.y > 22.5 and l.y < 25 and absf(l.x) < 7.2 and l.z > -57:
 		if l.z > -53.2 and absf(l.x) < 3: a.append(["Вывести судно в море", ask_, 1])
-		if o: a.append(["Связь с компанией", func(): F.pick(sid); g.menu.flt.sub = "ship"; g.menu.open("fleet"), 0])
+		if o and jb == null: a.append(["Связь с компанией", func(): F.pick(sid); g.menu.flt.sub = "ship"; g.menu.open("fleet"), 0])
 		a.append(["Дать гудок", func(): g.play("horn", 0, 0.3), 0]); a.append(["Спуститься на палубу", func(): g.fade(func(): g.hero.position = sw(Vector3(0, 6.3, -52.6)); g.first = true), 0])
 	if st and not f.chk.get("lash", 0) and absf(l.x) > 9.3 and l.y < 8:
 		for i in 3:
@@ -333,6 +342,11 @@ func boat(k, s):
 	if s == "R" and an[k][0] < 0.1: g.hint("С этой стороны мешает причал. Спускай шлюпку со стороны моря"); return
 	an[k][1] = 0.0 if an[k][1] > 0.1 else bt[s]; g.play("meth1", -6)
 func ask_(): # с мостика: выбрать рейс и вести самому
+	if jb != null:
+		if not jb.chk.get("eng", 0): g.hint("Сначала осмотри двигатель: спустись на палубу и зайди внутрь"); return
+		if not jb.chk.get("lash", 0): g.hint("Сначала проверь крепления вдоль борта, три места"); return
+		if an.Anchor_R_Drop[1] > 0 or an.Anchor_L_Drop[1] > 0: g.hint("Сначала подними якорь на носу"); return
+		jb.st = "sea"; spots_ = {}; vm = "wait"; g.fade(helm_go); return
 	if not F.own(): g.hint("Сначала открой СК в «Стакане» и купи судно в «Маркете»"); return
 	if D().st != "port": g.hint("Судно сейчас занято"); return
 	if an.Anchor_R_Drop[1] > 0 or an.Anchor_L_Drop[1] > 0: g.hint("Сначала подними якорь на носу"); return

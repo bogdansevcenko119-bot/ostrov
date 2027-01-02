@@ -204,7 +204,7 @@ func begin(m):
 	if m.id == "mezh": S.d.loaf = 0
 	g.play("coin", -8); g.hint("Задание «%s» началось" % m.n)
 func quest(dt):
-	if cur == null: goal = null; otxt = ""; beacon.visible = false; return
+	if cur == null: goal = null; otxt = g.rig.info(); beacon.visible = false; return
 	if cur.m.has("time"):
 		cur.t -= dt
 		if cur.t <= 0:

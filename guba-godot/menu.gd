@@ -183,8 +183,10 @@ func map_in(e):
 			dn = null
 	elif e is InputEventMouseMotion and dn != null: mvd += e.relative.length(); ctr -= e.relative / zoom; mapv.queue_redraw()
 
+var jobs; var tk # курсы и работа; транспортная компания
 func p_job():
-	var v = page(); var F = g.fun
+	var v = jobs.page(); var F = g.fun
+	if v == null: return
 	for m in F.L: var on = F.cur != null and F.cur.m == m; row(v, ("✓ " if g.S.d.done.get(m.id, 0) else "") + m.n, m.d + ". Награда " + g.S.money(m.r), [["Отменить" if on else "Начать", func(): job(m, on), not on]])
 func job(m, on):
 	if on: g.fun.cur = null; build()

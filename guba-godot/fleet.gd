@@ -10,6 +10,8 @@ func step(dt):
 	if t > 0 and not F.behind: return
 	t = 1.0; var ch = F.tick(); if F.behind: return
 	B.tick()
+	var c2 = m.tk.T.tick(); ch = ch or c2
+	while m.tk.T.news.size(): g.hint(m.tk.T.news.pop_front()); g.play("ui", -4)
 	while B.news.size(): g.hint(B.news.pop_front()); g.play("ui", -4)
 	while F.news.size():
 		g.hint(F.news.pop_front()); g.play("ui", -4)
@@ -101,8 +103,10 @@ func state(q = null) -> String:
 	if q.st == "sea": return "%s: %s · осталось %s" % ["Идёт в порт" if F.frac(q) < 0.5 else "Идёт домой", F.PORTS[int(q.ct.p)][0], F.dur(q.t1 - F.now())]
 	if q.st == "dock": return "%s · осталось %s" % ["Ремонт двигателя" if q.dk == "eng" else "Корпус в доке", F.dur(q.t1 - F.now())]
 	return "На приколе: ждёт лучшего рынка" if q.get("lay", 0) else "У причала, управляющий ищет груз" if q.auto else "У причала, ждёт контракт"
+var biz := "sk"
 func fleet():
 	live.clear()
+	if biz != "sk": m.tk.page(); return
 	if not F.sk(): intro(); return
 	tabs([["co", "Компания"], ["ship", "Судно"], ["job", "Контракты"], ["mark", "Рынок"], ["team", "Экипаж"], ["log", "Отчёты"]], sub, go); var v = m.page(); sc = v.get_parent()
 	if sub in ["ship", "job", "team"]:
@@ -110,7 +114,7 @@ func fleet():
 		chips(v)
 	call("f_" + sub, v, F.f())
 func intro():
-	var v = m.page(); sc = v.get_parent(); var here = g.ckp.at == "sk"; var b = card(v); b.add_child(m.lab("Судоходная компания", 24))
+	var v = m.page(); sc = v.get_parent(); m.tk.sw(v); var here = g.ckp.at == "sk"; var b = card(v); b.add_child(m.lab("Судоходная компания", 24))
 	b.add_child(par("Своя СК владеет судами, берёт контракты, платит экипажам, налоги и растёт по уровням. Рынок меняется каждый день: в хорошие дни касса растёт, в плохие компания работает в минус. Рейсы идут по настоящим часам, даже когда игра закрыта.", 15, 0.8)); b.add_child(par("Регистрация %s. Пошлина уходит на госсчёт." % mon(F.REG), 14, 0.65))
 	if here:
 		edit(b, "Название СК", cn_, func(x): cn_ = x, 18); var a = line(b); a.alignment = BoxContainer.ALIGNMENT_END
@@ -118,13 +122,12 @@ func intro():
 			if F.found(cn_.strip_edges()): g.play("done", -4); g.play("cash", -6); g.hint("СК «%s» зарегистрирована! Теперь выбери первое судно" % F.K().name); g.S.d.xp += 200; g.ckp.sign_()
 			else: g.hint("Не хватает денег: нужно %s наличными или на карте" % mon(F.REG))), true))
 	else: m.row(v, "Офис СК в «Стакане»", "Приезжай к зданию и встань на светящийся круг у входа", [["Метка на карте", func(): m.way = g.ckp.pos("sk"); m.close(); g.hint("Метка на карте")], ["Такси", func(): g.ckp.taxi("sk"), true]])
-	m.row(v, "Транспортная компания", "Грузовики и дальнобойщики. Появится в следующем обновлении", []); m.row(v, "IT-компания", "Позже", [])
 func ev_(v, q): # решение по событию
 	var e = F.EV[q.ask.k]; var c = card(v, Color(1.0, 0.42, 0.32, 0.20)); var hh = line(c); var w = m.lab("%s · %s" % [q.name, e[0]], 18); w.size_flags_horizontal = Control.SIZE_EXPAND_FILL; hh.add_child(w); var tl = mid(m.lab("", 14, 0.8)); hh.add_child(tl); var up_ = func(): if q.ask != null: tl.text = "Капитан решит сам через " + F.dur(q.ask.till - F.now())
 	up_.call(); live.append(up_); c.add_child(par(e[1] + ".", 14, 0.8))
 	for i in e[2].size(): m.row(c, e[2][i][0], e[2][i][1], [["Выбрать", func(): F.pick(q.id); F.decide(i); g.play("done", -8); g.hint(q.ct.notes[-1] if q.ct != null and q.ct.notes.size() else "Решено"); rebuild(), i == e[3]]])
 func f_co(v, _q):
-	var k = F.K(); var b = card(v); var h = line(b); var l = m.lab("СК «%s»" % k.name, 22); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(l); h.add_child(mid(m.lab("Уровень %d · репутация %d" % [k.lvl, k.rep], 15, 0.8)))
+	m.tk.sw(v); var k = F.K(); var b = card(v); var h = line(b); var l = m.lab("СК «%s»" % k.name, 22); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(l); h.add_child(mid(m.lab("Уровень %d · репутация %d" % [k.lvl, k.rep], 15, 0.8)))
 	if k.lvl < F.LV.size(): bar(b, float(k.xp - F.LV[int(k.lvl) - 1]) / (F.LV[int(k.lvl)] - F.LV[int(k.lvl) - 1]), Color("#ffb648")); b.add_child(par("Опыт %d из %d. Следующий уровень даст место ещё для одного судна%s" % [k.xp, F.LV[int(k.lvl)], "".join(F.CL.filter(func(c): return c[7] == k.lvl + 1).map(func(c): return " и откроет судно " + c[1]))], 13))
 	for q in F.L():
 		if q.ask != null: ev_(v, q)

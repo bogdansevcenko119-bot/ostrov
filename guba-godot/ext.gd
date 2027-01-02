@@ -161,7 +161,7 @@ func pile(d, x, z, s):
 		for a in range(-1, 2):
 			if i + a < 1 or j + b < 1 or i + a >= NX or j + b >= NZ: continue
 			var k = (j + b) * (NX + 1) + i + a; d.H[k] = minf(1.15, d.H[k] + s * (0.28 if a == 0 and b == 0 else 0.06 if a != 0 and b != 0 else 0.12))
-const RES := [27.0, 29.0, 10.0, 29.0, 29.0, 27.0, 11.0, 30.0]
+const RES := [27.0, 29.0, 10.0, 29.0, 29.0, 27.0, 11.0, 30.0, 14.0]
 func check(d): # свободна ли полоса посередине
 	var v = 0.0; var n = 0
 	for j in range(3, NZ - 2):
@@ -249,7 +249,7 @@ func drone_cam():
 	else: var e = p - Vector3(sin(D.yaw), 0, cos(D.yaw)) * 2.4 + Vector3(0, 0.75 - D.gp * 0.8, 0); e.y = maxf(e.y, w.floor_at(e.x, e.z) + 0.3); g.cam.position = g.cam.position.lerp(e, 0.25) if not g.first else e; g.first = false; g.cam.look_at(p + f * 1.5); g.cam.fov = 55
 # ---------- дом на колёсах
 var V = {"x": -7.0, "z": 39.2, "h": PI / 2, "hi": -1, "gap": 0.0, "gx": 0.0, "gz": 0.0, "sp": 0.0, "spin": 0.0, "awn": 0, "in": 0, "door": 0.0, "lh": null, "y": 0.0}; var vo: Node3D; var vp = {}
-const RE := [2.66, 2.76, 2.62, 2.70, 2.70, 2.72, 2.50, 2.36]
+const RE := [2.66, 2.76, 2.62, 2.70, 2.70, 2.72, 2.50, 2.36, 2.70]
 const VI := [[0.50, 1.4, -1.5, 1.5], [-1.4, -0.28, -1.5, 0.47], [-1.4, 1.4, -3.5, -1.44], [0.40, 1.4, 1.6, 3.6], [-1.4, -0.40, 1.6, 3.6], [-0.36, 0.36, 1.84, 2.7], [1.08, 1.6, -4, 4], [-1.6, -1.08, -4, 4]]
 func van_init():
 	var v0 = w.mv(V.x, V.z); V.h = w.mvh(V.x, V.z, V.h); V.x = v0.x; V.z = v0.y
@@ -289,7 +289,7 @@ func van_pose(k):
 	w.van = wv; vp.VStep.visible = absf(V.sp) < 0.4; vp.VJack.visible = V.hi < 0; vp.VBar.visible = V.hi >= 0 and V.gap <= 0; vp.VAwn.visible = V.awn > 0; vp.VIn.visible = V["in"] > 0 or V.door > 0; vp.VDoor.rotation.y = g.ease_(V.door) * 1.75
 func hook(i) -> Vector3: var o = g.cars[i].o; return Vector3(o.position.x - sin(o.rotation.y) * RE[i], o.rotation.y, o.position.z - cos(o.rotation.y) * RE[i])
 func can(i) -> bool:
-	if V.hi >= 0: return false
+	if V.hi >= 0 or g.cars[i].K.has("big"): return false
 	var h = hook(i); var b = vw(0, 5); var dx = b.x - h.x; var dz = b.y - h.z; return Vector2(dx, dz).length() < 6 and -(dx * sin(h.y) + dz * cos(h.y)) > -0.8 and absf(dx * cos(h.y) - dz * sin(h.y)) < 4 and absf(wrapf(h.y - V.h, -PI, PI)) < 1.15
 func van_save(): S.d.van = [V.x, V.z, V.h]; S.save()
 func hitch(i): var h = hook(i); var b = vw(0, 5); V.hi = i; V.gap = 1.0; V.gx = b.x - h.x; V.gz = b.y - h.z; V.awn = 0; V.lh = null; g.play("latch", -4); g.hint("Прицеп на крюке. Поворачивай шире, тормози раньше")

@@ -75,7 +75,7 @@ func ad(g, a, b, c, d, m, r):
 func at(g, x, z) -> Array: return g.get(Vector2i(floori(x / GS), floori(z / GS)), [])
 func idx(x, z) -> int:
 	var i = clampi(roundi((x - x0) * 2.0), 0, W - 1); var j = clampi(roundi((z - z0) * 2.0), 0, H - 1); return (j * W + i) * 2
-var std = null; var nur = null; var port = null; var sal = null
+var std = null; var nur = null; var port = null; var sal = null; var trk = null; var thin := false # thin: прицеп не цепляется за столбики
 # старые места Измаила -> места в уменьшенном городе (куски и сдвиги в data/tiles.json)
 var TL
 func tl(x, z) -> int:
@@ -122,12 +122,16 @@ func floor_at(x, z) -> float:
 	if sal != null and x > 250.0 and x < 346.0 and z > 174.0 and z < 268.0:
 		var q = sal.fl(x, z)
 		if q != null: return q
+	if trk != null and x < -600.0 and z < 455.0 and z > 325.0:
+		var q = trk.fl(x, z)
+		if q != null: return q
 	return fl[idx(x, z)] / 50.0 - 0.5 if x < 440.0 else buk_floor(x, z)
 func road(x, z) -> bool:
 	if nur != null and z < -198.0 and nur.has(x, z): return nur.kind(x, z) == 1
 	if z > 900.0 and x < 440.0: return ist != null and ist.road(x, z)
 	if port != null and x < -500.0 and port.road(x, z): return true
 	if sal != null and x > 250.0 and x < 346.0 and z > 174.0 and z < 268.0 and sal.road(x, z): return true
+	if trk != null and x < -600.0 and z < 455.0 and z > 325.0 and trk.road(x, z): return true
 	if x < 440.0: return fl[idx(x, z) + 1] > 0
 	var r = near_road(x, z)
 	return r != null and r[0] < 6.6 or x > 2457.0 and z > 35.0 and z < 111.0 and x < 3042.0
@@ -155,13 +159,14 @@ func push(p: Vector2, R: float, over := false) -> Array:
 		if c != null: return c
 	for q in at(gd, p.x, p.y):
 		if q[4] > 0.5:
+			if thin and q[2] < 0.3: continue
 			var d := Vector2(p.x - q[0], p.y - q[1]); var l := d.length(); var r = q[2] + R
 			if l < r: var n = d / l if l > 1e-5 else Vector2.RIGHT; p += n * (r - l); hit = Vector3(n.x, n.y, r - l)
 		else:
 			var cx = (q[0] + q[1]) / 2; var cz = (q[2] + q[3]) / 2; var h = box(p.x - cx, p.y - cz, (q[1] - q[0]) / 2, (q[3] - q[2]) / 2, R)
 			if h != null: p += Vector2(h.x, h.y) * h.z; hit = h
 	for o in at(gs, p.x, p.y):
-		if over and o[6] < 0.5: continue
+		if over and o[6] < 0.5 or thin and o[2] < 0.3 and o[3] < 0.3: continue
 		var u = p.x - o[0]; var w = p.y - o[1]; var c = o[4]; var s = o[5]; var h = box(u * c - w * s, u * s + w * c, o[2], o[3], R)
 		if h == null: continue
 		var n := Vector2(h.x * c + h.y * s, -h.x * s + h.y * c); p += n * h.z; hit = Vector3(n.x, n.y, h.z)

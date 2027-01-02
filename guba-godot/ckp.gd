@@ -2,9 +2,9 @@ extends Node3D
 # чекпоинты: светящиеся круги у офиса СК, банкоматов, почты, казначейства и автосалона. Встал на круг, открылось нужное
 const ITEMS := [["kit", "Набор инструментов", 850, "Починить двигатель прямо на дороге"], ["jack", "Домкрат и запаска", 600, "Поменять пробитое колесо"], ["seal", "Герметик для шин, 2 шт.", 300, "Заклеить прокол"], ["sh", "Лопата для снега", 320, "Откопать сугроб на дороге"]]
 # ключ, вид, x, z, поворот банкомата (градусы, куда смотрит), подпись
-const PT := [["sk", "sk", 139.0, 583.6, 0, "Офис СК"], ["np", "np", 37.2, 375.4, 0, "Nenova Poshta"], ["gov", "gov", -46.9, 578.8, 0, "Казначейство"],
+const PT := [["sk", "sk", 139.0, 583.6, 0, "Офис СК"], ["np", "np", 37.2, 375.4, 0, "Nenova Poshta"], ["gov", "gov", -46.9, 578.8, 0, "Казначейство"], ["uni", "uni", -300.9, 482.2, 0, "Курсы"],
 	["a0", "atm", -329.5, 153.6, 337, "Банкомат"], ["a1", "atm", -38.3, 267.4, 90, "Банкомат"], ["a2", "atm", 175.8, 559.65, 130, "Банкомат"], ["a3", "atm", 131.3, 584.9, 200, "Банкомат"], ["a4", "atm", -441.6, 184.8, 67, "Банкомат"], ["a5", "atm", 256.1, 729.4, 90, "Банкомат"], ["a6", "atm", 45.6, 656.4, 90, "Банкомат"], ["a7", "atm", -8.4, 415.7, 335, "Банкомат"], ["a8", "atm", -773.8, 431.1, 12, "Банкомат"], ["a9", "atm", 2753.35, 118.5, 30, "Банкомат"], ["a10", "atm", -876.9, 1166.4, 180, "Банкомат"]]
-const COL := {"sk": "#3aa0ff", "atm": "#7a3cff", "np": "#ff3b30", "gov": "#ffd60a", "sal": "#ff9f0a"}
+const COL := {"sk": "#3aa0ff", "atm": "#7a3cff", "np": "#ff3b30", "gov": "#ffd60a", "sal": "#ff9f0a", "trk": "#e0662a", "uni": "#34c759"}
 var g; var S; var L := []; var at := ""; var arm := ""; var sg: Label3D; var fr: MeshInstance3D; var T := 0.0
 func setup(m):
 	g = m; S = g.S; var me = body()
@@ -39,7 +39,9 @@ func sign_(): # имя компании на крыше «Стакана»
 		var st := SurfaceTool.new()
 		for q in [[13.6, 0.12, 0, 40.55], [13.6, 0.12, 0, 43.5], [0.12, 4.2, -6.7, 41.5], [0.12, 4.2, -2.2, 41.5], [0.12, 4.2, 2.2, 41.5], [0.12, 4.2, 6.7, 41.5], [13.5, 2.9, 0, 42.02]]: var x := BoxMesh.new(); x.size = Vector3(q[0], q[1], 0.12 if q[1] != 2.9 else 0.2); st.append_from(x, 0, Transform3D(Basis(), Vector3(139 + q[2], q[3], 591.2)))
 		fr = MeshInstance3D.new(); fr.mesh = st.commit(); var mm := StandardMaterial3D.new(); mm.albedo_color = Color("#10151c"); mm.metallic = 0.3; mm.roughness = 0.5; fr.material_override = mm; fr.visibility_range_end = 500; add_child(fr)
-	fr.visible = f.sk(); sg.text = String(f.K().name).to_upper() if f.sk() else ""; var b2 = get_node("back"); b2.text = sg.text; sg.pixel_size = minf(0.0125, 12.4 / maxf(1.0, g.ui.f.get_string_size(sg.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 200).x)); b2.pixel_size = sg.pixel_size
+	var N = []; if f.sk(): N.append(String(f.K().name).to_upper())
+	if g.menu.tk.T.has(): N.append(String(g.menu.tk.T.K().name).to_upper())
+	fr.visible = N.size() > 0; sg.text = " · ".join(N); var b2 = get_node("back"); b2.text = sg.text; sg.pixel_size = minf(0.0125, 12.4 / maxf(1.0, g.ui.f.get_string_size(sg.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 200).x)); b2.pixel_size = sg.pixel_size
 # ---------- посылки
 func now() -> float: return Time.get_unix_time_from_system()
 func parc() -> Array: return S.d.get("parc", [])
@@ -78,6 +80,11 @@ func go(q): # встал на круг
 		"gov": at = "gov"; g.menu.flt.bt = "gov"; g.menu.open("bank")
 		"np": got()
 		"sal": g.sal.enter()
+		"uni": at = "uni"; g.menu.jobs.tab = "crs"; g.menu.open("job")
+		"trk":
+			at = "trk"
+			if g.menu.tk.T.has() and g.menu.tk.T.L().size(): g.menu.flt.biz = "tk"; g.menu.tk.sub = "ord"; g.menu.open("fleet")
+			else: g.menu.jobs.tab = "work"; g.menu.open("job")
 func step(dt):
 	T += dt
 	if g.w.room != null or g.fadeq != null or not g.mode in ["foot", "drive"]: return

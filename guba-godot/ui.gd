@@ -87,7 +87,7 @@ func draw_():
 			R.draw_circle(o, 1.7, c1, true, -1, true)
 			if G.hitm > 0:
 				for d in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]: R.draw_line(o + d * 6, o + d * 13, Color(1, 1, 1, G.hitm), 2.4, true)
-	if hint.modulate.a > 0.01: var w = f.get_string_size(hint.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x; var o = Vector2(R.size.x / 2, 96 if g.fun.ms != 2 or g.scr.has.has(g.ci) else 250); sb.h.bg_color.a = 0.78 * hint.modulate.a; R.draw_style_box(sb.h, Rect2(o.x - w / 2 - 22, o.y - 24, w + 44, 38)); sb.h.bg_color.a = 0.72; R.draw_string(f, Vector2(o.x - w / 2, o.y + 1), hint.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1, hint.modulate.a))
+	if hint.modulate.a > 0.01: var w = f.get_string_size(hint.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x; var o = Vector2(R.size.x / 2, 142 if g.fun.otxt.length() > 22 and g.fun.ms != 2 else 96 if g.fun.ms != 2 or g.scr.has.has(g.ci) else 250); sb.h.bg_color.a = 0.78 * hint.modulate.a; R.draw_style_box(sb.h, Rect2(o.x - w / 2 - 22, o.y - 24, w + 44, 38)); sb.h.bg_color.a = 0.72; R.draw_string(f, Vector2(o.x - w / 2, o.y + 1), hint.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1, hint.modulate.a))
 	if g.mode in ["seq", "busy"] and g.fun.on != "swing": return
 	var c = j0 if joy >= 0 else Vector2(maxf(A.position.x, 14) + 104, R.size.y - 124); R.draw_arc(c, 58, 0, TAU, 72, Color(1, 1, 1, 0.16 + 0.22 * jk), 2.0, true); R.draw_circle(c, 57, Color(0.04, 0.06, 0.10, 0.22), true, -1, true); var k = c + g.inp * 44; R.draw_circle(k, 25, Color(1, 1, 1, 0.80 if joy >= 0 else 0.42), true, -1, true)
 	if g.inp.length() > 0.3: var d = g.inp.normalized(); var a = d.angle(); R.draw_arc(c, 58, a - 0.45, a + 0.45, 24, AM, 4.0, true)

@@ -125,8 +125,9 @@ func glass(i): # где у машины лобовое стекло
 				hw = maxf(hw, absf(v.x))
 	var L = minf(0.70, H * 0.94); var x1 = clampf(hw * 0.66, 0.36, 0.56); var x2 = x1 - L - 0.05; pane[i] = Vector4(y0, za, L, x1); c.gw = 0.0; c.ga = 0.0
 	var W = []
+	var of = 0.045 if c.K.has("big") else 0.012 # у фуры стекло выгнуто сильнее
 	for x in [x1, x2]:
-		var p = Vector3(x, y0 + 0.012, zs(T, x, y0 + 0.012) + 0.012); var q = Vector3(x, y0 + (y1 - y0) * 0.6, zs(T, x, y0 + (y1 - y0) * 0.6) + 0.012); var ey = (q - p).normalized(); var zl = zs(T, x - 0.12, y0 + 0.02); var zr = zs(T, x + 0.12, y0 + 0.02); var ex = Vector3(0.24, 0, zr - zl).normalized(); var nn = ex.cross(ey).normalized(); ey = nn.cross(ex)
+		var p = Vector3(x, y0 + 0.012, zs(T, x, y0 + 0.012) + of); var q = Vector3(x, y0 + (y1 - y0) * 0.6, zs(T, x, y0 + (y1 - y0) * 0.6) + of); var ey = (q - p).normalized(); var zl = zs(T, x - 0.12, y0 + 0.02); var zr = zs(T, x + 0.12, y0 + 0.02); var ex = Vector3(0.24, 0, zr - zl).normalized(); var nn = ex.cross(ey).normalized(); ey = nn.cross(ex)
 		var o = Node3D.new(); o.transform = Transform3D(Basis(ex, ey, nn), p); cab.add_child(o); var r = Node3D.new(); o.add_child(r); box(r, Vector3(L * 0.55, 0.014, 0.010), Vector3(L * 0.275, 0, 0.018)); box(r, Vector3(L * 0.9, 0.010, 0.012), Vector3(L * 0.55, 0, 0.004)); r.rotation.z = TH0; W.append(r)
 	wipe[i] = W
 	for o in c.ms: o.set_instance_shader_parameter("i_p", pane[i])
