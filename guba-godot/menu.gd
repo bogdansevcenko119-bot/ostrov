@@ -3,7 +3,7 @@ extends CanvasLayer
 const AM := Color("#ffb648"); const INK := Color("#0c1018"); const BG := Color("#11151d")
 const M0 := Vector2(-640, -890); const MS := Vector2(3770, 1660)
 const PLACES := [["ТАВРИЯ В", 18, 4], ["Кинотеатр", -264, 141], ["Отель Премьер", -105, 515], ["Порт", 120, 700], ["Особняк", -322, 508], ["Межигорье", 1042, -200], ["Буковель", 2742, 50], ["Прокат", 2650, 40], ["Подъёмник", 2696, 0], ["«Полонина»", 2932, 465], ["Панорама бар", 2756, -780]]
-const APP := [["map", "Карта", "34c759", "0d8f3c"], ["job", "Задания", "ff6b5e", "e02d20"], ["taxi", "Такси", "ffd60a", "f0a500"], ["garage", "Гараж", "4aa8ff", "0a66e0"], ["drone", "Дрон", "8e7bff", "5138d6"], ["food", "Еда", "ff9f40", "f0640a"], ["bag", "Сумка", "c9a06a", "8a5f2c"], ["act", "Действия", "40d3e0", "0c93a8"], ["gift", "Награды", "ff5fa8", "d81b70"], ["cam", "Фото", "8e95a3", "565c68"], ["moon", "Время", "5b74d8", "27347e"], ["donate", "Донат", "b06bff", "6a22d6"], ["set", "Настройки", "a4a9b3", "6b707b"]]
+const APP := [["map", "Карта", "34c759", "0d8f3c"], ["job", "Задания", "ff6b5e", "e02d20"], ["taxi", "Такси", "ffd60a", "f0a500"], ["garage", "Гараж", "4aa8ff", "0a66e0"], ["drone", "Дрон", "8e7bff", "5138d6"], ["shop", "Маркет", "ff7a45", "d6336c"], ["fleet", "Флот", "3aa0c9", "0b4f7a"], ["food", "Еда", "ff9f40", "f0640a"], ["bag", "Сумка", "c9a06a", "8a5f2c"], ["act", "Действия", "40d3e0", "0c93a8"], ["gift", "Награды", "ff5fa8", "d81b70"], ["cam", "Фото", "8e95a3", "565c68"], ["moon", "Время", "5b74d8", "27347e"], ["donate", "Донат", "b06bff", "6a22d6"], ["set", "Настройки", "a4a9b3", "6b707b"]]
 var g; var root: Control; var frame: Panel; var body: Control; var tab := "home"; var tex: Texture2D; var mapv: Control; var zoom := 0.62; var ctr := Vector2.ZERO; var way = null; var bg: TextureRect; var f1: Font; var f2: Font; var chip: Label; var go_: Button; var poi := {}; var tx2: Texture2D; var pick = null
 func st(c, r := 16, b := 0.0, px := 16, py := 9) -> StyleBoxFlat: var s := StyleBoxFlat.new(); s.bg_color = c; s.set_corner_radius_all(r); s.corner_detail = 12; s.set_border_width_all(1 if b > 0 else 0); s.border_color = Color(1, 1, 1, b); s.content_margin_left = px; s.content_margin_right = px; s.content_margin_top = py; s.content_margin_bottom = py; return s
 func btn(t, f, on := false) -> Button:
@@ -28,7 +28,7 @@ func open(t := "home"):
 	for k in g.ui.B:
 		g.ui.B[k].on = -1
 	ctr = Vector2(g.focus().x, g.focus().z); build(); frame.pivot_offset = frame.size / 2; frame.scale = Vector2(0.94, 0.94); frame.modulate.a = 0; var w = create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT); w.tween_property(frame, "scale", Vector2.ONE, 0.18); w.tween_property(frame, "modulate:a", 1.0, 0.14)
-func close(): root.visible = false; sub_ = ""; g.pad.wait = ""; g.S.save()
+func close(): root.visible = false; flt.sure = ""; sub_ = ""; g.pad.wait = ""; g.S.save()
 func build():
 	var v = root.size
 	var w = minf(v.x - 150, 1000)
@@ -80,12 +80,12 @@ func p_home():
 	for q in [["Здоровье", g.S.d.hp, "5fd98a"], ["Сытость", g.S.d.food, "ffb648"]]:
 		var b := VBoxContainer.new(); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.add_theme_constant_override("separation", 5); top.add_child(b); b.add_child(lab("%s %d%%" % [q[0], roundi(q[1])], 13, 0.75)); var p := ProgressBar.new(); p.show_percentage = false; p.value = q[1]; p.custom_minimum_size.y = 8; p.add_theme_stylebox_override("background", st(Color(1, 1, 1, 0.12), 4, 0, 0, 0)); p.add_theme_stylebox_override("fill", st(Color(q[2]), 4, 0, 0, 0)); b.add_child(p)
 	if g.fun.cur != null: row(body, g.fun.cur.m.n, g.fun.otxt, [["К заданию", func(): tab = "job"; build(), true]])
-	var c := CenterContainer.new(); c.size_flags_vertical = Control.SIZE_EXPAND_FILL; body.add_child(c); var gr := GridContainer.new(); gr.columns = 7; var small = g.fun.cur != null; gr.add_theme_constant_override("h_separation", 14); gr.add_theme_constant_override("v_separation", 6 if small else 20); c.add_child(gr); var z = 78 if small else 92
+	var c := CenterContainer.new(); c.size_flags_vertical = Control.SIZE_EXPAND_FILL; body.add_child(c); var gr := GridContainer.new(); gr.columns = 8; var small = g.fun.cur != null; gr.add_theme_constant_override("h_separation", 8); gr.add_theme_constant_override("v_separation", 6 if small else 20); c.add_child(gr); var z = 78 if small else 92
 	for a in APP:
-		var b := VBoxContainer.new(); b.custom_minimum_size.x = 112; b.add_theme_constant_override("separation", 5); gr.add_child(b); var k := Button.new(); k.focus_mode = Control.FOCUS_NONE; k.custom_minimum_size = Vector2(z, z); k.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; k.icon = load("res://ui/%s.svg" % a[0]); k.expand_icon = true; k.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var b := VBoxContainer.new(); b.custom_minimum_size.x = 106; b.add_theme_constant_override("separation", 5); gr.add_child(b); var k := Button.new(); k.focus_mode = Control.FOCUS_NONE; k.custom_minimum_size = Vector2(z, z); k.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; k.icon = load("res://ui/%s.svg" % a[0]); k.expand_icon = true; k.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		for s in ["normal", "hover", "pressed"]: k.add_theme_stylebox_override(s, st(Color(a[2]).lerp(Color(a[3]), 0.45 if s == "normal" else 0.1), 24, 0.0, 20, 20))
 		k.pressed.connect(func(): g.play("ui", -10); app(a[0])); b.add_child(k); var l = lab(a[1], 14, 0.9); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; b.add_child(l)
-		if a[0] == "gift" and g.life.due(): var o := Panel.new(); o.add_theme_stylebox_override("panel", st(Color("#ff3b30"), 9, 0, 0, 0)); o.size = Vector2(18, 18); o.position = Vector2(z - 13, -5); o.mouse_filter = Control.MOUSE_FILTER_IGNORE; k.add_child(o)
+		if a[0] == "gift" and g.life.due() or a[0] == "fleet" and flt.alert(): var o := Panel.new(); o.add_theme_stylebox_override("panel", st(Color("#ff3b30"), 9, 0, 0, 0)); o.size = Vector2(18, 18); o.position = Vector2(z - 13, -5); o.mouse_filter = Control.MOUSE_FILTER_IGNORE; k.add_child(o)
 func app(k):
 	if k == "drone":
 		close()
@@ -229,6 +229,9 @@ func p_act():
 	for q in [["Помахать", "Привет прохожим", "Wave"], ["Присесть", "Осмотреть следы на снегу", "Crouch"], ["Показать рукой", "Указать направление", "Reach"]]:
 		row(v, q[0], q[1], [["Сделать", func(): close(); if g.mode == "foot": g.hero.shot(q[2]), true]])
 const PACK := [[100, 10], [500, 60], [2000, 300], [10000, 2000]]
+var flt
+func p_shop(): flt.shop()
+func p_fleet(): flt.fleet()
 func p_donate(): # магазин: всё бесплатно и без ограничений, настоящих платежей нет
 	var v = page(); var d = g.S.d; row(v, "Кристаллы: %d" % int(d.cry), "Всё бесплатно и сколько угодно раз. Настоящие деньги не списываются")
 	var gr := GridContainer.new(); gr.columns = 2; gr.add_theme_constant_override("h_separation", 8); gr.add_theme_constant_override("v_separation", 8); v.add_child(gr)
