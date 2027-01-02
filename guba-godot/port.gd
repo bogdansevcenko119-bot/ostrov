@@ -91,12 +91,13 @@ func road_mesh():
 	quad(s, p3(Vector2(29, 128), RY + 0.002), p3(Vector2(59, 128), RY + 0.002), p3(Vector2(59, 187), RY + 0.002), p3(Vector2(29, 187), RY + 0.002)); mesh(s, k).name = "Road"
 	for z in range(129, 168, 5): if absf(z - 150) > 6: quad(ed, p3(Vector2(43.93, z), RY + 0.014), p3(Vector2(44.07, z), RY + 0.014), p3(Vector2(44.07, z + 2.5), RY + 0.014), p3(Vector2(43.93, z + 2.5), RY + 0.014))
 	var wm := StandardMaterial3D.new(); wm.albedo_color = Color(0.80, 0.80, 0.78); wm.roughness = 0.8; wm.cull_mode = BaseMaterial3D.CULL_DISABLED; k.cull_mode = BaseMaterial3D.CULL_DISABLED; mesh(ed, wm)
-func clean(): # деревья не растут на площадке и на дороге
+func clean(): # деревья не растут на площадке и на дороге, у автосалона тоже
+	var sal = load("res://sal.gd")
 	for o in g.outs[0].find_children("*", "MultiMeshInstance3D", true, false) + g.outs[1].find_children("*", "MultiMeshInstance3D", true, false):
 		var mm = o.multimesh; var T = o.global_transform if o.is_inside_tree() else o.transform
 		for i in mm.instance_count:
 			var t = mm.get_instance_transform(i); var v = T * t.origin; var q = loc(v.x, v.z)
-			if q.x > -175 and q.x < 155 and q.y > -8 and q.y < 131 or q.x < 60 and on_road(q, 1.5) and q.x > -188: mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * 0.0001), t.origin - Vector3(0, 50, 0)))
+			if q.x > -175 and q.x < 155 and q.y > -8 and q.y < 131 or q.x < 60 and on_road(q, 1.5) and q.x > -188 or v.x > 250 and v.x < 346 and sal.inb(v.x, v.z): mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * 0.0001), t.origin - Vector3(0, 50, 0)))
 func posts(): # фонари: мачты порта и столбы вдоль новой дороги
 	for m in [[-20, 31], [-20, 84.5], [64, 31.2], [64, 58.5], [134.6, 31], [134.6, 84.5], [-76, 31], [-150, 29]]: var v = wld(Vector2(m[0], m[1])); var l = [v.x, v.y, 23.8]; w.C.lamps.append(l); mast.append(l)
 	for x in range(-30, 140, 24): var v = wld(Vector2(x, 90.0)); w.C.lamps.append([v.x, v.y, 7.2])

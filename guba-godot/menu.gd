@@ -3,7 +3,7 @@ extends CanvasLayer
 const AM := Color("#ffb648"); const INK := Color("#0c1018"); const BG := Color("#11151d")
 const M0 := Vector2(-640, -890); const MS := Vector2(3770, 1660)
 const PLACES := [["ТАВРИЯ В", 18, 4], ["Кинотеатр", -264, 141], ["Отель Премьер", -105, 515], ["Порт", 120, 700], ["Особняк", -322, 508], ["Межигорье", 1042, -200], ["Буковель", 2742, 50], ["Прокат", 2650, 40], ["Подъёмник", 2696, 0], ["«Полонина»", 2932, 465], ["Панорама бар", 2756, -780]]
-const APP := [["map", "Карта", "34c759", "0d8f3c"], ["job", "Задания", "ff6b5e", "e02d20"], ["taxi", "Такси", "ffd60a", "f0a500"], ["garage", "Гараж", "4aa8ff", "0a66e0"], ["drone", "Дрон", "8e7bff", "5138d6"], ["shop", "Маркет", "ff7a45", "d6336c"], ["fleet", "Флот", "3aa0c9", "0b4f7a"], ["food", "Еда", "ff9f40", "f0640a"], ["bag", "Сумка", "c9a06a", "8a5f2c"], ["act", "Действия", "40d3e0", "0c93a8"], ["gift", "Награды", "ff5fa8", "d81b70"], ["cam", "Фото", "8e95a3", "565c68"], ["moon", "Время", "5b74d8", "27347e"], ["donate", "Донат", "b06bff", "6a22d6"], ["set", "Настройки", "a4a9b3", "6b707b"]]
+const APP := [["map", "Карта", "34c759", "0d8f3c"], ["job", "Задания", "ff6b5e", "e02d20"], ["taxi", "Такси", "ffd60a", "f0a500"], ["garage", "Гараж", "4aa8ff", "0a66e0"], ["drone", "Дрон", "8e7bff", "5138d6"], ["bank", "Мегабанк", "8a4dff", "4a17b8"], ["shop", "Маркет", "ff7a45", "d6336c"], ["fleet", "Бизнес", "3aa0c9", "0b4f7a"], ["food", "Еда", "ff9f40", "f0640a"], ["bag", "Сумка", "c9a06a", "8a5f2c"], ["act", "Действия", "40d3e0", "0c93a8"], ["gift", "Награды", "ff5fa8", "d81b70"], ["cam", "Фото", "8e95a3", "565c68"], ["moon", "Время", "5b74d8", "27347e"], ["donate", "Донат", "b06bff", "6a22d6"], ["set", "Настройки", "a4a9b3", "6b707b"]]
 var g; var root: Control; var frame: Panel; var body: Control; var tab := "home"; var tex: Texture2D; var mapv: Control; var zoom := 0.62; var ctr := Vector2.ZERO; var way = null; var bg: TextureRect; var f1: Font; var f2: Font; var chip: Label; var go_: Button; var poi := {}; var tx2: Texture2D; var pick = null
 func st(c, r := 16, b := 0.0, px := 16, py := 9) -> StyleBoxFlat: var s := StyleBoxFlat.new(); s.bg_color = c; s.set_corner_radius_all(r); s.corner_detail = 12; s.set_border_width_all(1 if b > 0 else 0); s.border_color = Color(1, 1, 1, b); s.content_margin_left = px; s.content_margin_right = px; s.content_margin_top = py; s.content_margin_bottom = py; return s
 func btn(t, f, on := false) -> Button:
@@ -43,7 +43,7 @@ func build():
 	if tab == "home":
 		h.add_child(lab("%d:%02d" % [d.hour, d.minute], 34)); var t = lab("%s, %d %s" % [["воскресенье", "понедельник", "вторник", "среда", "четверг", "пятница", "суббота"][d.weekday], d.day, ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"][d.month - 1]], 15, 0.7); t.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(t)
 	else: h.add_child(icon_btn("back", func(): tab = "home"; build())); var t = lab(APP.filter(func(q): return q[0] == tab)[0][1], 24); t.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(t)
-	var sp := Control.new(); sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(sp); var m = lab(g.S.money(g.S.d.m), 20); m.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(m); h.add_child(icon_btn("x", close)); call("p_" + tab)
+	var sp := Control.new(); sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(sp); var m = lab("Наличные %s%s" % [g.S.money(g.S.d.m), "   Карта " + g.S.money(bank.card()) if bank != null and bank.has() else ""], 17); m.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(m); h.add_child(icon_btn("x", close)); call("p_" + tab)
 func icon_btn(i, f) -> Button:
 	var b = btn("", f)
 	b.icon = load("res://ui/%s.svg" % i)
@@ -158,7 +158,7 @@ func draw_map():
 			if absf(b.x - p.x) < b.z + w and absf(b.y - p.y) < 14:
 				ok = false
 		if ok: B.append(Vector3(p.x, p.y, w)); outl(p + Vector2(0, r + 10), s, 12, Color("#2b2f36"))
-	for t in g.cars: var p = w2s(t.o.position.x, t.o.position.z); mapv.draw_style_box(st(Color.WHITE, 4, 0, 0, 0), Rect2(p - Vector2(6, 6), Vector2(12, 12))); mapv.draw_style_box(st(Color("#0b0d10"), 3, 0, 0, 0), Rect2(p - Vector2(4.5, 4.5), Vector2(9, 9)))
+	for t in g.cars.filter(func(q): return q.get("own", true)): var p = w2s(t.o.position.x, t.o.position.z); mapv.draw_style_box(st(Color.WHITE, 4, 0, 0, 0), Rect2(p - Vector2(6, 6), Vector2(12, 12))); mapv.draw_style_box(st(Color("#0b0d10"), 3, 0, 0, 0), Rect2(p - Vector2(4.5, 4.5), Vector2(9, 9)))
 	for q in [[g.fun.goal, AM], [way, Color("#ff453a")]]:
 		if q[0] != null:
 			var p = w2s(q[0].x, q[0].y)
@@ -196,7 +196,8 @@ func p_taxi():
 		for q in s[1]: var c := VBoxContainer.new(); c.size_flags_horizontal = Control.SIZE_EXPAND_FILL; gr.add_child(c); row(c, q[0], "%.1f км" % (Vector2(q[1], q[2]).distance_to(Vector2(g.focus().x, g.focus().z)) / 1000.0), [[g.S.money(g.life.cost(q[1])), func(): g.life.taxi(q), true]])
 func p_garage():
 	var v = page()
-	for i in g.cars.size(): var c = g.cars[i]; row(v, c.K.n, "Двигатель %d%%%s · %d м отсюда" % [roundi(c.hp), ", пробито колесо" if c.flat >= 0 else "", roundi(c.o.position.distance_to(g.focus()))], [[("Stage %d · " % (g.fix.stg(c) + 1) + g.S.money(g.fix.STG[g.fix.stg(c) + 1][0])) if g.fix.stg(c) < 3 else "Stage 3 ✓", func(): g.fix.stage_up(i); build(), false, g.fix.stg(c) >= 3], ["Цвет", func(): g.life.next_paint(i)], ["Метка", func(): way = Vector2(c.o.position.x, c.o.position.z); g.hint("Метка на карте"); close()], ["Пригнать, 200 ₴", func(): g.life.bring(i), true]])
+	if g.sal.own().is_empty(): row(v, "Гараж пуст", "Машины продаются в автосалоне у восточного выезда из города", [["Метка на карте", func(): way = g.ckp.pos("sal"); close(); g.hint("Метка на карте")], ["Такси", func(): g.ckp.taxi("sal"), true]])
+	for i in range(g.cars.size()).filter(func(q): return g.sal.has_(q)): var c = g.cars[i]; row(v, c.K.n, "Двигатель %d%%%s · %d м отсюда" % [roundi(c.hp), ", пробито колесо" if c.flat >= 0 else "", roundi(c.o.position.distance_to(g.focus()))], [[("Stage %d · " % (g.fix.stg(c) + 1) + g.S.money(g.fix.STG[g.fix.stg(c) + 1][0])) if g.fix.stg(c) < 3 else "Stage 3 ✓", func(): g.fix.stage_up(i); build(), false, g.fix.stg(c) >= 3], ["Цвет", func(): g.life.next_paint(i)], ["Метка", func(): way = Vector2(c.o.position.x, c.o.position.z); g.hint("Метка на карте"); close()], ["Точно продать за %s?" % g.S.money(g.sal.sellp(i)) if sell_ == i else "Продать", func(): sellcar(i)], ["Пригнать, 200 ₴", func(): g.life.bring(i), true]])
 	row(v, "Дом на колёсах", "Прицеп с кухней и кроватью", [["Пригнать, 200 ₴", func(): g.life.bring_van(), true]])
 func p_food():
 	var v = page()
@@ -233,6 +234,12 @@ const PACK := [[100, 10], [500, 60], [2000, 300], [10000, 2000]]
 var flt
 func p_shop(): flt.shop()
 func p_fleet(): flt.fleet()
+func p_bank(): flt.bankp()
+var bank; var sell_ := -1
+func sellcar(i): # вторая проверка перед продажей
+	if sell_ == i: sell_ = -1; g.sal.sell(i)
+	else: sell_ = i
+	build()
 func p_donate(): # магазин: всё бесплатно и без ограничений, настоящих платежей нет
 	var v = page(); var d = g.S.d; row(v, "Кристаллы: %d" % int(d.cry), "Всё бесплатно и сколько угодно раз. Настоящие деньги не списываются")
 	var gr := GridContainer.new(); gr.columns = 2; gr.add_theme_constant_override("h_separation", 8); gr.add_theme_constant_override("v_separation", 8); v.add_child(gr)
@@ -245,8 +252,8 @@ func p_donate(): # магазин: всё бесплатно и без огра�
 	for n in g.gun.G: var q = g.gun.G[n]; var h = d.guns.has(n); row(v, q.n, "%d патронов в магазине%s" % [q.mag, ", стреляет очередью" if q.auto else ""], [["В руки", func(): close(); g.gun.equip(n), true]] if h else [["%d кристаллов" % q.c, func(): buy(q.c, func(): d.guns[n] = 1; g.gun.equip(n)), true]])
 	row(v, "Патроны, 300 штук", "Сейчас %d" % int(d.amo), [["20 кристаллов", func(): buy(20, func(): d.amo += 300), true]])
 	v.add_child(lab("Деньги", 15, 0.7))
-	for q in [[50000, 50], [500000, 300]]:
-		row(v, g.S.money(q[0]), "На билеты, прокат и магазины", [["%d кристаллов" % q[1], func(): buy(q[1], func(): d.m += q[0]), true]])
+	for q in [[50000, 50], [500000, 300], [5000000, 2000]]:
+		row(v, g.S.money(q[0]), "Сразу на карту «Мегабанка»", [["%d кристаллов" % q[1], func(): buy(q[1], func(): bank.add(q[0], "Пополнение из «Доната»")), true]])
 	v.add_child(lab("Инструменты и вещи", 15, 0.7)); row(v, "Полный набор", "Чемодан с инструментами, домкрат, лопата, скипас", [["150 кристаллов", func(): buy(150, func(): d.tl.kit = 1; d.tl.jack = 1; d.sh = 1; d["pass"] = 1; for i in g.cars.size(): g.touch.load_(i)), true]])
 func buy(c, f):
 	if g.S.d.cry < c: g.play("ui", -6, 0.7); g.hint("Нужно %d кристаллов. Возьми их выше, это бесплатно" % c); build(); return

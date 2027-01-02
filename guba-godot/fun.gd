@@ -194,8 +194,10 @@ func missions():
 				var p = w.mv(q[1][0], q[1][1])
 				q[1][0] = p.x
 				q[1][1] = p.y
+	L.insert(1, {"id": "auto", "n": "Первая машина", "r": 15000, "d": "Выбрать и купить машину в автосалоне", "s": [["Приезжай в автосалон на такси и зайди внутрь", [303.3, 233.3, 0], func(_b): return g.sal.inn], ["Купи любую машину. Не хватает денег? Возьми кредит в «Мегабанке»", null, func(_b): return not g.sal.own().is_empty()]]})
 func base() -> Dictionary: return {"j": jumps, "t": trees(), "r": S.d.runs, "k": tricks, "c": g.ext.cleared}
 func begin(m):
+	if m.id in ["cour", "road", "van", "snow"] and g.sal.own().is_empty(): g.hint("Для этого задания нужна машина. Она продаётся в автосалоне"); return
 	cur = {"m": m, "i": 0, "t": float(m.get("time", 0)), "b": base()}
 	if m.id == "kino":
 		S.d.kt = 0

@@ -75,7 +75,7 @@ func ad(g, a, b, c, d, m, r):
 func at(g, x, z) -> Array: return g.get(Vector2i(floori(x / GS), floori(z / GS)), [])
 func idx(x, z) -> int:
 	var i = clampi(roundi((x - x0) * 2.0), 0, W - 1); var j = clampi(roundi((z - z0) * 2.0), 0, H - 1); return (j * W + i) * 2
-var std = null; var nur = null; var port = null
+var std = null; var nur = null; var port = null; var sal = null
 # старые места Измаила -> места в уменьшенном городе (куски и сдвиги в data/tiles.json)
 var TL
 func tl(x, z) -> int:
@@ -119,11 +119,15 @@ func floor_at(x, z) -> float:
 	if port != null and x < -500.0:
 		var q = port.fl(x, z)
 		if q != null: return q
+	if sal != null and x > 250.0 and x < 346.0 and z > 174.0 and z < 268.0:
+		var q = sal.fl(x, z)
+		if q != null: return q
 	return fl[idx(x, z)] / 50.0 - 0.5 if x < 440.0 else buk_floor(x, z)
 func road(x, z) -> bool:
 	if nur != null and z < -198.0 and nur.has(x, z): return nur.kind(x, z) == 1
 	if z > 900.0 and x < 440.0: return ist != null and ist.road(x, z)
 	if port != null and x < -500.0 and port.road(x, z): return true
+	if sal != null and x > 250.0 and x < 346.0 and z > 174.0 and z < 268.0 and sal.road(x, z): return true
 	if x < 440.0: return fl[idx(x, z) + 1] > 0
 	var r = near_road(x, z)
 	return r != null and r[0] < 6.6 or x > 2457.0 and z > 35.0 and z < 111.0 and x < 3042.0

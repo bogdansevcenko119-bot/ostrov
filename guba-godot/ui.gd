@@ -46,6 +46,7 @@ func draw_():
 	if ed: draw_ed(); return
 	var A = safe(); var x0 = maxf(A.position.x, 14) + (152 if mini.visible else 4); var y0 = 32.0
 	txt(g.S.money(g.S.d.m), Vector2(x0, y0), 22); y0 += 20
+	if g.menu.bank != null and g.menu.bank.has(): txt("Карта " + g.S.money(g.menu.bank.card()), Vector2(x0, y0), 14); y0 += 18
 	var ex = "Скипас" if g.S.d["pass"] else "Билеты: %d" % g.S.d.tk if g.S.d.tk > 0 else ""
 	if g.opt("fps", true):
 		ex = "%d FPS" % roundi(1.0 / maxf(ft, 1e-4)) + ("   " + ex if ex != "" else "")
@@ -146,6 +147,7 @@ func marks():
 			if q.length() < rr:
 				mk.draw_circle(c + q, 2, Color(0.35, 0.38, 0.45, 0.9), true, -1, true)
 	for t in g.cars:
+		if not t.get("own", true): continue
 		var q = pt(Vector2(t.o.position.x, t.o.position.z) - o, z)
 		if q.length() < rr:
 			mk.draw_circle(c + q, 3.4, AM, true, -1, true)

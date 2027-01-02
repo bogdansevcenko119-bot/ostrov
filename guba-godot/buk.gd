@@ -113,8 +113,8 @@ func people(dt):
 		var q = along(c.k, c.s); var o = sin(c.s * c.f + c.h) * c.a; var e = cos(c.s * c.f + c.h) * c.a * c.f; var X = q[0] - q[3] * o; var Z = q[1] + q[2] * o; var a = atan2(q[2] - q[3] * e, q[3] + q[2] * e); var y = fl(X, Z); var y2 = fl(X + sin(a) * 1.2, Z + cos(a) * 1.2)
 		cm[c.t].set_instance_transform(c.i, Transform3D(Basis.from_euler(Vector3(atan2(y - y2, 1.2), a, -e * 0.55), EULER_ORDER_YXZ), Vector3(X, y, Z)))
 func pay(c, t) -> bool:
-	if S.d.m < c: g.hint("Не хватает денег: нужно %s. Заработай на спусках" % S.money(c)); return false
-	S.d.m -= c; S.save(); g.play("cash", -8); g.hint(t); return true
+	if S.d.m < c and g.menu.bank.card() < c: g.hint("Не хватает денег: нужно %s. Заработай на спусках" % S.money(c)); return false
+	g.menu.bank.cash_pay(c, t); g.play("cash", -8); g.hint(t); return true
 func earn(c): S.d.m += c; S.d.xp += 5 + c / 60.0; S.save(); g.play("coin", -8)
 func by(k, R := 2.6) -> bool:
 	var D = B.data.door.get(k)

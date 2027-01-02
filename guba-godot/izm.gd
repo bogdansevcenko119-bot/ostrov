@@ -87,8 +87,9 @@ func acts() -> Array:
 			if Vector2(q.x - p.x, q.z - p.z).length() < 1.6: a.append(["Забрать: " + D.KT[q.t].n, take.bind(q), 0]); break
 	return a
 func pay_all():
-	var c = total(); if S.d.m < c: g.hint("Не хватает денег: нужно " + S.money(c)); return
-	S.d.m -= c; for t in cart: inv(t, 1)
+	var c = total()
+	if not g.menu.bank.cash_pay(c, "Покупки в магазине"): g.hint("Не хватает денег: нужно " + S.money(c)); return
+	for t in cart: inv(t, 1)
 	cart.clear(); S.save(); g.play("cash", -6); g.hint("Оплачено. Выйди на улицу и поставь, где хочешь")
 func go(v, to):
 	g.fade(func():

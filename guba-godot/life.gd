@@ -10,7 +10,7 @@ var TAXI := []; var g; var S; var npc := []; var R := []; var T := 0.0; var au: 
 func setup(m):
 	TAXI = TAXI0.duplicate(true)
 	for q in TAXI[0][1]: var a = m.w.mv(q[1], q[2]); q[3] = m.w.mvh(q[1], q[2], q[3]); q[1] = a.x; q[2] = a.y
-	TAXI[0][1].push_front(["Морской порт", -736.4, 569.7, 0.12])
+	TAXI[0][1].push_front(["Морской порт", -736.4, 569.7, 0.12]); TAXI[0][1].push_front(["Автосалон", 304.97, 238.17, 3.48])
 	g = m; S = g.S; for k in ["hp", "food"]: if not S.d.has(k): S.d[k] = 100.0
 	if not S.d.has("xp"): S.d.xp = 0.0; S.d.lv = 0; S.d.day = ""; S.d.dn = 0; S.d.gift = 0
 	for a in JSON.parse_string(FileAccess.get_file_as_string("res://data/routes.json")): var P := PackedVector2Array(); for q in a: P.append(Vector2(q[0], q[1])); R.append(P)
@@ -81,8 +81,8 @@ func free_() -> bool:
 	if g.mode != "foot" or g.w.room != null or g.fun.on != "" or g.ext.V["in"] or g.air: g.hint("Сначала выйди на улицу и закончи поездку"); return false
 	return true
 func pay(c) -> bool:
-	if S.d.m < c: g.hint("Не хватает денег: нужно " + S.money(c)); return false
-	S.d.m -= c; S.save(); g.play("cash", -8); return true
+	if not g.menu.bank.cash_pay(c, "Услуги"): g.hint("Не хватает денег: нужно " + S.money(c)); return false
+	g.play("cash", -8); return true
 func cost(x) -> int: return 150 if (x > 1000) == (g.focus().x > 1000) else 450
 func taxi(q):
 	if not free_() or not pay(cost(q[1])): return
